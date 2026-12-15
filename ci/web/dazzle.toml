@@ -1,0 +1,8 @@
+[module]
+name    = "web"
+sources = ["src/**/*.dz"]
+
+# What CI builds for the web (.github/workflows/ci.yml): the binding as a program uses it.
+[dependencies]
+std = { open = true }
+rl  = { path = "../.." }
