@@ -1,9 +1,14 @@
 /// A model: its meshes, its materials and its skeleton, freed when it goes out of scope
-/// (`UnloadModel`). A texture given to one of its materials is the program's still, to free.
+/// (`UnloadModel`). A texture or a shader given to one of its materials is the program's
+/// still, to free.
 ///
 /// Once `close_window` has run it is not freed: the window's context, which held it, is gone.
 pub struct Model {
     pub(module) m: native::Model
+    /// The location tables of the shaders its materials were given, the model's own copies:
+    /// raylib reads a material's on every draw, and a program's `Shader` frees its own.
+    locs: List<^mut i32>
+    tie @locs = locs@items
 }
 
 impl Model {
@@ -35,31 +40,81 @@ impl Model {
     pub fn from_mesh(mesh: Mesh) -> Model {
         window()
         let mut given = mesh
-        return Model{ m: native::LoadModelFromMesh(given.given()) }
+        return Model{ m: native::LoadModelFromMesh(given.given()), locs: List<^mut i32>() }
     }
 
     /// Set a texture of one of the model's materials, `.ALBEDO` or another map.
     /// The model does not free it.
     ///
     /// The library's `SetMaterialTexture`: `void SetMaterialTexture(Material *material, int mapType, Texture texture)`.
-    pub fn set_material_texture(&mut self, material: i32, map_type: i32, texture: Texture) {
+    pub fn set_material_texture(
+        &mut self,
+        material: i32,
+        map_type: MaterialMapIndex,
+        texture: Texture
+    ) {
         if material < 0 || material >= m.materialCount {
             panic!("the model has no such material")
         }
-        map_at(map_type)
         unsafe {
             m.materials[material as usize].maps[map_type as usize].texture = texture_to_c(texture)
         }
     }
 
     /// The material's colour for one of its maps.
-    pub fn set_material_color(&mut self, material: i32, map_type: i32, color: Color) {
+    pub fn set_material_color(&mut self, material: i32, map_type: MaterialMapIndex, color: Color) {
         if material < 0 || material >= m.materialCount {
             panic!("the model has no such material")
         }
-        map_at(map_type)
         unsafe {
             m.materials[material as usize].maps[map_type as usize].color = color_to_c(color)
+        }
+    }
+
+    /// Draw one of the model's materials with `shader`, raylib's `model.materials[i].shader =
+    /// shader`. The model keeps its own copy of the shader's locations, as they are now, so a
+    /// shader freed first leaves it drawing with a program that is gone, never reading what
+    /// was freed: keep the shader as long as the model draws with it. Its uniforms are the
+    /// program's, so `shader.set_value` reaches the model's draws.
+    pub fn set_material_shader(&mut self, material: i32, shader: &Shader) kills self@locs {
+        if material < 0 || material >= m.materialCount {
+            panic!("the model has no such material")
+        }
+        self.keep_locations(shader)
+        let copy: ^mut i32 = locs[locs.len() - 1]
+        unsafe {
+            m.materials[material as usize].shader = native::Shader{ id: shader.m.id, locs: copy }
+        }
+    }
+
+    /// Keeps a copy of the shader's location table, `RL_MAX_SHADER_LOCATIONS` of them.
+    fn keep_locations(&mut self, shader: &Shader) kills self@locs {
+        let raw = native::MemAlloc(32 * 4)
+        let copy = unsafe {
+            raw as ^mut i32
+        }
+        if copy == null {
+            panic!("out of memory")
+        }
+        for i in 0..32 {
+            unsafe {
+                copy[i] = shader.m.locs[i]
+            }
+        }
+        locs.push(copy)
+    }
+
+    /// Draw every material of the model with `shader`, as `set_material_shader` does one.
+    pub fn set_shader(&mut self, shader: &Shader) kills self@locs {
+        if m.materialCount == 0 {
+            return
+        }
+        self.keep_locations(shader)
+        let copy: ^mut i32 = locs[locs.len() - 1]
+        for i in 0..m.materialCount {
+            unsafe {
+                m.materials[i as usize].shader = native::Shader{ id: shader.m.id, locs: copy }
+            }
         }
     }
 
@@ -70,7 +125,7 @@ impl Model {
     #[main_thread]
     pub fn load(file_name: &cstr) -> Model {
         window()
-        return Model{ m: native::LoadModel(file_name) }
+        return Model{ m: native::LoadModel(file_name), locs: List<^mut i32>() }
     }
 
     /// Check if a model is valid (loaded in GPU, VAO/VBOs)
@@ -203,6 +258,12 @@ impl Drop for Model {
         if native::IsWindowReady() {
             native::UnloadModel(m)
         }
+        for i in 0..locs.len() {
+            unsafe {
+                let p: ^mut i32 = locs[i]
+                native::MemFree(p as ^mut void)
+            }
+        }
     }
 }
 
@@ -223,8 +284,7 @@ impl Material {
     }
 
     /// The colour of one of the material's maps.
-    pub fn set_color(&mut self, map_type: i32, color: Color) {
-        map_at(map_type)
+    pub fn set_color(&mut self, map_type: MaterialMapIndex, color: Color) {
         unsafe {
             m.maps[map_type as usize].color = color_to_c(color)
         }
@@ -296,6 +356,30 @@ impl ModelAnimations {
         return n
     }
 
+    /// The `index`th's name, as the file gives it: `"Run"`, `"Idle"`.
+    pub fn name(&self, index: i32) -> String {
+        let a = self.at(index)
+        let mut bytes = List<u8>()
+        for i in 0..32 {
+            let c = a.name[i] as u8
+            if c == 0 {
+                break
+            }
+            bytes.push(c)
+        }
+        return String::from_utf8(bytes[..]) or String()
+    }
+
+    /// Which animation is named `name`, the first if several are.
+    pub fn find(&self, name: &str) -> i32? {
+        for i in 0..n {
+            if self.name(i).as_str() == name {
+                return i
+            }
+        }
+        return none
+    }
+
     /// How many frames the `index`th has.
     pub fn frame_count(&self, index: i32) -> i32 {
         return self.at(index).keyframeCount
@@ -335,13 +419,6 @@ impl Drop for ModelAnimations {
         if p != null {
             native::UnloadModelAnimations(p, n)
         }
-    }
-}
-
-/// raylib's maps of a material, `MAX_MATERIAL_MAPS`, which it indexes unchecked.
-fn map_at(map_type: i32) {
-    if map_type < 0 || map_type >= 12 {
-        panic!("a material has 12 maps, ALBEDO to BRDF")
     }
 }
 

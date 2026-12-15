@@ -158,7 +158,6 @@ fn save_text(file_name: ^cstr, text: ^cstr) -> bool {
 
 /// `n` bytes of raylib's allocator, for it to free, and a `0` after them for text: null where
 /// there is no room, or for more than an `int` counts.
-#[main_thread]
 fn raylib_bytes(n: usize) -> ^mut u8 {
     if n >= 2147483647 {
         return null
@@ -230,7 +229,6 @@ fn trace_log(level: i32, text: ^cstr) {
 /// The library's `MemAlloc`: `void *MemAlloc(unsigned int size)`.
 /// `size` bytes from raylib's allocator, zeroed, for C that frees them with it: null where
 /// there are none.
-#[main_thread]
 pub fn mem_alloc(size: u32) -> ^mut void {
     return native::MemAlloc(size)
 }
@@ -241,7 +239,6 @@ pub fn mem_alloc(size: u32) -> ^mut void {
 /// `ptr`'s memory made `size` bytes, wherever it now is, or null where there is no room, which
 /// leaves it as it was. Unsafe: `ptr` must be null or memory raylib's allocator gave, which is
 /// not used again unless the result is null.
-#[main_thread]
 pub unsafe fn mem_realloc(ptr: ^mut void, size: u32) -> ^mut void in ptr kills ptr {
     return native::MemRealloc(ptr, size)
 }
@@ -251,7 +248,6 @@ pub unsafe fn mem_realloc(ptr: ^mut void, size: u32) -> ^mut void in ptr kills p
 /// The library's `MemFree`: `void MemFree(void *ptr)`.
 /// Gives back memory raylib's allocator gave. Unsafe: `ptr` must be null or such memory, which
 /// is not used again.
-#[main_thread]
 pub unsafe fn mem_free(ptr: ^mut void) kills ptr {
     native::MemFree(ptr)
 }

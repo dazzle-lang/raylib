@@ -44,6 +44,29 @@ impl Shader {
         return native::IsShaderValid(m)
     }
 
+    /// Where the shader takes one of the values raylib sets on every draw, `.MATRIX_MVP`,
+    /// `.MAP_ALBEDO` and the rest, from its own names when it loaded: -1 for one it does not
+    /// take.
+    pub fn location(&self, index: ShaderLocationIndex) -> i32 {
+        unsafe {
+            return m.locs[index as usize]
+        }
+    }
+
+    /// Have raylib set one of its values in a uniform of another name, raylib's
+    /// `shader.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader, "viewPos")`. A model
+    /// given the shader before keeps the locations it had then.
+    #[main_thread]
+    pub fn set_location(&mut self, index: ShaderLocationIndex, location: i32) {
+        // The default shader's table is raylib's own, which every default draw reads.
+        if m.id == shim::dzrl_default_shader_id() {
+            panic!("the default shader's locations are raylib's")
+        }
+        unsafe {
+            m.locs[index as usize] = location
+        }
+    }
+
     /// Get shader uniform location
     ///
     /// The library's `GetShaderLocation`: `int GetShaderLocation(Shader shader, const char *uniformName)`.

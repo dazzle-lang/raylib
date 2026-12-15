@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "raylib.h"
+#include "rlgl.h"
 #include "dzraylib.h"
 
 // Set on the main thread and read on whichever thread logs, as raylib's own callback is.
@@ -19,4 +20,9 @@ void dzrl_set_trace_log_callback(DzrlTraceLog callback)
 {
     dzrl_trace = callback;
     SetTraceLogCallback(callback != NULL ? dzrl_trace_log : NULL);
+}
+
+unsigned int dzrl_default_shader_id(void)
+{
+    return rlGetShaderIdDefault();
 }

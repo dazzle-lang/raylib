@@ -6,7 +6,7 @@ function's doc comment names the one it calls and its C declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.1" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.2" }
 std = { open = true }
 ```
 
@@ -51,6 +51,16 @@ past its memory with, the binding checks first and panics, saying why.
   stream through the audio device, so one still in scope after `close_window` or
   `close_audio_device` is left to the process's end rather than freed through what is gone.
   A `Music` loaded from memory keeps its own copy of the data raylib streams from.
+- **A model draws with a shader of the program's**: `model.set_shader(&shader)` for every
+  material, `set_material_shader(i, &shader)` for one, raylib's `model.materials[i].shader =
+  shader`. raylib frees neither with the model, so the model keeps its own copy of the
+  shader's location table, which raylib reads on every draw: a shader freed first leaves the
+  model drawing with a program that is gone, never reading freed memory. The program keeps
+  its `Shader` and sets its uniforms each frame, `shader.set_value(…)`, which reach the
+  model's draws. `shader.set_location(.VECTOR_VIEW, loc)` is raylib's `shader.locs[…] =
+  loc`, for a uniform of another name than raylib's.
+- **An animation is found by its name**: `anims.find("Run")`, and `anims.name(i)` is the
+  name the file gives it.
 - **The default font is read from raylib each time.** raylib loads it with the window and
   frees it with it, and falls back to it when a font does not load, so a `Font` that is the
   default keeps none of its pointers.
@@ -75,7 +85,7 @@ past its memory with, the binding checks first and panics, saying why.
   values by `dz test`, so it has `name()`, `from_value` and `variants()`. A function that
   returns one returns raylib's `int`, since raylib may give a number its enum does not name,
   a GLFW key it has no name for, and `from_value` says whether it is one:
-  `rl::KeyboardKey::from_value(rl::get_key_pressed())`. A shader's locations are numbers,
+  `rl::KeyboardKey::from_value(rl::get_key_pressed())`. A shader's uniform locations are numbers,
   as raylib's are.
 - **Window flags and gestures are sets**, `#[flags]` enums: `rl::set_config_flags(.{
   .VSYNC_HINT, .WINDOW_RESIZABLE })`, `rl::set_window_state(.WINDOW_TOPMOST)`,
@@ -114,7 +124,8 @@ Nothing is left under `#[review]`. What 0.2.0 set apart is written too:
   ones, which run on the main thread, and `set_trace_log_callback(f)`, whose `va_list` a
   small C shim, [`c/dzraylib.c`](c/dzraylib.c), formats first. An audio stream's callback
   and processors run on the audio thread, so they are plain `fn`s, which may touch no plain
-  static. `mem_alloc` is safe, and `mem_realloc` and `mem_free` are `unsafe`.
+  static. `mem_alloc` is safe, and `mem_realloc` and `mem_free` are `unsafe`; all three,
+  raylib's `calloc`, `realloc` and `free`, run on any thread.
 - **Automation events** are an `AutomationEventList` of the module's own, in
   [`src/automation.dz`](src/automation.dz). `set_automation_event_list(list)` hands it to
   raylib and gives back the one it held, and `take_automation_event_list()` takes it back.

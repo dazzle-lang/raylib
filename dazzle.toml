@@ -1,6 +1,6 @@
 [module]
 name    = "raylib"
-version = "0.3.1"
+version = "0.3.2"
 sources = ["src/**/*.dz"]
 
 # raylib 6.0's binding (spec §15.2), first written by `dz bind` from the header (D-0173).
@@ -36,6 +36,9 @@ keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadM
 # raylib calls its file callbacks while it loads or saves a file, which only the main
 # thread does, as every raylib function is the main thread's.
 same_thread  = ["SetLoadFileDataCallback", "SetSaveFileDataCallback", "SetLoadFileTextCallback", "SetSaveFileTextCallback"]
+# raylib's allocators are `RL_CALLOC`, `RL_REALLOC` and `RL_FREE`, the C library's own,
+# which any thread may call.
+thread_safe  = ["MemAlloc", "MemRealloc", "MemFree"]
 
 # The binding's own C, against raylib's header (`c/dzraylib.h`).
 [cpp.libs.dzraylib]
