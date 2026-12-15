@@ -16,8 +16,9 @@ impl Image {
         return m.mipmaps
     }
 
-    pub fn format(&self) -> i32 {
-        return m.format
+    /// `none` for an image that holds nothing, one that did not load.
+    pub fn format(&self) -> PixelFormat? {
+        return PixelFormat::from_value(m.format as i64)
     }
 
     /// Set icon for window (single image, RGBA 32bit)

@@ -6,14 +6,14 @@ function's doc comment names the one it calls and its C declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.1" }
 std = { open = true }
 ```
 
-0.3.0 needs `dz` built from Dazzle's `master` of 2026-12-15 or later: its parameters are
-raylib's enums, `.KEY_LEFT` and `.{ .FLAG_VSYNC_HINT, .FLAG_WINDOW_RESIZABLE }`, which 0.4.1
-does not have, and 0.4.1 writes C that compilers refuse for a callback with a `char *` in its
-signature and for a `none` handed to one. On 0.4.1, use 0.2.0.
+0.3.0 and later need `dz` built from Dazzle's `master` of 2026-12-15 or later: their
+parameters are raylib's enums, `.LEFT` and `.{ .VSYNC_HINT, .WINDOW_RESIZABLE }`,
+which 0.4.1 does not have, and 0.4.1 writes C that compilers refuse for a callback with a
+`char *` in its signature and for a `none` handed to one. On 0.4.1, use 0.2.0.
 
 ```dz
 fn main() {
@@ -68,17 +68,25 @@ past its memory with, the binding checks first and panics, saying why.
   shapes raylib makes; a material's maps, a model's meshes and an animation's frames; a
   random range; a path of more than 250 bytes, which raylib copies into 256 on Windows;
   a shader uniform's numbers; and a texture's pixels, which raylib reads without a length.
-- **raylib's enums are its parameters' types**: `rl::is_key_down(.KEY_LEFT)`,
-  `rl::begin_blend_mode(.BLEND_ADDITIVE)`, `image.set_format(.PIXELFORMAT_UNCOMPRESSED_GRAYSCALE)`,
-  and `rl::KeyboardKey::KEY_LEFT` where nothing says which enum. A function that returns
-  one returns raylib's `int`, since raylib may give a number its enum does not name, a GLFW
-  key it has no name for: `rl::get_key_pressed() == rl::KeyboardKey::KEY_SPACE as i32`.
-  A shader's locations are numbers, as raylib's are.
+- **raylib's enums are its parameters' types**: `rl::is_key_down(.LEFT)`,
+  `rl::begin_blend_mode(.ADDITIVE)`, `image.set_format(.UNCOMPRESSED_GRAYSCALE)`,
+  and `rl::KeyboardKey::LEFT` where nothing says which enum. Each is an enum of the
+  binding's own, written from `raylib.h` in [`src/enums.dz`](src/enums.dz) and held to its
+  values by `dz test`, so it has `name()`, `from_value` and `variants()`. A function that
+  returns one returns raylib's `int`, since raylib may give a number its enum does not name,
+  a GLFW key it has no name for, and `from_value` says whether it is one:
+  `rl::KeyboardKey::from_value(rl::get_key_pressed())`. A shader's locations are numbers,
+  as raylib's are.
 - **Window flags and gestures are sets**, `#[flags]` enums: `rl::set_config_flags(.{
-  .FLAG_VSYNC_HINT, .FLAG_WINDOW_RESIZABLE })`, `rl::set_window_state(.FLAG_WINDOW_TOPMOST)`,
-  and `rl::get_gesture_detected().has(.GESTURE_TAP)`.
+  .VSYNC_HINT, .WINDOW_RESIZABLE })`, `rl::set_window_state(.WINDOW_TOPMOST)`,
+  and `rl::get_gesture_detected().has(.TAP)`.
 - **The colours are `Color`'s**: `.RAYWHITE` where a colour is wanted, and `rl::Color::RAYWHITE`
   anywhere else.
+- **Nothing of raylib's header is reached but through this module**: each type, constant
+  and function a program uses is the binding's own, `rl::VrDeviceInfo`, `rl::PI`,
+  `rl::RAYLIB_VERSION` among them, converted to raylib's at the call. A texture's and an
+  image's format is a `PixelFormat?`, `none` for one that did not load, a camera's projection
+  a `CameraProjection` and an n-patch's layout an `NPatchLayout`.
 - **A pointer and a count are a slice**, `rl::draw_line_strip(points[..], .RED)`, and what
   raylib returns in an array it allocated is a `List`, copied and freed: `image.colors()`,
   `rl::load_file_data(…)`, `rl::load_directory_files(…)`. Text raylib returns is a `String`,
@@ -111,8 +119,8 @@ Nothing is left under `#[review]`. What 0.2.0 set apart is written too:
   [`src/automation.dz`](src/automation.dz). `set_automation_event_list(list)` hands it to
   raylib and gives back the one it held, and `take_automation_event_list()` takes it back.
   A file is read by the binding, not by raylib, whose reader overruns its list and its stack.
-  An event is checked before it is played, because raylib indexes its keys and buttons with
-  it unchecked.
+  An event's type is its `kind`, since `type` is Dazzle's word. It is checked before it is
+  played, because raylib indexes its keys and buttons with it unchecked.
 - **A sound alias is a view of its sound**, `sound.alias()`, so it cannot outlive it.
 - **`FontData` is a font's glyphs**, `FontData::load(…)`, with
   `gen_image_font_atlas(…)`. A size or padding that would make an atlas too big to allocate

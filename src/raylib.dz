@@ -196,6 +196,24 @@ pub struct Color {
     pub const RAYWHITE: Color = Color{ r: 245, g: 245, b: 245, a: 255 }
 }
 
+/// raylib's version, `RAYLIB_VERSION_MAJOR` and the rest in its header.
+pub const RAYLIB_VERSION_MAJOR: i32 = 6
+
+pub const RAYLIB_VERSION_MINOR: i32 = 0
+
+pub const RAYLIB_VERSION_PATCH: i32 = 0
+
+pub const RAYLIB_VERSION: const &str = "6.0"
+
+/// π, as raylib's header writes it, an `f32`.
+pub const PI: f32 = 3.14159265358979323846
+
+/// Degrees to radians: `angle * rl::DEG2RAD`.
+pub const DEG2RAD: f32 = PI / 180.0
+
+/// Radians to degrees.
+pub const RAD2DEG: f32 = 180.0 / PI
+
 fn color_to_c(v: Color) -> native::Color {
     return native::Color{ r: v.r, g: v.g, b: v.b, a: v.a }
 }
@@ -226,15 +244,29 @@ pub struct Texture {
     pub width:   i32
     pub height:  i32
     pub mipmaps: i32
-    pub format:  i32
+    /// `none` for a texture that holds nothing, one that did not load.
+    pub format: PixelFormat?
+}
+
+/// The number raylib keeps a format as: 0, which no format is, for none.
+fn format_number(f: PixelFormat?) -> i32 {
+    let format = f or return 0
+    return format as i32
 }
 
 fn texture_to_c(v: Texture) -> native::Texture {
-    return native::Texture{ id: v.id, width: v.width, height: v.height, mipmaps: v.mipmaps, format: v.format }
+    return native::Texture{
+        id: v.id,
+        width: v.width,
+        height: v.height,
+        mipmaps: v.mipmaps,
+        format: format_number(v.format),
+    }
 }
 
 fn texture_from_c(v: native::Texture) -> Texture {
-    return Texture{ id: v.id, width: v.width, height: v.height, mipmaps: v.mipmaps, format: v.format }
+    let format = PixelFormat::from_value(v.format as i64)
+    return Texture{ id: v.id, width: v.width, height: v.height, mipmaps: v.mipmaps, format: format }
 }
 
 /// The library's `RenderTexture`.
@@ -259,7 +291,7 @@ pub struct NPatchInfo {
     pub top:    i32
     pub right:  i32
     pub bottom: i32
-    pub layout: i32
+    pub layout: NPatchLayout
 }
 
 fn n_patch_info_to_c(v: NPatchInfo) -> native::NPatchInfo {
@@ -269,7 +301,7 @@ fn n_patch_info_to_c(v: NPatchInfo) -> native::NPatchInfo {
         top: v.top,
         right: v.right,
         bottom: v.bottom,
-        layout: v.layout,
+        layout: v.layout as i32,
     }
 }
 
@@ -280,8 +312,9 @@ fn n_patch_info_from_c(v: native::NPatchInfo) -> NPatchInfo {
         top: v.top,
         right: v.right,
         bottom: v.bottom,
-        layout: v.layout,
+        layout: NPatchLayout::from_value(v.layout as i64) or .NINE_PATCH,
     }
+    // Only Dazzle makes one, so it is always one of the layouts.
 }
 
 /// The library's `Camera3D`.
@@ -290,7 +323,7 @@ pub struct Camera3D {
     pub target:     Vector3
     pub up:         Vector3
     pub fovy:       f32
-    pub projection: i32
+    pub projection: CameraProjection
 }
 
 fn camera3_d_to_c(v: Camera3D) -> native::Camera3D {
@@ -299,7 +332,7 @@ fn camera3_d_to_c(v: Camera3D) -> native::Camera3D {
         target: vector3_to_c(v.target),
         up: vector3_to_c(v.up),
         fovy: v.fovy,
-        projection: v.projection,
+        projection: v.projection as i32,
     }
 }
 
@@ -309,8 +342,9 @@ fn camera3_d_from_c(v: native::Camera3D) -> Camera3D {
         target: vector3_from_c(v.target),
         up: vector3_from_c(v.up),
         fovy: v.fovy,
-        projection: v.projection,
+        projection: CameraProjection::from_value(v.projection as i64) or .PERSPECTIVE,
     }
+    // raylib's camera functions keep the projection they are given.
 }
 
 /// The library's `Camera2D`.
@@ -511,69 +545,69 @@ pub fn is_window_resized() -> bool {
     return native::IsWindowResized()
 }
 
-/// raylib's window configuration flags, any of them at once: `.{ .FLAG_VSYNC_HINT,
-/// .FLAG_WINDOW_RESIZABLE }` (D-0175). raylib's own `ConfigFlags`, as a set.
+/// raylib's window configuration flags, any of them at once: `.{ .VSYNC_HINT,
+/// .WINDOW_RESIZABLE }` (D-0175). raylib's own `ConfigFlags`, as a set.
 #[flags]
 pub enum ConfigFlags : u32 {
     /// Set to try enabling V-Sync on GPU
-    FLAG_VSYNC_HINT = 0x00000040
+    VSYNC_HINT = 0x00000040
     /// Set to run program in fullscreen
-    FLAG_FULLSCREEN_MODE = 0x00000002
+    FULLSCREEN_MODE = 0x00000002
     /// Set to allow resizable window
-    FLAG_WINDOW_RESIZABLE = 0x00000004
+    WINDOW_RESIZABLE = 0x00000004
     /// Set to disable window decoration (frame and buttons)
-    FLAG_WINDOW_UNDECORATED = 0x00000008
+    WINDOW_UNDECORATED = 0x00000008
     /// Set to hide window
-    FLAG_WINDOW_HIDDEN = 0x00000080
+    WINDOW_HIDDEN = 0x00000080
     /// Set to minimize window (iconify)
-    FLAG_WINDOW_MINIMIZED = 0x00000200
+    WINDOW_MINIMIZED = 0x00000200
     /// Set to maximize window (expanded to monitor)
-    FLAG_WINDOW_MAXIMIZED = 0x00000400
+    WINDOW_MAXIMIZED = 0x00000400
     /// Set to window non focused
-    FLAG_WINDOW_UNFOCUSED = 0x00000800
+    WINDOW_UNFOCUSED = 0x00000800
     /// Set to window always on top
-    FLAG_WINDOW_TOPMOST = 0x00001000
+    WINDOW_TOPMOST = 0x00001000
     /// Set to allow windows running while minimized
-    FLAG_WINDOW_ALWAYS_RUN = 0x00000100
+    WINDOW_ALWAYS_RUN = 0x00000100
     /// Set to allow transparent framebuffer
-    FLAG_WINDOW_TRANSPARENT = 0x00000010
+    WINDOW_TRANSPARENT = 0x00000010
     /// Set to support HighDPI
-    FLAG_WINDOW_HIGHDPI = 0x00002000
-    /// Set to support mouse passthrough, only supported when FLAG_WINDOW_UNDECORATED
-    FLAG_WINDOW_MOUSE_PASSTHROUGH = 0x00004000
+    WINDOW_HIGHDPI = 0x00002000
+    /// Set to support mouse passthrough, only supported when WINDOW_UNDECORATED
+    WINDOW_MOUSE_PASSTHROUGH = 0x00004000
     /// Set to run program in borderless windowed mode
-    FLAG_BORDERLESS_WINDOWED_MODE = 0x00008000
+    BORDERLESS_WINDOWED_MODE = 0x00008000
     /// Set to try enabling MSAA 4X
-    FLAG_MSAA_4X_HINT = 0x00000020
+    MSAA_4X_HINT = 0x00000020
     /// Set to try enabling interlaced video format (for V3D)
-    FLAG_INTERLACED_HINT = 0x00010000
+    INTERLACED_HINT = 0x00010000
 }
 
 /// raylib's gestures, any of them at once (D-0175). raylib's own `Gesture`, as a set.
 #[flags]
 pub enum Gesture : u32 {
     /// No gesture
-    GESTURE_NONE = 0
+    NONE = 0
     /// Tap gesture
-    GESTURE_TAP = 1
+    TAP = 1
     /// Double tap gesture
-    GESTURE_DOUBLETAP = 2
+    DOUBLETAP = 2
     /// Hold gesture
-    GESTURE_HOLD = 4
+    HOLD = 4
     /// Drag gesture
-    GESTURE_DRAG = 8
+    DRAG = 8
     /// Swipe right gesture
-    GESTURE_SWIPE_RIGHT = 16
+    SWIPE_RIGHT = 16
     /// Swipe left gesture
-    GESTURE_SWIPE_LEFT = 32
+    SWIPE_LEFT = 32
     /// Swipe up gesture
-    GESTURE_SWIPE_UP = 64
+    SWIPE_UP = 64
     /// Swipe down gesture
-    GESTURE_SWIPE_DOWN = 128
+    SWIPE_DOWN = 128
     /// Pinch in gesture
-    GESTURE_PINCH_IN = 256
+    PINCH_IN = 256
     /// Pinch out gesture
-    GESTURE_PINCH_OUT = 512
+    PINCH_OUT = 512
 }
 
 /// Check if one specific window flag is enabled
@@ -3289,7 +3323,9 @@ pub fn gen_texture_mipmaps(texture: &mut Texture) {
     window()
     let mut c = texture_to_c(texture)
     native::GenTextureMipmaps(&mut c)
-    texture = texture_from_c(c)
+    // raylib changes the count alone: writing the whole texture back would end a reference
+    // to its format.
+    texture.mipmaps = c.mipmaps
 }
 
 // --- Vector2
@@ -3408,12 +3444,101 @@ pub fn draw_triangle_strip3_d(points: &[]Vector3, color: Color) {
 
 // --- VrDeviceInfo
 
+/// VrDeviceInfo, Head-Mounted-Display device parameters
+pub struct VrDeviceInfo {
+    /// Horizontal resolution in pixels
+    pub h_resolution: i32
+    /// Vertical resolution in pixels
+    pub v_resolution: i32
+    /// Horizontal size in meters
+    pub h_screen_size: f32
+    /// Vertical size in meters
+    pub v_screen_size: f32
+    /// Distance between eye and display in meters
+    pub eye_to_screen_distance: f32
+    /// Lens separation distance in meters
+    pub lens_separation_distance: f32
+    /// IPD (distance between pupils) in meters
+    pub interpupillary_distance: f32
+    /// Lens distortion constant parameters
+    pub lens_distortion_values: [4]f32
+    /// Chromatic aberration correction parameters
+    pub chroma_ab_correction: [4]f32
+}
+
+fn vr_device_info_to_c(v: VrDeviceInfo) -> native::VrDeviceInfo {
+    let mut c = native::VrDeviceInfo{
+        hResolution: v.h_resolution,
+        vResolution: v.v_resolution,
+        hScreenSize: v.h_screen_size,
+        vScreenSize: v.v_screen_size,
+        eyeToScreenDistance: v.eye_to_screen_distance,
+        lensSeparationDistance: v.lens_separation_distance,
+        interpupillaryDistance: v.interpupillary_distance,
+    }
+    for i in 0..4 {
+        c.lensDistortionValues[i] = v.lens_distortion_values[i]
+        c.chromaAbCorrection[i] = v.chroma_ab_correction[i]
+    }
+    return c
+}
+
+/// VrStereoConfig, VR stereo rendering configuration for simulator
+pub struct VrStereoConfig {
+    /// VR projection matrices (per eye)
+    pub projection: [2]Matrix
+    /// VR view offset matrices (per eye)
+    pub view_offset: [2]Matrix
+    /// VR left lens center
+    pub left_lens_center: [2]f32
+    /// VR right lens center
+    pub right_lens_center: [2]f32
+    /// VR left screen center
+    pub left_screen_center: [2]f32
+    /// VR right screen center
+    pub right_screen_center: [2]f32
+    /// VR distortion scale
+    pub scale: [2]f32
+    /// VR distortion scale in
+    pub scale_in: [2]f32
+}
+
+fn vr_stereo_config_to_c(v: VrStereoConfig) -> native::VrStereoConfig {
+    let mut c = native::VrStereoConfig{}
+    for i in 0..2 {
+        c.projection[i] = matrix_to_c(v.projection[i])
+        c.viewOffset[i] = matrix_to_c(v.view_offset[i])
+        c.leftLensCenter[i] = v.left_lens_center[i]
+        c.rightLensCenter[i] = v.right_lens_center[i]
+        c.leftScreenCenter[i] = v.left_screen_center[i]
+        c.rightScreenCenter[i] = v.right_screen_center[i]
+        c.scale[i] = v.scale[i]
+        c.scaleIn[i] = v.scale_in[i]
+    }
+    return c
+}
+
+fn vr_stereo_config_from_c(c: native::VrStereoConfig) -> VrStereoConfig {
+    let mut v = VrStereoConfig{}
+    for i in 0..2 {
+        v.projection[i] = matrix_from_c(c.projection[i])
+        v.view_offset[i] = matrix_from_c(c.viewOffset[i])
+        v.left_lens_center[i] = c.leftLensCenter[i]
+        v.right_lens_center[i] = c.rightLensCenter[i]
+        v.left_screen_center[i] = c.leftScreenCenter[i]
+        v.right_screen_center[i] = c.rightScreenCenter[i]
+        v.scale[i] = c.scale[i]
+        v.scale_in[i] = c.scaleIn[i]
+    }
+    return v
+}
+
 /// Load VR stereo config for VR simulator device parameters
 ///
 /// The library's `LoadVrStereoConfig`: `VrStereoConfig LoadVrStereoConfig(VrDeviceInfo device)`.
 #[main_thread]
 pub fn load_vr_stereo_config(device: VrDeviceInfo) -> VrStereoConfig {
-    return native::LoadVrStereoConfig(device)
+    return vr_stereo_config_from_c(native::LoadVrStereoConfig(vr_device_info_to_c(device)))
 }
 
 // --- VrStereoConfig
@@ -3424,7 +3549,7 @@ pub fn load_vr_stereo_config(device: VrDeviceInfo) -> VrStereoConfig {
 #[main_thread]
 pub fn begin_vr_stereo_mode(config: VrStereoConfig) {
     window()
-    native::BeginVrStereoMode(config)
+    native::BeginVrStereoMode(vr_stereo_config_to_c(config))
 }
 
 /// Unload VR stereo config
@@ -3432,7 +3557,7 @@ pub fn begin_vr_stereo_mode(config: VrStereoConfig) {
 /// The library's `UnloadVrStereoConfig`: `void UnloadVrStereoConfig(VrStereoConfig config)`.
 #[main_thread]
 pub fn unload_vr_stereo_config(config: VrStereoConfig) {
-    native::UnloadVrStereoConfig(config)
+    native::UnloadVrStereoConfig(vr_stereo_config_to_c(config))
 }
 
 // --- Wave
@@ -3628,7 +3753,7 @@ pub fn compute_sha256(data: &[]u8) -> [8]u32 {
 #[main_thread]
 pub fn update_texture(texture: Texture, pixels: &[]u8) {
     window()
-    pixel_bytes(pixels.len, texture.width, texture.height, texture.format)
+    pixel_bytes(pixels.len, texture.width, texture.height, format_number(texture.format))
     let bytes = unsafe {
         pixels.ptr as ^void
     }
@@ -3646,7 +3771,7 @@ pub fn update_texture_rec(texture: Texture, rec: Rectangle, pixels: &[]u8) {
     if !inside || rec.x + rec.width > texture.width as f32 || rec.y + rec.height > texture.height as f32 {
         panic!("the rectangle is not inside the texture")
     }
-    pixel_bytes(pixels.len, rec.width as i32, rec.height as i32, texture.format)
+    pixel_bytes(pixels.len, rec.width as i32, rec.height as i32, format_number(texture.format))
     let bytes = unsafe {
         pixels.ptr as ^void
     }

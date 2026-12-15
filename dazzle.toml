@@ -1,28 +1,19 @@
 [module]
 name    = "raylib"
-version = "0.3.0"
+version = "0.3.1"
 sources = ["src/**/*.dz"]
 
 # raylib 6.0's binding (spec §15.2), first written by `dz bind` from the header (D-0173).
 # Programs depend on it, `rl = { git = "https://github.com/dazzle-lang/raylib", version =
-# "0.2.0" }`, and call `rl::draw_text`; raylib itself is the private dependency `native`,
-# its types and constants reached through `export` and its functions only through this
-# module's. `dz check` here lists each function still awaiting review. A program's own
-# `dazzle.lock` pins the commits this module and raylib are fetched at (spec §3.2).
+# "0.3.1" }`, and call `rl::draw_text`; raylib itself is the private dependency `native`,
+# reached only through this module, which writes each type, constant and function a program
+# uses of it. `dz check` here lists each function still awaiting review. A program's own `dazzle.lock` pins the commits this module
+# and raylib are fetched at (spec §3.2).
 [dependencies]
 std    = { open = true }
 # The binding's own C: raylib hands its trace log callback a `va_list`, which this formats.
 shim   = { cpp = "dzraylib" }
-native = { cpp = "raylib", export = [
-    "RAYLIB_VERSION_MAJOR", "RAYLIB_VERSION_MINOR", "RAYLIB_VERSION_PATCH",
-    "RAYLIB_VERSION", "PI", "DEG2RAD", "RAD2DEG", "BoneInfo", "ModelSkeleton", "rAudioBuffer",
-    "rAudioProcessor", "VrDeviceInfo", "VrStereoConfig", "FilePathList", "AutomationEvent",
-    "TraceLogLevel", "KeyboardKey", "MouseButton", "MouseCursor", "GamepadButton", "GamepadAxis",
-    "MaterialMapIndex", "ShaderLocationIndex", "ShaderUniformDataType", "ShaderAttributeDataType",
-    "PixelFormat", "TextureFilter", "TextureWrap", "CubemapLayout", "FontType", "BlendMode",
-    "CameraMode", "CameraProjection", "NPatchLayout", "TraceLogCallback", "LoadFileDataCallback",
-    "SaveFileDataCallback", "LoadFileTextCallback", "SaveFileTextCallback", "AudioCallback"
-] }
+native = { cpp = "raylib" }
 
 [build]
 output = "static-lib"

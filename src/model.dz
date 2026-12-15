@@ -38,7 +38,7 @@ impl Model {
         return Model{ m: native::LoadModelFromMesh(given.given()) }
     }
 
-    /// Set a texture of one of the model's materials, `MATERIAL_MAP_ALBEDO` or another map.
+    /// Set a texture of one of the model's materials, `.ALBEDO` or another map.
     /// The model does not free it.
     ///
     /// The library's `SetMaterialTexture`: `void SetMaterialTexture(Material *material, int mapType, Texture texture)`.
@@ -213,7 +213,7 @@ pub struct Material {
 }
 
 impl Material {
-    /// Set a texture of one of the material's maps, `MATERIAL_MAP_ALBEDO` or another, which the
+    /// Set a texture of one of the material's maps, `.ALBEDO` or another, which the
     /// material frees with it.
     ///
     /// The library's `SetMaterialTexture`: `void SetMaterialTexture(Material *material, int mapType, Texture texture)`.
@@ -341,7 +341,7 @@ impl Drop for ModelAnimations {
 /// raylib's maps of a material, `MAX_MATERIAL_MAPS`, which it indexes unchecked.
 fn map_at(map_type: i32) {
     if map_type < 0 || map_type >= 12 {
-        panic!("a material has 12 maps, MATERIAL_MAP_ALBEDO to MATERIAL_MAP_BRDF")
+        panic!("a material has 12 maps, ALBEDO to BRDF")
     }
 }
 

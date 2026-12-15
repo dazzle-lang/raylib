@@ -160,8 +160,8 @@ fn paths_of(list: native::FilePathList, dropped: bool) -> List<String> {
     return out
 }
 
-/// raylib's image formats, `PIXELFORMAT_UNCOMPRESSED_GRAYSCALE` to
-/// `PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA`.
+/// raylib's image formats, `.UNCOMPRESSED_GRAYSCALE` to
+/// `.COMPRESSED_ASTC_8x8_RGBA`.
 fn format_at(format: i32, uncompressed: bool) {
     let last = if uncompressed {
         13

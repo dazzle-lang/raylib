@@ -1,0 +1,355 @@
+// Every variant of `enums.dz` is the value raylib's header gives it.
+
+#[test]
+fn trace_log_level_is_raylib_s() {
+    assert(TraceLogLevel::ALL as i32 == native::LOG_ALL as i32)
+    assert(TraceLogLevel::TRACE as i32 == native::LOG_TRACE as i32)
+    assert(TraceLogLevel::DEBUG as i32 == native::LOG_DEBUG as i32)
+    assert(TraceLogLevel::INFO as i32 == native::LOG_INFO as i32)
+    assert(TraceLogLevel::WARNING as i32 == native::LOG_WARNING as i32)
+    assert(TraceLogLevel::ERROR as i32 == native::LOG_ERROR as i32)
+    assert(TraceLogLevel::FATAL as i32 == native::LOG_FATAL as i32)
+    assert(TraceLogLevel::NONE as i32 == native::LOG_NONE as i32)
+}
+
+#[test]
+fn keyboard_key_is_raylib_s() {
+    assert(KeyboardKey::NULL as i32 == native::KEY_NULL as i32)
+    assert(KeyboardKey::APOSTROPHE as i32 == native::KEY_APOSTROPHE as i32)
+    assert(KeyboardKey::COMMA as i32 == native::KEY_COMMA as i32)
+    assert(KeyboardKey::MINUS as i32 == native::KEY_MINUS as i32)
+    assert(KeyboardKey::PERIOD as i32 == native::KEY_PERIOD as i32)
+    assert(KeyboardKey::SLASH as i32 == native::KEY_SLASH as i32)
+    assert(KeyboardKey::ZERO as i32 == native::KEY_ZERO as i32)
+    assert(KeyboardKey::ONE as i32 == native::KEY_ONE as i32)
+    assert(KeyboardKey::TWO as i32 == native::KEY_TWO as i32)
+    assert(KeyboardKey::THREE as i32 == native::KEY_THREE as i32)
+    assert(KeyboardKey::FOUR as i32 == native::KEY_FOUR as i32)
+    assert(KeyboardKey::FIVE as i32 == native::KEY_FIVE as i32)
+    assert(KeyboardKey::SIX as i32 == native::KEY_SIX as i32)
+    assert(KeyboardKey::SEVEN as i32 == native::KEY_SEVEN as i32)
+    assert(KeyboardKey::EIGHT as i32 == native::KEY_EIGHT as i32)
+    assert(KeyboardKey::NINE as i32 == native::KEY_NINE as i32)
+    assert(KeyboardKey::SEMICOLON as i32 == native::KEY_SEMICOLON as i32)
+    assert(KeyboardKey::EQUAL as i32 == native::KEY_EQUAL as i32)
+    assert(KeyboardKey::A as i32 == native::KEY_A as i32)
+    assert(KeyboardKey::B as i32 == native::KEY_B as i32)
+    assert(KeyboardKey::C as i32 == native::KEY_C as i32)
+    assert(KeyboardKey::D as i32 == native::KEY_D as i32)
+    assert(KeyboardKey::E as i32 == native::KEY_E as i32)
+    assert(KeyboardKey::F as i32 == native::KEY_F as i32)
+    assert(KeyboardKey::G as i32 == native::KEY_G as i32)
+    assert(KeyboardKey::H as i32 == native::KEY_H as i32)
+    assert(KeyboardKey::I as i32 == native::KEY_I as i32)
+    assert(KeyboardKey::J as i32 == native::KEY_J as i32)
+    assert(KeyboardKey::K as i32 == native::KEY_K as i32)
+    assert(KeyboardKey::L as i32 == native::KEY_L as i32)
+    assert(KeyboardKey::M as i32 == native::KEY_M as i32)
+    assert(KeyboardKey::N as i32 == native::KEY_N as i32)
+    assert(KeyboardKey::O as i32 == native::KEY_O as i32)
+    assert(KeyboardKey::P as i32 == native::KEY_P as i32)
+    assert(KeyboardKey::Q as i32 == native::KEY_Q as i32)
+    assert(KeyboardKey::R as i32 == native::KEY_R as i32)
+    assert(KeyboardKey::S as i32 == native::KEY_S as i32)
+    assert(KeyboardKey::T as i32 == native::KEY_T as i32)
+    assert(KeyboardKey::U as i32 == native::KEY_U as i32)
+    assert(KeyboardKey::V as i32 == native::KEY_V as i32)
+    assert(KeyboardKey::W as i32 == native::KEY_W as i32)
+    assert(KeyboardKey::X as i32 == native::KEY_X as i32)
+    assert(KeyboardKey::Y as i32 == native::KEY_Y as i32)
+    assert(KeyboardKey::Z as i32 == native::KEY_Z as i32)
+    assert(KeyboardKey::LEFT_BRACKET as i32 == native::KEY_LEFT_BRACKET as i32)
+    assert(KeyboardKey::BACKSLASH as i32 == native::KEY_BACKSLASH as i32)
+    assert(KeyboardKey::RIGHT_BRACKET as i32 == native::KEY_RIGHT_BRACKET as i32)
+    assert(KeyboardKey::GRAVE as i32 == native::KEY_GRAVE as i32)
+    assert(KeyboardKey::SPACE as i32 == native::KEY_SPACE as i32)
+    assert(KeyboardKey::ESCAPE as i32 == native::KEY_ESCAPE as i32)
+    assert(KeyboardKey::ENTER as i32 == native::KEY_ENTER as i32)
+    assert(KeyboardKey::TAB as i32 == native::KEY_TAB as i32)
+    assert(KeyboardKey::BACKSPACE as i32 == native::KEY_BACKSPACE as i32)
+    assert(KeyboardKey::INSERT as i32 == native::KEY_INSERT as i32)
+    assert(KeyboardKey::DELETE as i32 == native::KEY_DELETE as i32)
+    assert(KeyboardKey::RIGHT as i32 == native::KEY_RIGHT as i32)
+    assert(KeyboardKey::LEFT as i32 == native::KEY_LEFT as i32)
+    assert(KeyboardKey::DOWN as i32 == native::KEY_DOWN as i32)
+    assert(KeyboardKey::UP as i32 == native::KEY_UP as i32)
+    assert(KeyboardKey::PAGE_UP as i32 == native::KEY_PAGE_UP as i32)
+    assert(KeyboardKey::PAGE_DOWN as i32 == native::KEY_PAGE_DOWN as i32)
+    assert(KeyboardKey::HOME as i32 == native::KEY_HOME as i32)
+    assert(KeyboardKey::END as i32 == native::KEY_END as i32)
+    assert(KeyboardKey::CAPS_LOCK as i32 == native::KEY_CAPS_LOCK as i32)
+    assert(KeyboardKey::SCROLL_LOCK as i32 == native::KEY_SCROLL_LOCK as i32)
+    assert(KeyboardKey::NUM_LOCK as i32 == native::KEY_NUM_LOCK as i32)
+    assert(KeyboardKey::PRINT_SCREEN as i32 == native::KEY_PRINT_SCREEN as i32)
+    assert(KeyboardKey::PAUSE as i32 == native::KEY_PAUSE as i32)
+    assert(KeyboardKey::F1 as i32 == native::KEY_F1 as i32)
+    assert(KeyboardKey::F2 as i32 == native::KEY_F2 as i32)
+    assert(KeyboardKey::F3 as i32 == native::KEY_F3 as i32)
+    assert(KeyboardKey::F4 as i32 == native::KEY_F4 as i32)
+    assert(KeyboardKey::F5 as i32 == native::KEY_F5 as i32)
+    assert(KeyboardKey::F6 as i32 == native::KEY_F6 as i32)
+    assert(KeyboardKey::F7 as i32 == native::KEY_F7 as i32)
+    assert(KeyboardKey::F8 as i32 == native::KEY_F8 as i32)
+    assert(KeyboardKey::F9 as i32 == native::KEY_F9 as i32)
+    assert(KeyboardKey::F10 as i32 == native::KEY_F10 as i32)
+    assert(KeyboardKey::F11 as i32 == native::KEY_F11 as i32)
+    assert(KeyboardKey::F12 as i32 == native::KEY_F12 as i32)
+    assert(KeyboardKey::LEFT_SHIFT as i32 == native::KEY_LEFT_SHIFT as i32)
+    assert(KeyboardKey::LEFT_CONTROL as i32 == native::KEY_LEFT_CONTROL as i32)
+    assert(KeyboardKey::LEFT_ALT as i32 == native::KEY_LEFT_ALT as i32)
+    assert(KeyboardKey::LEFT_SUPER as i32 == native::KEY_LEFT_SUPER as i32)
+    assert(KeyboardKey::RIGHT_SHIFT as i32 == native::KEY_RIGHT_SHIFT as i32)
+    assert(KeyboardKey::RIGHT_CONTROL as i32 == native::KEY_RIGHT_CONTROL as i32)
+    assert(KeyboardKey::RIGHT_ALT as i32 == native::KEY_RIGHT_ALT as i32)
+    assert(KeyboardKey::RIGHT_SUPER as i32 == native::KEY_RIGHT_SUPER as i32)
+    assert(KeyboardKey::KB_MENU as i32 == native::KEY_KB_MENU as i32)
+    assert(KeyboardKey::KP_0 as i32 == native::KEY_KP_0 as i32)
+    assert(KeyboardKey::KP_1 as i32 == native::KEY_KP_1 as i32)
+    assert(KeyboardKey::KP_2 as i32 == native::KEY_KP_2 as i32)
+    assert(KeyboardKey::KP_3 as i32 == native::KEY_KP_3 as i32)
+    assert(KeyboardKey::KP_4 as i32 == native::KEY_KP_4 as i32)
+    assert(KeyboardKey::KP_5 as i32 == native::KEY_KP_5 as i32)
+    assert(KeyboardKey::KP_6 as i32 == native::KEY_KP_6 as i32)
+    assert(KeyboardKey::KP_7 as i32 == native::KEY_KP_7 as i32)
+    assert(KeyboardKey::KP_8 as i32 == native::KEY_KP_8 as i32)
+    assert(KeyboardKey::KP_9 as i32 == native::KEY_KP_9 as i32)
+    assert(KeyboardKey::KP_DECIMAL as i32 == native::KEY_KP_DECIMAL as i32)
+    assert(KeyboardKey::KP_DIVIDE as i32 == native::KEY_KP_DIVIDE as i32)
+    assert(KeyboardKey::KP_MULTIPLY as i32 == native::KEY_KP_MULTIPLY as i32)
+    assert(KeyboardKey::KP_SUBTRACT as i32 == native::KEY_KP_SUBTRACT as i32)
+    assert(KeyboardKey::KP_ADD as i32 == native::KEY_KP_ADD as i32)
+    assert(KeyboardKey::KP_ENTER as i32 == native::KEY_KP_ENTER as i32)
+    assert(KeyboardKey::KP_EQUAL as i32 == native::KEY_KP_EQUAL as i32)
+    assert(KeyboardKey::BACK as i32 == native::KEY_BACK as i32)
+    assert(KeyboardKey::MENU as i32 == native::KEY_MENU as i32)
+    assert(KeyboardKey::VOLUME_UP as i32 == native::KEY_VOLUME_UP as i32)
+    assert(KeyboardKey::VOLUME_DOWN as i32 == native::KEY_VOLUME_DOWN as i32)
+}
+
+#[test]
+fn mouse_button_is_raylib_s() {
+    assert(MouseButton::LEFT as i32 == native::MOUSE_BUTTON_LEFT as i32)
+    assert(MouseButton::RIGHT as i32 == native::MOUSE_BUTTON_RIGHT as i32)
+    assert(MouseButton::MIDDLE as i32 == native::MOUSE_BUTTON_MIDDLE as i32)
+    assert(MouseButton::SIDE as i32 == native::MOUSE_BUTTON_SIDE as i32)
+    assert(MouseButton::EXTRA as i32 == native::MOUSE_BUTTON_EXTRA as i32)
+    assert(MouseButton::FORWARD as i32 == native::MOUSE_BUTTON_FORWARD as i32)
+    assert(MouseButton::BACK as i32 == native::MOUSE_BUTTON_BACK as i32)
+}
+
+#[test]
+fn mouse_cursor_is_raylib_s() {
+    assert(MouseCursor::DEFAULT as i32 == native::MOUSE_CURSOR_DEFAULT as i32)
+    assert(MouseCursor::ARROW as i32 == native::MOUSE_CURSOR_ARROW as i32)
+    assert(MouseCursor::IBEAM as i32 == native::MOUSE_CURSOR_IBEAM as i32)
+    assert(MouseCursor::CROSSHAIR as i32 == native::MOUSE_CURSOR_CROSSHAIR as i32)
+    assert(MouseCursor::POINTING_HAND as i32 == native::MOUSE_CURSOR_POINTING_HAND as i32)
+    assert(MouseCursor::RESIZE_EW as i32 == native::MOUSE_CURSOR_RESIZE_EW as i32)
+    assert(MouseCursor::RESIZE_NS as i32 == native::MOUSE_CURSOR_RESIZE_NS as i32)
+    assert(MouseCursor::RESIZE_NWSE as i32 == native::MOUSE_CURSOR_RESIZE_NWSE as i32)
+    assert(MouseCursor::RESIZE_NESW as i32 == native::MOUSE_CURSOR_RESIZE_NESW as i32)
+    assert(MouseCursor::RESIZE_ALL as i32 == native::MOUSE_CURSOR_RESIZE_ALL as i32)
+    assert(MouseCursor::NOT_ALLOWED as i32 == native::MOUSE_CURSOR_NOT_ALLOWED as i32)
+}
+
+#[test]
+fn gamepad_button_is_raylib_s() {
+    assert(GamepadButton::UNKNOWN as i32 == native::GAMEPAD_BUTTON_UNKNOWN as i32)
+    assert(GamepadButton::LEFT_FACE_UP as i32 == native::GAMEPAD_BUTTON_LEFT_FACE_UP as i32)
+    assert(GamepadButton::LEFT_FACE_RIGHT as i32 == native::GAMEPAD_BUTTON_LEFT_FACE_RIGHT as i32)
+    assert(GamepadButton::LEFT_FACE_DOWN as i32 == native::GAMEPAD_BUTTON_LEFT_FACE_DOWN as i32)
+    assert(GamepadButton::LEFT_FACE_LEFT as i32 == native::GAMEPAD_BUTTON_LEFT_FACE_LEFT as i32)
+    assert(GamepadButton::RIGHT_FACE_UP as i32 == native::GAMEPAD_BUTTON_RIGHT_FACE_UP as i32)
+    assert(GamepadButton::RIGHT_FACE_RIGHT as i32 == native::GAMEPAD_BUTTON_RIGHT_FACE_RIGHT as i32)
+    assert(GamepadButton::RIGHT_FACE_DOWN as i32 == native::GAMEPAD_BUTTON_RIGHT_FACE_DOWN as i32)
+    assert(GamepadButton::RIGHT_FACE_LEFT as i32 == native::GAMEPAD_BUTTON_RIGHT_FACE_LEFT as i32)
+    assert(GamepadButton::LEFT_TRIGGER_1 as i32 == native::GAMEPAD_BUTTON_LEFT_TRIGGER_1 as i32)
+    assert(GamepadButton::LEFT_TRIGGER_2 as i32 == native::GAMEPAD_BUTTON_LEFT_TRIGGER_2 as i32)
+    assert(GamepadButton::RIGHT_TRIGGER_1 as i32 == native::GAMEPAD_BUTTON_RIGHT_TRIGGER_1 as i32)
+    assert(GamepadButton::RIGHT_TRIGGER_2 as i32 == native::GAMEPAD_BUTTON_RIGHT_TRIGGER_2 as i32)
+    assert(GamepadButton::MIDDLE_LEFT as i32 == native::GAMEPAD_BUTTON_MIDDLE_LEFT as i32)
+    assert(GamepadButton::MIDDLE as i32 == native::GAMEPAD_BUTTON_MIDDLE as i32)
+    assert(GamepadButton::MIDDLE_RIGHT as i32 == native::GAMEPAD_BUTTON_MIDDLE_RIGHT as i32)
+    assert(GamepadButton::LEFT_THUMB as i32 == native::GAMEPAD_BUTTON_LEFT_THUMB as i32)
+    assert(GamepadButton::RIGHT_THUMB as i32 == native::GAMEPAD_BUTTON_RIGHT_THUMB as i32)
+}
+
+#[test]
+fn gamepad_axis_is_raylib_s() {
+    assert(GamepadAxis::LEFT_X as i32 == native::GAMEPAD_AXIS_LEFT_X as i32)
+    assert(GamepadAxis::LEFT_Y as i32 == native::GAMEPAD_AXIS_LEFT_Y as i32)
+    assert(GamepadAxis::RIGHT_X as i32 == native::GAMEPAD_AXIS_RIGHT_X as i32)
+    assert(GamepadAxis::RIGHT_Y as i32 == native::GAMEPAD_AXIS_RIGHT_Y as i32)
+    assert(GamepadAxis::LEFT_TRIGGER as i32 == native::GAMEPAD_AXIS_LEFT_TRIGGER as i32)
+    assert(GamepadAxis::RIGHT_TRIGGER as i32 == native::GAMEPAD_AXIS_RIGHT_TRIGGER as i32)
+}
+
+#[test]
+fn material_map_index_is_raylib_s() {
+    assert(MaterialMapIndex::ALBEDO as i32 == native::MATERIAL_MAP_ALBEDO as i32)
+    assert(MaterialMapIndex::METALNESS as i32 == native::MATERIAL_MAP_METALNESS as i32)
+    assert(MaterialMapIndex::NORMAL as i32 == native::MATERIAL_MAP_NORMAL as i32)
+    assert(MaterialMapIndex::ROUGHNESS as i32 == native::MATERIAL_MAP_ROUGHNESS as i32)
+    assert(MaterialMapIndex::OCCLUSION as i32 == native::MATERIAL_MAP_OCCLUSION as i32)
+    assert(MaterialMapIndex::EMISSION as i32 == native::MATERIAL_MAP_EMISSION as i32)
+    assert(MaterialMapIndex::HEIGHT as i32 == native::MATERIAL_MAP_HEIGHT as i32)
+    assert(MaterialMapIndex::CUBEMAP as i32 == native::MATERIAL_MAP_CUBEMAP as i32)
+    assert(MaterialMapIndex::IRRADIANCE as i32 == native::MATERIAL_MAP_IRRADIANCE as i32)
+    assert(MaterialMapIndex::PREFILTER as i32 == native::MATERIAL_MAP_PREFILTER as i32)
+    assert(MaterialMapIndex::BRDF as i32 == native::MATERIAL_MAP_BRDF as i32)
+}
+
+#[test]
+fn shader_location_index_is_raylib_s() {
+    assert(ShaderLocationIndex::VERTEX_POSITION as i32 == native::SHADER_LOC_VERTEX_POSITION as i32)
+    assert(ShaderLocationIndex::VERTEX_TEXCOORD01 as i32 == native::SHADER_LOC_VERTEX_TEXCOORD01 as i32)
+    assert(ShaderLocationIndex::VERTEX_TEXCOORD02 as i32 == native::SHADER_LOC_VERTEX_TEXCOORD02 as i32)
+    assert(ShaderLocationIndex::VERTEX_NORMAL as i32 == native::SHADER_LOC_VERTEX_NORMAL as i32)
+    assert(ShaderLocationIndex::VERTEX_TANGENT as i32 == native::SHADER_LOC_VERTEX_TANGENT as i32)
+    assert(ShaderLocationIndex::VERTEX_COLOR as i32 == native::SHADER_LOC_VERTEX_COLOR as i32)
+    assert(ShaderLocationIndex::MATRIX_MVP as i32 == native::SHADER_LOC_MATRIX_MVP as i32)
+    assert(ShaderLocationIndex::MATRIX_VIEW as i32 == native::SHADER_LOC_MATRIX_VIEW as i32)
+    assert(ShaderLocationIndex::MATRIX_PROJECTION as i32 == native::SHADER_LOC_MATRIX_PROJECTION as i32)
+    assert(ShaderLocationIndex::MATRIX_MODEL as i32 == native::SHADER_LOC_MATRIX_MODEL as i32)
+    assert(ShaderLocationIndex::MATRIX_NORMAL as i32 == native::SHADER_LOC_MATRIX_NORMAL as i32)
+    assert(ShaderLocationIndex::VECTOR_VIEW as i32 == native::SHADER_LOC_VECTOR_VIEW as i32)
+    assert(ShaderLocationIndex::COLOR_DIFFUSE as i32 == native::SHADER_LOC_COLOR_DIFFUSE as i32)
+    assert(ShaderLocationIndex::COLOR_SPECULAR as i32 == native::SHADER_LOC_COLOR_SPECULAR as i32)
+    assert(ShaderLocationIndex::COLOR_AMBIENT as i32 == native::SHADER_LOC_COLOR_AMBIENT as i32)
+    assert(ShaderLocationIndex::MAP_ALBEDO as i32 == native::SHADER_LOC_MAP_ALBEDO as i32)
+    assert(ShaderLocationIndex::MAP_METALNESS as i32 == native::SHADER_LOC_MAP_METALNESS as i32)
+    assert(ShaderLocationIndex::MAP_NORMAL as i32 == native::SHADER_LOC_MAP_NORMAL as i32)
+    assert(ShaderLocationIndex::MAP_ROUGHNESS as i32 == native::SHADER_LOC_MAP_ROUGHNESS as i32)
+    assert(ShaderLocationIndex::MAP_OCCLUSION as i32 == native::SHADER_LOC_MAP_OCCLUSION as i32)
+    assert(ShaderLocationIndex::MAP_EMISSION as i32 == native::SHADER_LOC_MAP_EMISSION as i32)
+    assert(ShaderLocationIndex::MAP_HEIGHT as i32 == native::SHADER_LOC_MAP_HEIGHT as i32)
+    assert(ShaderLocationIndex::MAP_CUBEMAP as i32 == native::SHADER_LOC_MAP_CUBEMAP as i32)
+    assert(ShaderLocationIndex::MAP_IRRADIANCE as i32 == native::SHADER_LOC_MAP_IRRADIANCE as i32)
+    assert(ShaderLocationIndex::MAP_PREFILTER as i32 == native::SHADER_LOC_MAP_PREFILTER as i32)
+    assert(ShaderLocationIndex::MAP_BRDF as i32 == native::SHADER_LOC_MAP_BRDF as i32)
+    assert(ShaderLocationIndex::VERTEX_BONEIDS as i32 == native::SHADER_LOC_VERTEX_BONEIDS as i32)
+    assert(ShaderLocationIndex::VERTEX_BONEWEIGHTS as i32 == native::SHADER_LOC_VERTEX_BONEWEIGHTS as i32)
+    assert(ShaderLocationIndex::MATRIX_BONETRANSFORMS as i32 == native::SHADER_LOC_MATRIX_BONETRANSFORMS as i32)
+    assert(ShaderLocationIndex::VERTEX_INSTANCETRANSFORM as i32 == native::SHADER_LOC_VERTEX_INSTANCETRANSFORM as i32)
+}
+
+#[test]
+fn shader_uniform_data_type_is_raylib_s() {
+    assert(ShaderUniformDataType::FLOAT as i32 == native::SHADER_UNIFORM_FLOAT as i32)
+    assert(ShaderUniformDataType::VEC2 as i32 == native::SHADER_UNIFORM_VEC2 as i32)
+    assert(ShaderUniformDataType::VEC3 as i32 == native::SHADER_UNIFORM_VEC3 as i32)
+    assert(ShaderUniformDataType::VEC4 as i32 == native::SHADER_UNIFORM_VEC4 as i32)
+    assert(ShaderUniformDataType::INT as i32 == native::SHADER_UNIFORM_INT as i32)
+    assert(ShaderUniformDataType::IVEC2 as i32 == native::SHADER_UNIFORM_IVEC2 as i32)
+    assert(ShaderUniformDataType::IVEC3 as i32 == native::SHADER_UNIFORM_IVEC3 as i32)
+    assert(ShaderUniformDataType::IVEC4 as i32 == native::SHADER_UNIFORM_IVEC4 as i32)
+    assert(ShaderUniformDataType::UINT as i32 == native::SHADER_UNIFORM_UINT as i32)
+    assert(ShaderUniformDataType::UIVEC2 as i32 == native::SHADER_UNIFORM_UIVEC2 as i32)
+    assert(ShaderUniformDataType::UIVEC3 as i32 == native::SHADER_UNIFORM_UIVEC3 as i32)
+    assert(ShaderUniformDataType::UIVEC4 as i32 == native::SHADER_UNIFORM_UIVEC4 as i32)
+    assert(ShaderUniformDataType::SAMPLER2D as i32 == native::SHADER_UNIFORM_SAMPLER2D as i32)
+}
+
+#[test]
+fn shader_attribute_data_type_is_raylib_s() {
+    assert(ShaderAttributeDataType::FLOAT as i32 == native::SHADER_ATTRIB_FLOAT as i32)
+    assert(ShaderAttributeDataType::VEC2 as i32 == native::SHADER_ATTRIB_VEC2 as i32)
+    assert(ShaderAttributeDataType::VEC3 as i32 == native::SHADER_ATTRIB_VEC3 as i32)
+    assert(ShaderAttributeDataType::VEC4 as i32 == native::SHADER_ATTRIB_VEC4 as i32)
+}
+
+#[test]
+fn pixel_format_is_raylib_s() {
+    assert(PixelFormat::UNCOMPRESSED_GRAYSCALE as i32 == native::PIXELFORMAT_UNCOMPRESSED_GRAYSCALE as i32)
+    assert(PixelFormat::UNCOMPRESSED_GRAY_ALPHA as i32 == native::PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA as i32)
+    assert(PixelFormat::UNCOMPRESSED_R5G6B5 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R5G6B5 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R8G8B8 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R8G8B8 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R5G5B5A1 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R5G5B5A1 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R4G4B4A4 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R4G4B4A4 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R8G8B8A8 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R32 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R32 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R32G32B32 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R32G32B32 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R32G32B32A32 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R32G32B32A32 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R16 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R16 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R16G16B16 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R16G16B16 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R16G16B16A16 as i32 == native::PIXELFORMAT_UNCOMPRESSED_R16G16B16A16 as i32)
+    assert(PixelFormat::COMPRESSED_DXT1_RGB as i32 == native::PIXELFORMAT_COMPRESSED_DXT1_RGB as i32)
+    assert(PixelFormat::COMPRESSED_DXT1_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_DXT1_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_DXT3_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_DXT3_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_DXT5_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_DXT5_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_ETC1_RGB as i32 == native::PIXELFORMAT_COMPRESSED_ETC1_RGB as i32)
+    assert(PixelFormat::COMPRESSED_ETC2_RGB as i32 == native::PIXELFORMAT_COMPRESSED_ETC2_RGB as i32)
+    assert(PixelFormat::COMPRESSED_ETC2_EAC_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_ETC2_EAC_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_PVRT_RGB as i32 == native::PIXELFORMAT_COMPRESSED_PVRT_RGB as i32)
+    assert(PixelFormat::COMPRESSED_PVRT_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_PVRT_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_ASTC_4x4_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_ASTC_8x8_RGBA as i32 == native::PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA as i32)
+}
+
+#[test]
+fn texture_filter_is_raylib_s() {
+    assert(TextureFilter::POINT as i32 == native::TEXTURE_FILTER_POINT as i32)
+    assert(TextureFilter::BILINEAR as i32 == native::TEXTURE_FILTER_BILINEAR as i32)
+    assert(TextureFilter::TRILINEAR as i32 == native::TEXTURE_FILTER_TRILINEAR as i32)
+    assert(TextureFilter::ANISOTROPIC_4X as i32 == native::TEXTURE_FILTER_ANISOTROPIC_4X as i32)
+    assert(TextureFilter::ANISOTROPIC_8X as i32 == native::TEXTURE_FILTER_ANISOTROPIC_8X as i32)
+    assert(TextureFilter::ANISOTROPIC_16X as i32 == native::TEXTURE_FILTER_ANISOTROPIC_16X as i32)
+}
+
+#[test]
+fn texture_wrap_is_raylib_s() {
+    assert(TextureWrap::REPEAT as i32 == native::TEXTURE_WRAP_REPEAT as i32)
+    assert(TextureWrap::CLAMP as i32 == native::TEXTURE_WRAP_CLAMP as i32)
+    assert(TextureWrap::MIRROR_REPEAT as i32 == native::TEXTURE_WRAP_MIRROR_REPEAT as i32)
+    assert(TextureWrap::MIRROR_CLAMP as i32 == native::TEXTURE_WRAP_MIRROR_CLAMP as i32)
+}
+
+#[test]
+fn cubemap_layout_is_raylib_s() {
+    assert(CubemapLayout::AUTO_DETECT as i32 == native::CUBEMAP_LAYOUT_AUTO_DETECT as i32)
+    assert(CubemapLayout::LINE_VERTICAL as i32 == native::CUBEMAP_LAYOUT_LINE_VERTICAL as i32)
+    assert(CubemapLayout::LINE_HORIZONTAL as i32 == native::CUBEMAP_LAYOUT_LINE_HORIZONTAL as i32)
+    assert(CubemapLayout::CROSS_THREE_BY_FOUR as i32 == native::CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR as i32)
+    assert(CubemapLayout::CROSS_FOUR_BY_THREE as i32 == native::CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE as i32)
+}
+
+#[test]
+fn font_type_is_raylib_s() {
+    assert(FontType::DEFAULT as i32 == native::FONT_DEFAULT as i32)
+    assert(FontType::BITMAP as i32 == native::FONT_BITMAP as i32)
+    assert(FontType::SDF as i32 == native::FONT_SDF as i32)
+}
+
+#[test]
+fn blend_mode_is_raylib_s() {
+    assert(BlendMode::ALPHA as i32 == native::BLEND_ALPHA as i32)
+    assert(BlendMode::ADDITIVE as i32 == native::BLEND_ADDITIVE as i32)
+    assert(BlendMode::MULTIPLIED as i32 == native::BLEND_MULTIPLIED as i32)
+    assert(BlendMode::ADD_COLORS as i32 == native::BLEND_ADD_COLORS as i32)
+    assert(BlendMode::SUBTRACT_COLORS as i32 == native::BLEND_SUBTRACT_COLORS as i32)
+    assert(BlendMode::ALPHA_PREMULTIPLY as i32 == native::BLEND_ALPHA_PREMULTIPLY as i32)
+    assert(BlendMode::CUSTOM as i32 == native::BLEND_CUSTOM as i32)
+    assert(BlendMode::CUSTOM_SEPARATE as i32 == native::BLEND_CUSTOM_SEPARATE as i32)
+}
+
+#[test]
+fn camera_mode_is_raylib_s() {
+    assert(CameraMode::CUSTOM as i32 == native::CAMERA_CUSTOM as i32)
+    assert(CameraMode::FREE as i32 == native::CAMERA_FREE as i32)
+    assert(CameraMode::ORBITAL as i32 == native::CAMERA_ORBITAL as i32)
+    assert(CameraMode::FIRST_PERSON as i32 == native::CAMERA_FIRST_PERSON as i32)
+    assert(CameraMode::THIRD_PERSON as i32 == native::CAMERA_THIRD_PERSON as i32)
+}
+
+#[test]
+fn camera_projection_is_raylib_s() {
+    assert(CameraProjection::PERSPECTIVE as i32 == native::CAMERA_PERSPECTIVE as i32)
+    assert(CameraProjection::ORTHOGRAPHIC as i32 == native::CAMERA_ORTHOGRAPHIC as i32)
+}
+
+#[test]
+fn n_patch_layout_is_raylib_s() {
+    assert(NPatchLayout::NINE_PATCH as i32 == native::NPATCH_NINE_PATCH as i32)
+    assert(NPatchLayout::THREE_PATCH_VERTICAL as i32 == native::NPATCH_THREE_PATCH_VERTICAL as i32)
+    assert(NPatchLayout::THREE_PATCH_HORIZONTAL as i32 == native::NPATCH_THREE_PATCH_HORIZONTAL as i32)
+}

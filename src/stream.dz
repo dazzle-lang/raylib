@@ -159,7 +159,7 @@ impl AudioStream {
     /// `update`: with a buffer of `frames` frames, each of the stream's channels in its sample
     /// size, to fill. `none` stops it. A panic before `init_audio_device`.
     #[main_thread]
-    pub fn set_callback(&self, callback: AudioCallback) {
+    pub fn set_callback(&self, callback: fn(^mut void, u32)?) {
         audio_device()
         native::SetAudioStreamCallback(m, callback)
     }

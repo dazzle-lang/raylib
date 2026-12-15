@@ -83,7 +83,7 @@ impl Shader {
     /// Set shader uniform value
     ///
     /// The library's `SetShaderValue`: `void SetShaderValue(Shader shader, int locIndex, const void *value, int uniformType)`.
-    /// Set a uniform of floats, `SHADER_UNIFORM_FLOAT` to `SHADER_UNIFORM_VEC4`: as many of them
+    /// Set a uniform of floats, `.FLOAT` to `.VEC4`: as many of them
     /// as `values` holds, an array uniform where it holds more than one.
     #[main_thread]
     pub fn set_value(&self, loc_index: i32, values: &[]f32, uniform_type: ShaderUniformDataType) {
@@ -98,8 +98,8 @@ impl Shader {
     /// Set shader uniform value vector
     ///
     /// The library's `SetShaderValueV`: `void SetShaderValueV(Shader shader, int locIndex, const void *value, int uniformType, int count)`.
-    /// Set a uniform of integers, `SHADER_UNIFORM_INT` to `SHADER_UNIFORM_IVEC4`, or a
-    /// `SHADER_UNIFORM_SAMPLER2D`: as many as `values` holds, as `set_value`.
+    /// Set a uniform of integers, `.INT` to `.IVEC4`, or a
+    /// `.SAMPLER2D`: as many as `values` holds, as `set_value`.
     #[main_thread]
     pub fn set_value_i32(
         &self,
