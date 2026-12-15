@@ -1,0 +1,270 @@
+// raylib's callbacks for its files and its log (the audio device's are in `stream.dz`).
+// raylib hands a callback C's pointers, and frees what a load gives back with its own
+// allocator, so the binding keeps the program's function and gives raylib one of its own,
+// which makes text and slices of the pointers and copies what the program's gives into
+// raylib's allocator.
+
+// The program's loaders and savers. raylib calls them while it loads or saves, so on the main
+// thread (the recipe's `same_thread`), and they may be `#[main_thread]`.
+static LOAD_DATA: (#[main_thread] fn(&cstr) -> List<u8>?)? = none
+
+static SAVE_DATA: (#[main_thread] fn(&cstr, &[]u8) -> bool)? = none
+
+static LOAD_TEXT: (#[main_thread] fn(&cstr) -> String?)? = none
+
+static SAVE_TEXT: (#[main_thread] fn(&cstr, &cstr) -> bool)? = none
+
+/// Set custom file binary data loader
+///
+/// The library's `SetLoadFileDataCallback`: `void SetLoadFileDataCallback(unsigned char * (*)(const char *, int *) callback)`.
+/// raylib calls `callback` in place of reading a file itself, wherever it loads one: with the
+/// file's name, for its bytes, or `none` for a file it cannot read. `none` gives raylib back
+/// its own reading.
+#[main_thread]
+pub fn set_load_file_data_callback(callback: (#[main_thread] fn(&cstr) -> List<u8>?)?) {
+    // Nothing hands out a reference into it, so the write kills nothing a caller holds.
+    unsafe {
+        LOAD_DATA = callback
+    }
+    if callback == none {
+        native::SetLoadFileDataCallback(none)
+    } else {
+        native::SetLoadFileDataCallback(load_data)
+    }
+}
+
+/// Set custom file binary data saver
+///
+/// The library's `SetSaveFileDataCallback`: `void SetSaveFileDataCallback(bool (*)(const char *, void *, int) callback)`.
+/// raylib calls `callback` in place of writing a file itself, wherever it saves one: with the
+/// file's name and its bytes, for whether it was saved. `none` gives raylib back its own
+/// writing.
+#[main_thread]
+pub fn set_save_file_data_callback(callback: (#[main_thread] fn(&cstr, &[]u8) -> bool)?) {
+    // Nothing hands out a reference into it, so the write kills nothing a caller holds.
+    unsafe {
+        SAVE_DATA = callback
+    }
+    if callback == none {
+        native::SetSaveFileDataCallback(none)
+    } else {
+        native::SetSaveFileDataCallback(save_data)
+    }
+}
+
+/// Set custom file text data loader
+///
+/// The library's `SetLoadFileTextCallback`: `void SetLoadFileTextCallback(char * (*)(const char *) callback)`.
+/// raylib calls `callback` in place of reading a text file itself, wherever it loads one, a
+/// shader's say: with the file's name, for its text, or `none` for a file it cannot read.
+/// `none` gives raylib back its own reading.
+#[main_thread]
+pub fn set_load_file_text_callback(callback: (#[main_thread] fn(&cstr) -> String?)?) {
+    // Nothing hands out a reference into it, so the write kills nothing a caller holds.
+    unsafe {
+        LOAD_TEXT = callback
+    }
+    if callback == none {
+        native::SetLoadFileTextCallback(none)
+    } else {
+        native::SetLoadFileTextCallback(load_text)
+    }
+}
+
+/// Set custom file text data saver
+///
+/// The library's `SetSaveFileTextCallback`: `void SetSaveFileTextCallback(bool (*)(const char *, const char *) callback)`.
+/// raylib calls `callback` in place of writing a text file itself, wherever it saves one:
+/// with the file's name and its text, for whether it was saved. `none` gives raylib back its
+/// own writing.
+#[main_thread]
+pub fn set_save_file_text_callback(callback: (#[main_thread] fn(&cstr, &cstr) -> bool)?) {
+    // Nothing hands out a reference into it, so the write kills nothing a caller holds.
+    unsafe {
+        SAVE_TEXT = callback
+    }
+    if callback == none {
+        native::SetSaveFileTextCallback(none)
+    } else {
+        native::SetSaveFileTextCallback(save_text)
+    }
+}
+
+// The result is raylib's, from its allocator: the tie is only what the rule asks of a pointer
+// result beside two pointer parameters, and nothing in Dazzle reads it.
+#[main_thread]
+fn load_data(file_name: ^cstr, size: ^mut i32) -> ^mut u8 in size {
+    let callback = LOAD_DATA or return null
+    let name = unsafe {
+        file_name or return null
+    }
+    let data = callback(name) or return null
+    let out = raylib_bytes(data.len())
+    if out == null {
+        return null
+    }
+    fill(out, data.as_slice())
+    unsafe {
+        size[0] = data.len() as i32
+    }
+    return unsafe {
+        out
+    }
+}
+
+#[main_thread]
+fn save_data(file_name: ^cstr, data: ^mut void, size: i32) -> bool {
+    let callback = SAVE_DATA or return false
+    let name = unsafe {
+        file_name or return false
+    }
+    if size < 0 || data == null && size > 0 {
+        return false
+    }
+    let bytes = unsafe {
+        (data as ^u8)[0..size as usize]
+    }
+    return callback(name, bytes)
+}
+
+#[main_thread]
+fn load_text(file_name: ^cstr) -> ^mut i8 {
+    let callback = LOAD_TEXT or return null
+    let name = unsafe {
+        file_name or return null
+    }
+    let text = callback(name) or return null
+    let out = raylib_bytes(text.byte_len())
+    if out == null {
+        return null
+    }
+    fill(out, text.as_str() as &[]u8)
+    return unsafe {
+        out as ^mut i8
+    }
+}
+
+#[main_thread]
+fn save_text(file_name: ^cstr, text: ^cstr) -> bool {
+    let callback = SAVE_TEXT or return false
+    let name = unsafe {
+        file_name or return false
+    }
+    let t = unsafe {
+        text or return false
+    }
+    return callback(name, t)
+}
+
+/// `n` bytes of raylib's allocator, for it to free, and a `0` after them for text: null where
+/// there is no room, or for more than an `int` counts.
+#[main_thread]
+fn raylib_bytes(n: usize) -> ^mut u8 {
+    if n >= 2147483647 {
+        return null
+    }
+    // Out of `unsafe`, so the call is counted for `#[main_thread]` (T-0694).
+    let p = native::MemAlloc(n as u32 + 1)
+    return unsafe {
+        p as ^mut u8
+    }
+}
+
+/// `bytes` copied to `out`, which has room for them.
+fn fill(out: ^mut u8, bytes: &[]u8) {
+    for i in 0..bytes.len {
+        unsafe {
+            out[i] = bytes[i]
+        }
+    }
+}
+
+// raylib may log on its audio device's thread, so the program's log callback is a plain `fn`,
+// kept under a lock.
+static TRACE_LOG: Mutex<(fn(i32, &cstr))?> = Mutex<(fn(i32, &cstr))?>(none)
+
+/// Set custom trace log
+///
+/// The library's `SetTraceLogCallback`: `void SetTraceLogCallback(void (*)(int, const char *, __va_list_tag *) callback)`.
+/// raylib calls `callback` for each message it logs, at `set_trace_log_level`'s level and
+/// above, in place of printing it: with the level, a `TraceLogLevel`'s, and the message
+/// formatted, cut at 1023 bytes. raylib may log on the audio device's thread, so it is a
+/// plain `fn`, which runs anywhere (spec §22.5). `none` gives raylib back its own printing.
+#[main_thread]
+pub fn set_trace_log_callback(callback: (fn(i32, &cstr))?) {
+    set_trace_callback(callback)
+    if callback == none {
+        shim::dzrl_set_trace_log_callback(none)
+    } else {
+        shim::dzrl_set_trace_log_callback(trace_log)
+    }
+}
+
+fn set_trace_callback(callback: (fn(i32, &cstr))?) {
+    let mut held = TRACE_LOG.lock()
+    let slot = held.get_mut()
+    slot = callback
+}
+
+fn trace_callback() -> (fn(i32, &cstr))? {
+    let held = TRACE_LOG.lock()
+    // `return held.get()` is what §5.2 says copies, refused for an optional (T-0701).
+    if let callback = held.get() {
+        return callback
+    }
+    return none
+}
+
+/// What the shim calls: the program's callback, read under the lock and called outside it, so
+/// a message the callback logs in turn does not wait on itself.
+fn trace_log(level: i32, text: ^cstr) {
+    let callback = trace_callback() or return
+    let message = unsafe {
+        text or return
+    }
+    callback(level, message)
+}
+
+/// Internal memory allocator
+///
+/// The library's `MemAlloc`: `void *MemAlloc(unsigned int size)`.
+/// `size` bytes from raylib's allocator, zeroed, for C that frees them with it: null where
+/// there are none.
+#[main_thread]
+pub fn mem_alloc(size: u32) -> ^mut void {
+    return native::MemAlloc(size)
+}
+
+/// Internal memory reallocator
+///
+/// The library's `MemRealloc`: `void *MemRealloc(void *ptr, unsigned int size)`.
+/// `ptr`'s memory made `size` bytes, wherever it now is, or null where there is no room, which
+/// leaves it as it was. Unsafe: `ptr` must be null or memory raylib's allocator gave, which is
+/// not used again unless the result is null.
+#[main_thread]
+pub unsafe fn mem_realloc(ptr: ^mut void, size: u32) -> ^mut void in ptr kills ptr {
+    return native::MemRealloc(ptr, size)
+}
+
+/// Internal memory free
+///
+/// The library's `MemFree`: `void MemFree(void *ptr)`.
+/// Gives back memory raylib's allocator gave. Unsafe: `ptr` must be null or such memory, which
+/// is not used again.
+#[main_thread]
+pub unsafe fn mem_free(ptr: ^mut void) kills ptr {
+    native::MemFree(ptr)
+}
+
+/// Get native window handle
+///
+/// The library's `GetWindowHandle`: `void *GetWindowHandle(void)`.
+/// The window's handle for the system, an `HWND` on Windows, an X11 `Window` on Linux, an
+/// `NSWindow` on macOS, for a program's own C; null with no window open, where GLFW asserts.
+#[main_thread]
+pub fn get_window_handle() -> ^mut void {
+    if !native::IsWindowReady() {
+        return null
+    }
+    return native::GetWindowHandle()
+}

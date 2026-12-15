@@ -6,9 +6,14 @@ function's doc comment names the one it calls and its C declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.2.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.0" }
 std = { open = true }
 ```
+
+0.3.0 needs `dz` built from Dazzle's `master` of 2026-12-15 or later: its parameters are
+raylib's enums, `.KEY_LEFT` and `.{ .FLAG_VSYNC_HINT, .FLAG_WINDOW_RESIZABLE }`, which 0.4.1
+does not have, and 0.4.1 writes C that compilers refuse for a callback with a `char *` in its
+signature and for a `none` handed to one. On 0.4.1, use 0.2.0.
 
 ```dz
 fn main() {
@@ -18,9 +23,9 @@ fn main() {
 
     while !rl::window_should_close() {
         rl::begin_drawing()
-        rl::clear_background(rl::RAYWHITE)
-        rl::draw_text("Hello from Dazzle", 190, 200, 40, rl::DARKGRAY)
-        rl::draw_circle_v(rl::get_mouse_position(), 8, rl::MAROON)
+        rl::clear_background(.RAYWHITE)
+        rl::draw_text("Hello from Dazzle", 190, 200, 40, .DARKGRAY)
+        rl::draw_circle_v(rl::get_mouse_position(), 8, .MAROON)
         rl::end_drawing()
     }
 }
@@ -57,13 +62,24 @@ past its memory with, the binding checks first and panics, saying why.
   `close_window`, raylib reaches through a null batch or a null GLFW window, and the binding
   panics instead.
 - **What raylib indexes, divides by or allocates with unchecked is checked**, in
-  [`src/checks.dz`](src/checks.dz) and at each call: the gamepads, buttons, axes and touch
-  points, which raylib checks against the top alone; an image's size, its rectangles, its
+  [`src/checks.dz`](src/checks.dz) and at each call: the gamepads and touch points, which
+  raylib checks against the top alone; an image's size, its rectangles, its
   formats, a canvas, a blur and a dither; a wave's format; the counts of the meshes and
   shapes raylib makes; a material's maps, a model's meshes and an animation's frames; a
   random range; a path of more than 250 bytes, which raylib copies into 256 on Windows;
   a shader uniform's numbers; and a texture's pixels, which raylib reads without a length.
-- **A pointer and a count are a slice**, `rl::draw_line_strip(points[..], rl::RED)`, and what
+- **raylib's enums are its parameters' types**: `rl::is_key_down(.KEY_LEFT)`,
+  `rl::begin_blend_mode(.BLEND_ADDITIVE)`, `image.set_format(.PIXELFORMAT_UNCOMPRESSED_GRAYSCALE)`,
+  and `rl::KeyboardKey::KEY_LEFT` where nothing says which enum. A function that returns
+  one returns raylib's `int`, since raylib may give a number its enum does not name, a GLFW
+  key it has no name for: `rl::get_key_pressed() == rl::KeyboardKey::KEY_SPACE as i32`.
+  A shader's locations are numbers, as raylib's are.
+- **Window flags and gestures are sets**, `#[flags]` enums: `rl::set_config_flags(.{
+  .FLAG_VSYNC_HINT, .FLAG_WINDOW_RESIZABLE })`, `rl::set_window_state(.FLAG_WINDOW_TOPMOST)`,
+  and `rl::get_gesture_detected().has(.GESTURE_TAP)`.
+- **The colours are `Color`'s**: `.RAYWHITE` where a colour is wanted, and `rl::Color::RAYWHITE`
+  anywhere else.
+- **A pointer and a count are a slice**, `rl::draw_line_strip(points[..], .RED)`, and what
   raylib returns in an array it allocated is a `List`, copied and freed: `image.colors()`,
   `rl::load_file_data(…)`, `rl::load_directory_files(…)`. Text raylib returns is a `String`,
   copied before its next call writes over it, a byte that is not UTF-8 read as `?`.
@@ -79,15 +95,31 @@ in all but IQM and VOX models and BMFont `.fnt` fonts, which raylib reads past t
 M3D models and XM music, on which it can loop for good. Checking those is parsing them, so
 load them from files you made, not from a stranger's.
 
-What is set apart is still under `#[review]`, with the reason in place of the question, and a
-program that calls it does not compile. `dz check` in this folder lists them:
+Nothing is left under `#[review]`. What 0.2.0 set apart is written too:
 
-- raylib's text functions, `text_replace` and the rest, and its UTF-8 codepoints: a `String`
-  and `std` do them, safely, and a `char` of a `str` is a codepoint;
-- callbacks raylib calls from C, with a `va_list` or on the audio thread, and `mem_alloc`;
-- automation events, which raylib records into a list it keeps;
-- a sound alias, which must not outlive the sound it plays;
-- `get_window_handle`, the system's handle, for a program's own C.
+- **raylib's text functions are written in Dazzle**, in [`src/text.dz`](src/text.dz):
+  `text_replace`, `text_split`, `text_to_pascal` and the rest, and the UTF-8 codepoints,
+  `load_codepoints` and `get_codepoint`. raylib's own write into static buffers of 1024
+  bytes, and `TextInsert` copies from the wrong place and `TextToPascal` reads past the end
+  of its text after a `_`.
+- **Callbacks** are Dazzle functions: `set_load_file_text_callback(f)` and the other file
+  ones, which run on the main thread, and `set_trace_log_callback(f)`, whose `va_list` a
+  small C shim, [`c/dzraylib.c`](c/dzraylib.c), formats first. An audio stream's callback
+  and processors run on the audio thread, so they are plain `fn`s, which may touch no plain
+  static. `mem_alloc` is safe, and `mem_realloc` and `mem_free` are `unsafe`.
+- **Automation events** are an `AutomationEventList` of the module's own, in
+  [`src/automation.dz`](src/automation.dz). `set_automation_event_list(list)` hands it to
+  raylib and gives back the one it held, and `take_automation_event_list()` takes it back.
+  A file is read by the binding, not by raylib, whose reader overruns its list and its stack.
+  An event is checked before it is played, because raylib indexes its keys and buttons with
+  it unchecked.
+- **A sound alias is a view of its sound**, `sound.alias()`, so it cannot outlive it.
+- **`FontData` is a font's glyphs**, `FontData::load(…)`, with
+  `gen_image_font_atlas(…)`. A size or padding that would make an atlas too big to allocate
+  is refused, and so is a file that is not a font. `font.glyph_info(codepoint)` copies one
+  glyph.
+- **`get_window_handle()`** is the system's handle, for a program's own C, and null with no
+  window. **`mesh.upload(dynamic)`** uploads a mesh once.
 
 ## Working on it
 

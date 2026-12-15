@@ -355,3 +355,170 @@ fn be16(data: &[]u8, at: usize) -> usize {
 fn be32(data: &[]u8, at: usize) -> u32 {
     return data[at] as u32 << 24 | data[at + 1] as u32 << 16 | data[at + 2] as u32 << 8 | data[at + 3] as u32
 }
+
+/// A glyph: its codepoint, where it is drawn from the pen, how far it moves the pen, and its
+/// image, a copy of its own.
+pub struct GlyphInfo {
+    pub value:     i32
+    pub offset_x:  i32
+    pub offset_y:  i32
+    pub advance_x: i32
+    pub image:     Image
+}
+
+/// A copy of a glyph raylib keeps, its image too, so it outlives what it came from. A glyph
+/// with no pixels, a space's, has an empty image: `ImageCopy` would copy from null.
+#[main_thread]
+fn glyph_copy(g: native::GlyphInfo) -> GlyphInfo {
+    let image = if g.image.data == null {
+        Image{ m: g.image }
+    } else {
+        Image{ m: native::ImageCopy(g.image) }
+    }
+    return GlyphInfo{
+        value: g.value,
+        offset_x: g.offsetX,
+        offset_y: g.offsetY,
+        advance_x: g.advanceX,
+        image: image,
+    }
+}
+
+impl Font {
+    /// Get glyph font info data for a codepoint (unicode character), fallback to '?' if not found
+    ///
+    /// The library's `GetGlyphInfo`: `GlyphInfo GetGlyphInfo(Font font, int codepoint)`.
+    /// The glyph the font draws for `codepoint`, or the one it draws for `?` where it has none,
+    /// with a copy of its image.
+    #[main_thread]
+    pub fn glyph_info(&self, codepoint: i32) -> GlyphInfo {
+        return glyph_copy(native::GetGlyphInfo(self.with_glyphs(), codepoint))
+    }
+}
+
+/// Each glyph's bitmap and the atlas are sized in an `int`: what `FontData` reads and packs.
+fn atlas_fits(glyphs: usize, font_size: i32, padding: i32) {
+    if font_size < 1 || font_size > 4096 {
+        panic!("raylib draws a font from 1 to 4096 pixels high")
+    }
+    if padding < 0 || padding > 64 {
+        panic!("raylib pads an atlas's glyphs by 0 to 64 pixels here")
+    }
+    let side = font_size as usize + 2 * padding as usize + 8
+    if glyphs * side * side > 134217728 {
+        panic!("raylib's atlas of that many glyphs at that size is too big for its int")
+    }
+}
+
+/// A font's glyphs, each with its image, as raylib reads them from a TrueType or OpenType
+/// file, for a program that packs its own atlas; freed when it goes out of scope
+/// (`UnloadFontData`). `Font::load_from_memory` reads and packs them in one.
+pub struct FontData {
+    glyphs: ^mut native::GlyphInfo = null
+    count:  i32 = 0
+    size:   i32 = 0
+}
+
+impl FontData {
+    /// Load font data for further use
+    ///
+    /// The library's `LoadFontData`: `GlyphInfo *LoadFontData(const unsigned char *fileData, int dataSize, int fontSize, const int *codepoints, int codepointCount, int type, int *glyphCount)`.
+    /// The glyphs of a TrueType or OpenType font in memory, `font_size` pixels high: of
+    /// `codepoints`, or of the 95 from `' '` when it is empty, drawn as `font_type`. `none` for
+    /// data that is no such font, or that has none of the codepoints, which raylib's atlas
+    /// would read 95 of; a panic for a size raylib's atlas cannot count in its `int`, as
+    /// `Font::load_ex` panics.
+    #[main_thread]
+    pub fn load(
+        file_data: &[]u8,
+        font_size: i32,
+        codepoints: &[]i32,
+        font_type: FontType
+    ) -> FontData? {
+        let wanted = if codepoints.len == 0 {
+            95
+        } else {
+            codepoints.len
+        }
+        atlas_fits(wanted, font_size, 4)
+        if !sfnt(file_data) {
+            return none
+        }
+        let mut found: i32 = 0
+        let glyphs = if codepoints.len == 0 {
+            native::LoadFontData(file_data.ptr, count(file_data.len), font_size, null, 95, font_type as i32, &mut found)
+        } else {
+            native::LoadFontData(file_data.ptr, count(file_data.len), font_size, codepoints.ptr, count(codepoints.len), font_type as i32, &mut found)
+        }
+        if glyphs == null {
+            return none
+        }
+        if found <= 0 {
+            native::UnloadFontData(glyphs, 0)
+            return none
+        }
+        return FontData{ glyphs: glyphs, count: found, size: font_size }
+    }
+
+    /// How many glyphs it has.
+    pub fn len(&self) -> usize {
+        return count as usize
+    }
+
+    /// The height, in pixels, its glyphs were drawn at.
+    pub fn font_size(&self) -> i32 {
+        return size
+    }
+
+    /// A copy of glyph `i`, its image too; a panic past the last.
+    #[main_thread]
+    pub fn glyph(&self, i: usize) -> GlyphInfo {
+        if i >= count as usize {
+            panic!("the font data has {} glyphs", count)
+        }
+        return glyph_copy(unsafe {
+            glyphs[i]
+        })
+    }
+
+    /// Generate image font atlas using chars info
+    ///
+    /// The library's `GenImageFontAtlas`: `Image GenImageFontAtlas(const GlyphInfo *glyphs, Rectangle **glyphRecs, int glyphCount, int fontSize, int padding, int packMethod)`.
+    /// An atlas of the glyphs, `padding` pixels apart, packed in rows for `pack_method` 0 or
+    /// by stb_rect_pack's skyline for 1, and the rectangle of each glyph in it, in the glyphs'
+    /// order. A glyph the skyline finds no room for has a rectangle outside the atlas. A panic
+    /// for a padding past 0 to 64, or an atlas too big for raylib's `int`.
+    #[main_thread]
+    pub fn gen_image_font_atlas(&self, padding: i32, pack_method: i32) -> (Image, List<Rectangle>) {
+        atlas_fits(count as usize, size, padding)
+        let mut recs: ^mut native::Rectangle = null
+        let atlas = native::GenImageFontAtlas(glyphs, &mut recs, count, size, padding, pack_method)
+        let mut out = List<Rectangle>()
+        if recs != null {
+            let mut i = 0
+            while i < count {
+                let r = unsafe {
+                    recs[i]
+                }
+                out.push(Rectangle{ x: r.x, y: r.y, width: r.width, height: r.height })
+                i += 1
+            }
+            native::MemFree(unsafe {
+                recs as ^mut void
+            })
+        }
+        return (Image{ m: atlas }, out)
+    }
+}
+
+impl Drop for FontData {
+    /// Unload font chars info data (RAM)
+    ///
+    /// The library's `UnloadFontData`: `void UnloadFontData(GlyphInfo *glyphs, int glyphCount)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if glyphs != null {
+            native::UnloadFontData(glyphs, count)
+        }
+    }
+}

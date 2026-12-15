@@ -120,3 +120,103 @@ impl Drop for Sound {
         }
     }
 }
+
+impl Sound {
+    /// Create a new sound that shares the same sample data as the source sound, does not own the sound data
+    ///
+    /// The library's `LoadSoundAlias`: `Sound LoadSoundAlias(Sound source)`.
+    /// Another voice of this sound, playing its samples, which it does not copy: to play the
+    /// sound over itself. A view of the sound, so it cannot outlive it. An alias of a sound
+    /// that is not valid, or made before `init_audio_device`, is not valid either.
+    #[main_thread]
+    pub fn alias(&self) -> SoundAlias in self {
+        return SoundAlias(&self)
+    }
+}
+
+/// A sound that plays the samples of another, which it does not own, freed when it goes out
+/// of scope (`UnloadSoundAlias`): a view of its sound, which must outlive it, since raylib
+/// frees the samples with the sound.
+///
+/// Once `close_audio_device` has run it is not freed: the device, which held it, is gone.
+pub view struct SoundAlias {
+    m_source: &Sound
+    m:        native::Sound
+
+    tie @source = m_source
+
+    #[main_thread]
+    pub(module) SoundAlias(source: &Sound into @source) {
+        m_source = source
+        // raylib reads the source's buffer unchecked.
+        if native::IsAudioDeviceReady() && native::IsSoundValid(source.m) {
+            m = native::LoadSoundAlias(source.m)
+        }
+    }
+
+    /// As `Sound::is_valid`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsSoundValid(m)
+    }
+
+    /// As `Sound::play`.
+    #[main_thread]
+    pub fn play(&self) {
+        native::PlaySound(m)
+    }
+
+    /// As `Sound::stop`.
+    #[main_thread]
+    pub fn stop(&self) {
+        native::StopSound(m)
+    }
+
+    /// As `Sound::pause`.
+    #[main_thread]
+    pub fn pause(&self) {
+        native::PauseSound(m)
+    }
+
+    /// As `Sound::resume`.
+    #[main_thread]
+    pub fn resume(&self) {
+        native::ResumeSound(m)
+    }
+
+    /// As `Sound::is_playing`.
+    #[main_thread]
+    pub fn is_playing(&self) -> bool {
+        return native::IsSoundPlaying(m)
+    }
+
+    /// As `Sound::set_volume`.
+    #[main_thread]
+    pub fn set_volume(&self, volume: f32) {
+        native::SetSoundVolume(m, volume)
+    }
+
+    /// As `Sound::set_pitch`.
+    #[main_thread]
+    pub fn set_pitch(&self, pitch: f32) {
+        native::SetSoundPitch(m, pitch)
+    }
+
+    /// As `Sound::set_pan`.
+    #[main_thread]
+    pub fn set_pan(&self, pan: f32) {
+        native::SetSoundPan(m, pan)
+    }
+}
+
+impl Drop for SoundAlias {
+    /// Unload a sound alias (does not deallocate sample data)
+    ///
+    /// The library's `UnloadSoundAlias`: `void UnloadSoundAlias(Sound alias)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsAudioDeviceReady() {
+            native::UnloadSoundAlias(m)
+        }
+    }
+}

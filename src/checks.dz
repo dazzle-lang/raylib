@@ -172,3 +172,11 @@ fn format_at(format: i32, uncompressed: bool) {
         panic!("no such raylib pixel format")
     }
 }
+
+/// raylib locks its audio device to change a callback, a mutex `init_audio_device` makes.
+#[main_thread]
+fn audio_device() {
+    if !native::IsAudioDeviceReady() {
+        panic!("raylib changes its audio callbacks while its device is open: call init_audio_device first")
+    }
+}

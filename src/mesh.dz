@@ -253,3 +253,21 @@ fn map_size(image: &Image, most: i32) {
         panic!("the image is too big to make a mesh of")
     }
 }
+
+impl Mesh {
+    /// Upload mesh vertex data in GPU and provide VAO/VBO ids
+    ///
+    /// The library's `UploadMesh`: `void UploadMesh(Mesh *mesh, bool dynamic)`.
+    /// Uploads the mesh's vertices to the GPU, for `update_buffer` to change often where
+    /// `dynamic`. Each mesh here is uploaded as it is made, by a `gen_` function or a model's
+    /// file, and raylib would upload one again where its graphics have no vertex arrays,
+    /// leaking its first buffers: so this uploads only a mesh with none.
+    #[main_thread]
+    pub fn upload(&mut self, dynamic: bool) {
+        if m.vboId != null {
+            return
+        }
+        window()
+        native::UploadMesh(&mut m, dynamic)
+    }
+}

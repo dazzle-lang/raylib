@@ -144,3 +144,77 @@ impl Drop for AudioStream {
         }
     }
 }
+
+// raylib calls an audio callback on the audio device's own thread, with a pointer to the
+// frames and their count and nothing to say whose: so the program's function is handed to
+// raylib as it is, a plain `fn`, which the compiler holds to running anywhere (spec §22.5),
+// and reaching the frames is its own `unsafe`. raylib locks its device to change the
+// callbacks, so each needs the device opened.
+
+impl AudioStream {
+    /// Audio thread callback to request new data
+    ///
+    /// The library's `SetAudioStreamCallback`: `void SetAudioStreamCallback(AudioStream stream, void (*)(void *, unsigned int) callback)`.
+    /// raylib calls `callback` for the stream's samples as the device needs them, in place of
+    /// `update`: with a buffer of `frames` frames, each of the stream's channels in its sample
+    /// size, to fill. `none` stops it. A panic before `init_audio_device`.
+    #[main_thread]
+    pub fn set_callback(&self, callback: AudioCallback) {
+        audio_device()
+        native::SetAudioStreamCallback(m, callback)
+    }
+
+    /// Attach audio stream processor to stream, receives frames x 2 samples as 'float' (stereo)
+    ///
+    /// The library's `AttachAudioStreamProcessor`: `void AttachAudioStreamProcessor(AudioStream stream, void (*)(void *, unsigned int) processor)`.
+    /// raylib calls `processor` with the stream's samples as it mixes them: a buffer of
+    /// `frames` frames of the device's two `f32` channels, to read or change. Processors run
+    /// in the order they were attached. A panic before `init_audio_device`, or for a stream
+    /// that is not valid.
+    #[main_thread]
+    pub fn attach_processor(&self, processor: fn(^mut void, u32)) {
+        audio_device()
+        valid_stream(m)
+        native::AttachAudioStreamProcessor(m, processor)
+    }
+
+    /// Detach audio stream processor from stream
+    ///
+    /// The library's `DetachAudioStreamProcessor`: `void DetachAudioStreamProcessor(AudioStream stream, void (*)(void *, unsigned int) processor)`.
+    /// Stops raylib calling `processor` for the stream, each time it was attached.
+    #[main_thread]
+    pub fn detach_processor(&self, processor: fn(^mut void, u32)) {
+        audio_device()
+        valid_stream(m)
+        native::DetachAudioStreamProcessor(m, processor)
+    }
+}
+
+/// Attach audio stream processor to the entire audio pipeline, receives frames x 2 samples as 'float' (stereo)
+///
+/// The library's `AttachAudioMixedProcessor`: `void AttachAudioMixedProcessor(void (*)(void *, unsigned int) processor)`.
+/// raylib calls `processor` with every sound's samples once it has mixed them: a buffer of
+/// `frames` frames of the device's two `f32` channels, to read or change. Processors run in
+/// the order they were attached. A panic before `init_audio_device`.
+#[main_thread]
+pub fn attach_audio_mixed_processor(processor: fn(^mut void, u32)) {
+    audio_device()
+    native::AttachAudioMixedProcessor(processor)
+}
+
+/// Detach audio stream processor from the entire audio pipeline
+///
+/// The library's `DetachAudioMixedProcessor`: `void DetachAudioMixedProcessor(void (*)(void *, unsigned int) processor)`.
+/// Stops raylib calling `processor` for the mixed samples, each time it was attached.
+#[main_thread]
+pub fn detach_audio_mixed_processor(processor: fn(^mut void, u32)) {
+    audio_device()
+    native::DetachAudioMixedProcessor(processor)
+}
+
+/// raylib reads a stream's buffer unchecked: one that failed to load has none.
+fn valid_stream(stream: native::AudioStream) {
+    if stream.buffer == null {
+        panic!("the stream is not valid: raylib reads its buffer, and it has none")
+    }
+}

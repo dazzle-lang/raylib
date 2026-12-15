@@ -1,0 +1,331 @@
+// raylib edits text in buffers of its own: a static one of 1024 bytes, which its next call
+// overwrites and which a longer text is cut to without a word, or one the program frees.
+// These are its text functions over `str` and `String`: each gives the whole text, in a
+// `String` of its own or as a view of what it was given. A position is a byte, as in raylib,
+// and falls on a character's boundary, as `str`'s positions do. raylib's `TextInsert` copies
+// what follows the insertion from the wrong place; here it is the text after `position`.
+
+/// Copy one string to another, returns bytes copied
+///
+/// The library's `TextCopy`: `int TextCopy(char *dst, const char *src)`.
+/// `dst` made a copy of `src`.
+/// @return the bytes copied
+pub fn text_copy(dst: &mut String, src: &str) -> usize kills dst@text {
+    dst.clear()
+    dst.push_str(src)
+    return src.byte_len
+}
+
+/// Get a piece of a text string
+///
+/// The library's `TextSubtext`: `const char *TextSubtext(const char *text, int position, int length)`.
+/// `length` bytes of `text` from `position`, or as many as there are; a panic where either end
+/// falls inside a character.
+pub fn text_subtext(text: &str, position: usize, length: usize) -> &str in text {
+    let from = if position < text.byte_len {
+        position
+    } else {
+        text.byte_len
+    }
+    let to = if length < text.byte_len - from {
+        from + length
+    } else {
+        text.byte_len
+    }
+    return text.cut_bytes(from, to)
+}
+
+/// Remove text spaces, concat words
+///
+/// The library's `TextRemoveSpaces`: `const char *TextRemoveSpaces(const char *text)`.
+/// A copy of `text` without its spaces.
+pub fn text_remove_spaces(text: &str) -> String {
+    let mut out = String()
+    for c in text.chars() {
+        if c != ' ' {
+            out.push(c)
+        }
+    }
+    return out
+}
+
+/// Get text between two strings
+///
+/// The library's `GetTextBetween`: `char *GetTextBetween(const char *text, const char *begin, const char *end)`.
+/// What is between the first `begin` in `text` and the first `end` after it, or `none` where
+/// either is missing.
+pub fn get_text_between(text: &str, begin: &str, end: &str) -> (&str)? in text {
+    let from = (text.find(begin) or return none) + begin.byte_len
+    let to = from + (text.cut_bytes(from, text.byte_len).find(end) or return none)
+    return text.cut_bytes(from, to)
+}
+
+/// Replace text string with new string
+///
+/// The library's `TextReplace`: `char *TextReplace(const char *text, const char *search, const char *replacement)`.
+/// The library's `TextReplaceAlloc`: `char *TextReplaceAlloc(const char *text, const char *search, const char *replacement)`.
+/// A copy of `text` with every `search` in it made `replacement`; an empty `search` replaces
+/// nothing.
+pub fn text_replace(text: &str, search: &str, replacement: &str) -> String {
+    return text.replace(search, replacement)
+}
+
+/// Replace text between two specific strings
+///
+/// The library's `TextReplaceBetween`: `char *TextReplaceBetween(const char *text, const char *begin, const char *end, const char *replacement)`.
+/// The library's `TextReplaceBetweenAlloc`: `char *TextReplaceBetweenAlloc(const char *text, const char *begin, const char *end, const char *replacement)`.
+/// A copy of `text` with what is between the first `begin` and the first `end` after it made
+/// `replacement`, `begin` and `end` kept; `none` where either is missing.
+pub fn text_replace_between(text: &str, begin: &str, end: &str, replacement: &str) -> String? {
+    let from = (text.find(begin) or return none) + begin.byte_len
+    let to = from + (text.cut_bytes(from, text.byte_len).find(end) or return none)
+    let mut out = String()
+    out.push_str(text.cut_bytes(0, from))
+    out.push_str(replacement)
+    out.push_str(text.cut_bytes(to, text.byte_len))
+    return out
+}
+
+/// Insert text in a defined byte position
+///
+/// The library's `TextInsert`: `char *TextInsert(const char *text, const char *insert, int position)`.
+/// The library's `TextInsertAlloc`: `char *TextInsertAlloc(const char *text, const char *insert, int position)`.
+/// A copy of `text` with `insert` put in at byte `position`; a panic past the end, or inside a
+/// character.
+pub fn text_insert(text: &str, insert: &str, position: usize) -> String {
+    let mut out = String::from(text)
+    out.insert_str_at(position, insert)
+    return out
+}
+
+/// Join text strings with delimiter
+///
+/// The library's `TextJoin`: `char *TextJoin(char **textList, int count, const char *delimiter)`.
+/// The texts one after another, `delimiter` between each two.
+pub fn text_join(texts: &[]&str, delimiter: &str) -> String {
+    return texts.join(delimiter)
+}
+
+/// Split text into multiple strings, using MAX_TEXTSPLIT_COUNT static strings
+///
+/// The library's `TextSplit`: `char **TextSplit(const char *text, char delimiter, int *count)`.
+/// The pieces of `text` between its `delimiter`s, which none of them keeps: one more than there
+/// are delimiters.
+pub fn text_split(text: &str, delimiter: char) -> List<String> {
+    let mut out = List<String>()
+    let mut piece = String()
+    for c in text.chars() {
+        if c == delimiter {
+            out.push(piece)
+            piece = String()
+        } else {
+            piece.push(c)
+        }
+    }
+    out.push(piece)
+    return out
+}
+
+/// Append text at specific position and move cursor
+///
+/// The library's `TextAppend`: `void TextAppend(char *text, const char *append, int *position)`.
+/// `append` written into `text` at byte `position`, in place of what followed it; a panic past
+/// the end, or inside a character.
+/// @return the byte after `append`, where the next one goes
+pub fn text_append(text: &mut String, append: &str, position: usize) -> usize kills text@text {
+    text.truncate(position)
+    text.push_str(append)
+    return text.byte_len()
+}
+
+/// Get upper case version of provided string
+///
+/// The library's `TextToUpper`: `char *TextToUpper(const char *text)`.
+/// A copy of `text` with `a` to `z` made capital.
+pub fn text_to_upper(text: &str) -> String {
+    return text.to_ascii_uppercase()
+}
+
+/// Get lower case version of provided string
+///
+/// The library's `TextToLower`: `char *TextToLower(const char *text)`.
+/// A copy of `text` with `A` to `Z` made small.
+pub fn text_to_lower(text: &str) -> String {
+    return text.to_ascii_lowercase()
+}
+
+/// Get Pascal case notation version of provided string
+///
+/// The library's `TextToPascal`: `char *TextToPascal(const char *text)`.
+/// `snake_case` text as `PascalCase`: its first letter and each after a `_` made capital, and
+/// the `_`s left out.
+pub fn text_to_pascal(text: &str) -> String {
+    return joined_case(text, true)
+}
+
+/// Get Camel case notation version of provided string
+///
+/// The library's `TextToCamel`: `char *TextToCamel(const char *text)`.
+/// `snake_case` text as `camelCase`: its first letter made small, each after a `_` capital, and
+/// the `_`s left out.
+pub fn text_to_camel(text: &str) -> String {
+    return joined_case(text, false)
+}
+
+/// Get Snake case notation version of provided string
+///
+/// The library's `TextToSnake`: `char *TextToSnake(const char *text)`.
+/// `PascalCase` or `camelCase` text as `snake_case`: each capital made small, with a `_` before
+/// it but at the start.
+pub fn text_to_snake(text: &str) -> String {
+    let mut out = String()
+    for c in text.chars() {
+        if c >= 'A' && c <= 'Z' {
+            if !out.is_empty() {
+                out.push('_')
+            }
+            out.push(ascii_small(c))
+        } else {
+            out.push(c)
+        }
+    }
+    return out
+}
+
+fn joined_case(text: &str, first_capital: bool) -> String {
+    let mut out = String()
+    let mut first = true
+    let mut after_underscore = false
+    for c in text.chars() {
+        if first {
+            out.push(if first_capital {
+                ascii_capital(c)
+            } else {
+                ascii_small(c)
+            })
+            first = false
+        } else if c == '_' {
+            after_underscore = true
+        } else if after_underscore {
+            out.push(ascii_capital(c))
+            after_underscore = false
+        } else {
+            out.push(c)
+        }
+    }
+    return out
+}
+
+fn ascii_capital(c: char) -> char {
+    if c >= 'a' && c <= 'z' {
+        return (c as u32 - 32) as u8 as char
+    }
+    return c
+}
+
+fn ascii_small(c: char) -> char {
+    if c >= 'A' && c <= 'Z' {
+        return (c as u32 + 32) as u8 as char
+    }
+    return c
+}
+
+/// Load text as separate lines ('\n')
+///
+/// The library's `LoadTextLines`: `char **LoadTextLines(const char *text, int *count)`.
+/// The library's `UnloadTextLines`: `void UnloadTextLines(char **text, int lineCount)`.
+/// The lines of `text`, split at each `\n`, which none of them keeps.
+pub fn load_text_lines(text: &str) -> List<String> {
+    return text_split(text, '\n')
+}
+
+/// Load all codepoints from a UTF-8 text string, codepoints count returned by parameter
+///
+/// The library's `LoadCodepoints`: `int *LoadCodepoints(const char *text, int *count)`.
+/// The library's `UnloadCodepoints`: `void UnloadCodepoints(int *codepoints)`.
+/// Each character of `text`, as the number `draw_text_codepoints` takes.
+pub fn load_codepoints(text: &str) -> List<i32> {
+    let mut out = List<i32>()
+    for c in text.chars() {
+        out.push(c as i32)
+    }
+    return out
+}
+
+/// Load UTF-8 text encoded from codepoints array
+///
+/// The library's `LoadUTF8`: `char *LoadUTF8(const int *codepoints, int length)`.
+/// The library's `UnloadUTF8`: `void UnloadUTF8(char *text)`.
+/// The codepoints as text, each that is no character left out, as raylib leaves out one past
+/// `0x10FFFF`.
+pub fn load_utf8(codepoints: &[]i32) -> String {
+    let mut out = String()
+    for i in 0..codepoints.len {
+        if let c = character(codepoints[i]) {
+            out.push(c)
+        }
+    }
+    return out
+}
+
+/// Encode one codepoint into UTF-8 byte array (array length returned as parameter)
+///
+/// The library's `CodepointToUTF8`: `const char *CodepointToUTF8(int codepoint, int *utf8Size)`.
+/// The codepoint as text, empty for one that is no character.
+pub fn codepoint_to_utf8(codepoint: i32) -> String {
+    let mut out = String()
+    if let c = character(codepoint) {
+        out.push(c)
+    }
+    return out
+}
+
+/// Get next codepoint in a UTF-8 encoded string, 0x3f('?') is returned on failure
+///
+/// The library's `GetCodepoint`: `int GetCodepoint(const char *text, int *codepointSize)`.
+/// The library's `GetCodepointNext`: `int GetCodepointNext(const char *text, int *codepointSize)`.
+/// The first character of `text`, as a codepoint, and its length in bytes; `none` for empty
+/// text. raylib's two differ only on text that is not UTF-8, which a `str` never is.
+pub fn get_codepoint(text: &str) -> (i32, usize)? {
+    let c = text.get_char(0) or return none
+    return (c as i32, utf8_bytes(c))
+}
+
+/// Get previous codepoint in a UTF-8 encoded string, 0x3f('?') is returned on failure
+///
+/// The library's `GetCodepointPrevious`: `int GetCodepointPrevious(const char *text, int *codepointSize)`.
+/// The character of `text` that ends at byte `at`, as a codepoint, and its length in bytes;
+/// `none` at the start. A panic past the end, or inside a character.
+pub fn get_codepoint_previous(text: &str, at: usize) -> (i32, usize)? {
+    let before = text.cut_bytes(0, at)
+    if before.byte_len == 0 {
+        return none
+    }
+    let mut from = before.byte_len - 1
+    while from > 0 && (before.byte(from) & 0xC0) == 0x80 {
+        from -= 1
+    }
+    let c = before.cut_bytes(from, at).char(0)
+    return (c as i32, at - from)
+}
+
+fn character(codepoint: i32) -> char? {
+    if codepoint < 0 {
+        return none
+    }
+    return char::from_u32(codepoint as u32)
+}
+
+fn utf8_bytes(c: char) -> usize {
+    let n = c as u32
+    if n < 0x80 {
+        return 1
+    }
+    if n < 0x800 {
+        return 2
+    }
+    if n < 0x10000 {
+        return 3
+    }
+    return 4
+}

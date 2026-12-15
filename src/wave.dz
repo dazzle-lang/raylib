@@ -100,6 +100,7 @@ impl Wave {
     /// Load samples data from wave as a 32bit float data array
     ///
     /// The library's `LoadWaveSamples`: `float *LoadWaveSamples(Wave wave)`.
+    /// The library's `UnloadWaveSamples`: `void UnloadWaveSamples(float *samples)`.
     /// The wave's samples, as numbers from -1 to 1, a frame's channels together.
     #[main_thread]
     pub fn samples(&self) -> List<f32> {

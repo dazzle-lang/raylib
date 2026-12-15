@@ -86,13 +86,13 @@ impl Shader {
     /// Set a uniform of floats, `SHADER_UNIFORM_FLOAT` to `SHADER_UNIFORM_VEC4`: as many of them
     /// as `values` holds, an array uniform where it holds more than one.
     #[main_thread]
-    pub fn set_value(&self, loc_index: i32, values: &[]f32, uniform_type: i32) {
+    pub fn set_value(&self, loc_index: i32, values: &[]f32, uniform_type: ShaderUniformDataType) {
         window()
-        let n = uniform_count(values.len, uniform_type, 0)
+        let n = uniform_count(values.len, uniform_type as i32, 0)
         let bytes = unsafe {
             values.ptr as ^void
         }
-        native::SetShaderValueV(m, loc_index, bytes, uniform_type, n)
+        native::SetShaderValueV(m, loc_index, bytes, uniform_type as i32, n)
     }
 
     /// Set shader uniform value vector
@@ -101,13 +101,18 @@ impl Shader {
     /// Set a uniform of integers, `SHADER_UNIFORM_INT` to `SHADER_UNIFORM_IVEC4`, or a
     /// `SHADER_UNIFORM_SAMPLER2D`: as many as `values` holds, as `set_value`.
     #[main_thread]
-    pub fn set_value_i32(&self, loc_index: i32, values: &[]i32, uniform_type: i32) {
+    pub fn set_value_i32(
+        &self,
+        loc_index: i32,
+        values: &[]i32,
+        uniform_type: ShaderUniformDataType
+    ) {
         window()
-        let n = uniform_count(values.len, uniform_type, 4)
+        let n = uniform_count(values.len, uniform_type as i32, 4)
         let bytes = unsafe {
             values.ptr as ^void
         }
-        native::SetShaderValueV(m, loc_index, bytes, uniform_type, n)
+        native::SetShaderValueV(m, loc_index, bytes, uniform_type as i32, n)
     }
 }
 

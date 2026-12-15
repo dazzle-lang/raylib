@@ -218,9 +218,8 @@ impl Material {
     ///
     /// The library's `SetMaterialTexture`: `void SetMaterialTexture(Material *material, int mapType, Texture texture)`.
     #[main_thread]
-    pub fn set_texture(&mut self, map_type: i32, texture: Texture) {
-        map_at(map_type)
-        native::SetMaterialTexture(&mut m, map_type, texture_to_c(texture))
+    pub fn set_texture(&mut self, map_type: MaterialMapIndex, texture: Texture) {
+        native::SetMaterialTexture(&mut m, map_type as i32, texture_to_c(texture))
     }
 
     /// The colour of one of the material's maps.

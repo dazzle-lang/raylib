@@ -52,12 +52,12 @@ impl Image {
         file_name: &cstr,
         width: i32,
         height: i32,
-        format: i32,
+        format: PixelFormat,
         header_size: i32
     ) -> Image {
         pixels(width, height)
-        format_at(format, false)
-        return Image{ m: native::LoadImageRaw(file_name, width, height, format, header_size) }
+        format_at(format as i32, false)
+        return Image{ m: native::LoadImageRaw(file_name, width, height, format as i32, header_size) }
     }
 
     /// Load image from GPU texture data
@@ -268,9 +268,9 @@ impl Image {
     ///
     /// The library's `ImageFormat`: `void ImageFormat(Image *image, int newFormat)`.
     #[main_thread]
-    pub fn set_format(&mut self, new_format: i32) {
-        format_at(new_format, true)
-        native::ImageFormat(&mut m, new_format)
+    pub fn set_format(&mut self, new_format: PixelFormat) {
+        format_at(new_format as i32, true)
+        native::ImageFormat(&mut m, new_format as i32)
     }
 
     /// Convert image to POT (power-of-two)
@@ -702,11 +702,8 @@ impl Image {
     ///
     /// The library's `LoadTextureCubemap`: `Texture LoadTextureCubemap(Image image, int layout)`.
     #[main_thread]
-    pub fn cubemap(&self, layout: i32) -> Texture {
-        if layout < 0 || layout > 4 {
-            panic!("no such cubemap layout: CUBEMAP_LAYOUT_AUTO_DETECT to CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE")
-        }
-        return texture_from_c(native::LoadTextureCubemap(m, layout))
+    pub fn cubemap(&self, layout: CubemapLayout) -> Texture {
+        return texture_from_c(native::LoadTextureCubemap(m, layout as i32))
     }
 
     /// Load font from Image (XNA style)
@@ -720,6 +717,7 @@ impl Image {
     /// Load color data from image as a Color array (RGBA - 32bit)
     ///
     /// The library's `LoadImageColors`: `Color *LoadImageColors(Image image)`.
+    /// The library's `UnloadImageColors`: `void UnloadImageColors(Color *colors)`.
     /// The image's pixels, as colours, a row at a time.
     #[main_thread]
     pub fn colors(&self) -> List<Color> {
@@ -740,6 +738,7 @@ impl Image {
     /// Load colors palette from image as a Color array (RGBA - 32bit)
     ///
     /// The library's `LoadImagePalette`: `Color *LoadImagePalette(Image image, int maxPaletteSize, int *colorCount)`.
+    /// The library's `UnloadImagePalette`: `void UnloadImagePalette(Color *colors)`.
     /// The image's different colours, `max_palette_size` at most.
     #[main_thread]
     pub fn palette(&self, max_palette_size: i32) -> List<Color> {
