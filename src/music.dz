@@ -3,6 +3,9 @@
 /// Once `close_audio_device` has run it is not freed: the device, which held it, is gone.
 pub struct Music {
     pub(module) m: native::Music
+    /// What a music loaded from memory streams from, which raylib keeps: the music owns it,
+    /// so it lives as long as the stream. Empty for one loaded from a file.
+    data: List<u8>
 }
 
 impl Music {
@@ -24,7 +27,7 @@ impl Music {
     /// The library's `LoadMusicStream`: `Music LoadMusicStream(const char *fileName)`.
     #[main_thread]
     pub fn load(file_name: &cstr) -> Music {
-        return Music{ m: native::LoadMusicStream(file_name) }
+        return Music{ m: native::LoadMusicStream(file_name), data: List<u8>() }
     }
 
     /// Checks if a music stream is valid (context and buffers initialized)
@@ -88,6 +91,11 @@ impl Music {
     /// The library's `SeekMusicStream`: `void SeekMusicStream(Music music, float position)`.
     #[main_thread]
     pub fn seek(&self, position: f32) {
+        // raylib writes the position through the stream's buffer, which a load that failed, or
+        // one with no audio device, leaves null.
+        if m.stream.buffer == null {
+            panic!("the music did not load: it has no stream to seek")
+        }
         native::SeekMusicStream(m, position)
     }
 
@@ -129,6 +137,25 @@ impl Music {
     #[main_thread]
     pub fn get_time_played(&self) -> f32 {
         return native::GetMusicTimePlayed(m)
+    }
+
+    /// Load music stream from data
+    ///
+    /// The library's `LoadMusicStreamFromMemory`: `Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data, int dataSize)`.
+    /// A music stream from a file in memory, of `file_type`, `".ogg"`: the music keeps a copy of
+    /// `data`, which raylib streams from while it plays.
+    #[main_thread]
+    pub fn load_from_memory(file_type: &cstr, data: &[]u8) -> Music {
+        let mut held = List<u8>()
+        for b in data {
+            held.push(b)
+        }
+        // The copy's bytes stay where they are while the list is not changed, which nothing does.
+        let at = held.as_slice().ptr
+        let m = unsafe {
+            native::LoadMusicStreamFromMemory(file_type, at, count(held.len()))
+        }
+        return Music{ m: m, data: held }
     }
 }
 

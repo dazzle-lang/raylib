@@ -89,6 +89,24 @@ impl Sound {
     pub fn set_pan(&self, pan: f32) {
         native::SetSoundPan(m, pan)
     }
+
+    /// Update sound buffer with new data (default data format: 32 bit float, stereo)
+    ///
+    /// The library's `UpdateSound`: `void UpdateSound(Sound sound, const void *data, int sampleCount)`.
+    /// Replace the sound's samples from the start, `data` in its own format: no more frames than it
+    /// has.
+    #[main_thread]
+    pub fn update(&self, data: &[]u8) {
+        // raylib copies `frameCount` frames into the sound's buffer, which holds its own frames.
+        let frame = (m.stream.sampleSize / 8 * m.stream.channels) as usize
+        if frame == 0 || data.len % frame != 0 || data.len / frame > m.frameCount as usize {
+            panic!("the data is whole frames of the sound's format, and no more than it holds")
+        }
+        let bytes = unsafe {
+            data.ptr as ^void
+        }
+        native::UpdateSound(m, bytes, (data.len / frame) as i32)
+    }
 }
 
 impl Drop for Sound {

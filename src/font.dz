@@ -4,19 +4,52 @@
 /// Once `close_window` has run it is not freed: the window's context, which held it, is gone.
 pub struct Font {
     pub(module) m: native::Font
+    /// raylib's default font, which a load that fails falls back to. raylib loads it with the
+    /// window and frees it with it, so it is read from raylib at each use and never kept: a
+    /// copy held past `close_window` would read, and free, what raylib has freed.
+    is_default: bool
 }
 
 impl Font {
+    /// What raylib gives, and whether it is its default font.
+    #[main_thread]
+    pub(module) fn of(m: native::Font) -> Font {
+        return Font{ m: m, is_default: m.glyphs == native::GetFontDefault().glyphs }
+    }
+
+    /// The font as raylib has it now.
+    #[main_thread]
+    pub(module) fn live(&self) -> native::Font {
+        if is_default {
+            return native::GetFontDefault()
+        }
+        return m
+    }
+
+    /// raylib reads a glyph's image and rectangle unchecked, and a default font has none until
+    /// the window is open.
+    #[main_thread]
+    pub(module) fn with_glyphs(&self) -> native::Font {
+        let f = self.live()
+        if f.glyphCount <= 0 {
+            panic!("the font has no glyphs: raylib loads its default font with the window")
+        }
+        return f
+    }
+
+    #[main_thread]
     pub fn base_size(&self) -> i32 {
-        return m.baseSize
+        return self.live().baseSize
     }
 
+    #[main_thread]
     pub fn glyph_count(&self) -> i32 {
-        return m.glyphCount
+        return self.live().glyphCount
     }
 
+    #[main_thread]
     pub fn glyph_padding(&self) -> i32 {
-        return m.glyphPadding
+        return self.live().glyphPadding
     }
 
     /// Create an image from text (custom sprite font)
@@ -24,7 +57,7 @@ impl Font {
     /// The library's `ImageTextEx`: `Image ImageTextEx(Font font, const char *text, float fontSize, float spacing, Color tint)`.
     #[main_thread]
     pub fn image_text(&self, text: &cstr, font_size: f32, spacing: f32, tint: Color) -> Image {
-        return Image{ m: native::ImageTextEx(m, text, font_size, spacing, color_to_c(tint)) }
+        return Image{ m: native::ImageTextEx(self.with_glyphs(), text, font_size, spacing, color_to_c(tint)) }
     }
 
     /// Get the default Font
@@ -32,7 +65,7 @@ impl Font {
     /// The library's `GetFontDefault`: `Font GetFontDefault(void)`.
     #[main_thread]
     pub fn default() -> Font {
-        return Font{ m: native::GetFontDefault() }
+        return Font::of(native::GetFontDefault())
     }
 
     /// Load font from file into GPU memory (VRAM)
@@ -40,7 +73,12 @@ impl Font {
     /// The library's `LoadFont`: `Font LoadFont(const char *fileName)`.
     #[main_thread]
     pub fn load(file_name: &cstr) -> Font {
-        return Font{ m: native::LoadFont(file_name) }
+        if truetype_named(file_name) {
+            let data = load_file_data(file_name)
+            let all = List<i32>()
+            return Font::truetype(data.as_slice(), 32, all.as_slice())
+        }
+        return Font::of(native::LoadFont(file_name))
     }
 
     /// Check if a font is valid (font data loaded, WARNING: GPU texture not checked)
@@ -48,7 +86,7 @@ impl Font {
     /// The library's `IsFontValid`: `bool IsFontValid(Font font)`.
     #[main_thread]
     pub fn is_valid(&self) -> bool {
-        return native::IsFontValid(m)
+        return native::IsFontValid(self.live())
     }
 
     /// Export font as code file, returns true on success
@@ -56,7 +94,7 @@ impl Font {
     /// The library's `ExportFontAsCode`: `bool ExportFontAsCode(Font font, const char *fileName)`.
     #[main_thread]
     pub fn export_as_code(&self, file_name: &cstr) -> bool {
-        return native::ExportFontAsCode(m, file_name)
+        return native::ExportFontAsCode(self.live(), file_name)
     }
 
     /// Draw text using font and additional parameters
@@ -71,7 +109,8 @@ impl Font {
         spacing: f32,
         tint: Color
     ) {
-        native::DrawTextEx(m, text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
+        window()
+        native::DrawTextEx(self.live(), text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
     }
 
     /// Draw text using Font and pro parameters (rotation)
@@ -88,7 +127,8 @@ impl Font {
         spacing: f32,
         tint: Color
     ) {
-        native::DrawTextPro(m, text, vector2_to_c(position), vector2_to_c(origin), rotation, font_size, spacing, color_to_c(tint))
+        window()
+        native::DrawTextPro(self.live(), text, vector2_to_c(position), vector2_to_c(origin), rotation, font_size, spacing, color_to_c(tint))
     }
 
     /// Draw one character (codepoint)
@@ -102,7 +142,8 @@ impl Font {
         font_size: f32,
         tint: Color
     ) {
-        native::DrawTextCodepoint(m, codepoint, vector2_to_c(position), font_size, color_to_c(tint))
+        window()
+        native::DrawTextCodepoint(self.live(), codepoint, vector2_to_c(position), font_size, color_to_c(tint))
     }
 
     /// Measure string size for Font
@@ -110,7 +151,7 @@ impl Font {
     /// The library's `MeasureTextEx`: `Vector2 MeasureTextEx(Font font, const char *text, float fontSize, float spacing)`.
     #[main_thread]
     pub fn measure_text_ex(&self, text: &cstr, font_size: f32, spacing: f32) -> Vector2 {
-        return vector2_from_c(native::MeasureTextEx(m, text, font_size, spacing))
+        return vector2_from_c(native::MeasureTextEx(self.live(), text, font_size, spacing))
     }
 
     /// Get glyph index position in font for a codepoint (unicode character), fallback to '?' if not found
@@ -118,7 +159,7 @@ impl Font {
     /// The library's `GetGlyphIndex`: `int GetGlyphIndex(Font font, int codepoint)`.
     #[main_thread]
     pub fn get_glyph_index(&self, codepoint: i32) -> i32 {
-        return native::GetGlyphIndex(m, codepoint)
+        return native::GetGlyphIndex(self.live(), codepoint)
     }
 
     /// Get glyph rectangle in font atlas for a codepoint (unicode character), fallback to '?' if not found
@@ -126,7 +167,138 @@ impl Font {
     /// The library's `GetGlyphAtlasRec`: `Rectangle GetGlyphAtlasRec(Font font, int codepoint)`.
     #[main_thread]
     pub fn get_glyph_atlas_rec(&self, codepoint: i32) -> Rectangle {
-        return rectangle_from_c(native::GetGlyphAtlasRec(m, codepoint))
+        return rectangle_from_c(native::GetGlyphAtlasRec(self.with_glyphs(), codepoint))
+    }
+
+    /// Load font from file with extended parameters, use NULL for codepoints and 0 for codepointCount to load the default character set, font size is provided in pixels height
+    ///
+    /// The library's `LoadFontEx`: `Font LoadFontEx(const char *fileName, int fontSize, const int *codepoints, int codepointCount)`.
+    /// A font from a file at `font_size`, with the glyphs `codepoints` names, or raylib's 95 where
+    /// it is empty.
+    #[main_thread]
+    pub fn load_ex(file_name: &cstr, font_size: i32, codepoints: &[]i32) -> Font {
+        if truetype_named(file_name) {
+            let data = load_file_data(file_name)
+            return Font::truetype(data.as_slice(), font_size, codepoints)
+        }
+        if codepoints.len == 0 {
+            return Font::of(native::LoadFontEx(file_name, font_size, null, 0))
+        }
+        return Font::of(native::LoadFontEx(file_name, font_size, codepoints.ptr, count(codepoints.len)))
+    }
+
+    /// Load font from memory buffer, fileType refers to extension: i.e. '.ttf'
+    ///
+    /// The library's `LoadFontFromMemory`: `Font LoadFontFromMemory(const char *fileType, const unsigned char *fileData, int dataSize, int fontSize, const int *codepoints, int codepointCount)`.
+    /// A font from a file in memory, of `file_type`, `".ttf"`, as `load_ex`.
+    #[main_thread]
+    pub fn load_from_memory(
+        file_type: &cstr,
+        file_data: &[]u8,
+        font_size: i32,
+        codepoints: &[]i32
+    ) -> Font {
+        // raylib reads the type as it is, in any case: `IsFileExtension` reads none in ".ttf".
+        let t = file_type as &str
+        if t.eq_ignore_ascii_case(".ttf") || t.eq_ignore_ascii_case(".otf") {
+            return Font::truetype(file_data, font_size, codepoints)
+        }
+        if codepoints.len == 0 {
+            return Font::of(native::LoadFontFromMemory(file_type, file_data.ptr, count(file_data.len), font_size, null, 0))
+        }
+        return Font::of(native::LoadFontFromMemory(file_type, file_data.ptr, count(file_data.len), font_size, codepoints.ptr, count(codepoints.len)))
+    }
+
+    /// A TrueType or OpenType font, built as raylib's `LoadFontFromMemory` builds it, but for
+    /// two things it does not check. When none of the codepoints is in the font, it has no
+    /// glyphs, and raylib's atlas reads 95 of them; and stb_truetype reads a font's table
+    /// directory without its length, so any other file would be read past its end. The
+    /// default font, as raylib gives for a file it cannot load, in both. stb_truetype trusts
+    /// the tables themselves: a font file is trusted to be well-formed past its directory.
+    #[main_thread]
+    fn truetype(data: &[]u8, font_size: i32, codepoints: &[]i32) -> Font {
+        let wanted = if codepoints.len == 0 {
+            95
+        } else {
+            codepoints.len
+        }
+        // Each glyph's bitmap and the atlas are sized in an `int`.
+        if font_size < 1 || font_size > 4096 || wanted * (font_size as usize + 8) * (font_size as usize + 8) > 134217728 {
+            panic!("raylib's atlas of that many glyphs at that size is too big for its int")
+        }
+        if !sfnt(data) {
+            return Font::default()
+        }
+        let mut found: i32 = 0
+        let glyphs = if codepoints.len == 0 {
+            native::LoadFontData(data.ptr, count(data.len), font_size, null, 95, 0, &mut found)
+        } else {
+            native::LoadFontData(data.ptr, count(data.len), font_size, codepoints.ptr, count(codepoints.len), 0, &mut found)
+        }
+        if glyphs == null {
+            return Font::default()
+        }
+        if found <= 0 {
+            native::UnloadFontData(glyphs, 0)
+            return Font::default()
+        }
+        let mut recs: ^mut native::Rectangle = null
+        let atlas = native::GenImageFontAtlas(glyphs, &mut recs, found, font_size, 4, 0)
+        let texture = native::LoadTextureFromImage(atlas)
+        let mut i = 0
+        while i < found {
+            let rec = unsafe {
+                recs[i]
+            }
+            let image = unsafe {
+                glyphs[i].image
+            }
+            native::UnloadImage(image)
+            let piece = native::ImageFromImage(atlas, rec)
+            unsafe {
+                glyphs[i].image = piece
+            }
+            i += 1
+        }
+        native::UnloadImage(atlas)
+        let m = native::Font{
+            baseSize: font_size,
+            glyphCount: found,
+            glyphPadding: 4,
+            texture: texture,
+            recs: recs,
+            glyphs: glyphs,
+        }
+        return Font{ m: m, is_default: false }
+    }
+
+    /// Draw multiple character (codepoint)
+    ///
+    /// The library's `DrawTextCodepoints`: `void DrawTextCodepoints(Font font, const int *codepoints, int codepointCount, Vector2 position, float fontSize, float spacing, Color tint)`.
+    #[main_thread]
+    pub fn draw_text_codepoints(
+        &self,
+        codepoints: &[]i32,
+        position: Vector2,
+        font_size: f32,
+        spacing: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawTextCodepoints(self.live(), codepoints.ptr, count(codepoints.len), vector2_to_c(position), font_size, spacing, color_to_c(tint))
+    }
+
+    /// Measure string size for an existing array of codepoints for Font
+    ///
+    /// The library's `MeasureTextCodepoints`: `Vector2 MeasureTextCodepoints(Font font, const int *codepoints, int length, float fontSize, float spacing)`.
+    #[main_thread]
+    pub fn measure_text_codepoints(
+        &self,
+        codepoints: &[]i32,
+        font_size: f32,
+        spacing: f32
+    ) -> Vector2 {
+        return vector2_from_c(native::MeasureTextCodepoints(self.live(), codepoints.ptr, count(codepoints.len), font_size, spacing))
     }
 }
 
@@ -136,8 +308,50 @@ impl Drop for Font {
     /// The library's `UnloadFont`: `void UnloadFont(Font font)`.
     #[main_thread]
     fn drop(&mut self) {
-        if native::IsWindowReady() {
+        if !is_default && native::IsWindowReady() {
             native::UnloadFont(m)
         }
     }
+}
+
+/// Whether raylib reads the file as TrueType: by its extension, `.ttf` or `.otf`, in any case.
+#[main_thread]
+fn truetype_named(file_name: &cstr) -> bool {
+    return native::IsFileExtension(file_name, ".ttf;.otf")
+}
+
+/// Whether a font's header is one stb_truetype reads at its start, and every table its
+/// directory lists lies inside the data.
+fn sfnt(data: &[]u8) -> bool {
+    if data.len < 12 {
+        return false
+    }
+    let tag = be32(data, 0)
+    // As stb_truetype's own test, less a collection, "ttcf", which is no font at offset 0.
+    if tag != 65536 && tag != 1953658213 && tag != 1330926671 && tag != 1954115633 {
+        return false
+    }
+    let tables = be16(data, 4)
+    if 12 + 16 * tables > data.len {
+        return false
+    }
+    let mut i: usize = 0
+    while i < tables {
+        let at = 12 + 16 * i
+        let offset = be32(data, at + 8) as usize
+        let length = be32(data, at + 12) as usize
+        if offset > data.len || length > data.len - offset {
+            return false
+        }
+        i += 1
+    }
+    return true
+}
+
+fn be16(data: &[]u8, at: usize) -> usize {
+    return data[at] as usize << 8 | data[at + 1] as usize
+}
+
+fn be32(data: &[]u8, at: usize) -> u32 {
+    return data[at] as u32 << 24 | data[at + 1] as u32 << 16 | data[at + 2] as u32 << 8 | data[at + 3] as u32
 }

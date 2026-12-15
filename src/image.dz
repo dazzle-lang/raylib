@@ -55,6 +55,8 @@ impl Image {
         format: i32,
         header_size: i32
     ) -> Image {
+        pixels(width, height)
+        format_at(format, false)
         return Image{ m: native::LoadImageRaw(file_name, width, height, format, header_size) }
     }
 
@@ -63,6 +65,7 @@ impl Image {
     /// The library's `LoadImageFromTexture`: `Image LoadImageFromTexture(Texture texture)`.
     #[main_thread]
     pub fn load_from_texture(texture: Texture) -> Image {
+        window()
         return Image{ m: native::LoadImageFromTexture(texture_to_c(texture)) }
     }
 
@@ -103,6 +106,7 @@ impl Image {
     /// The library's `GenImageColor`: `Image GenImageColor(int width, int height, Color color)`.
     #[main_thread]
     pub fn gen_color(width: i32, height: i32, color: Color) -> Image {
+        pixels(width, height)
         return Image{ m: native::GenImageColor(width, height, color_to_c(color)) }
     }
 
@@ -117,6 +121,7 @@ impl Image {
         start: Color,
         end: Color
     ) -> Image {
+        pixels(width, height)
         return Image{
             m: native::GenImageGradientLinear(width, height, direction, color_to_c(start), color_to_c(end)),
         }
@@ -133,6 +138,7 @@ impl Image {
         inner: Color,
         outer: Color
     ) -> Image {
+        pixels(width, height)
         return Image{
             m: native::GenImageGradientRadial(width, height, density, color_to_c(inner), color_to_c(outer)),
         }
@@ -149,6 +155,7 @@ impl Image {
         inner: Color,
         outer: Color
     ) -> Image {
+        pixels(width, height)
         return Image{
             m: native::GenImageGradientSquare(width, height, density, color_to_c(inner), color_to_c(outer)),
         }
@@ -166,6 +173,11 @@ impl Image {
         col1: Color,
         col2: Color
     ) -> Image {
+        pixels(width, height)
+        // `x/checksX` and `y/checksY`.
+        if checks_x <= 0 || checks_y <= 0 {
+            panic!("a checked image has one check or more each way")
+        }
         return Image{
             m: native::GenImageChecked(width, height, checks_x, checks_y, color_to_c(col1), color_to_c(col2)),
         }
@@ -176,6 +188,7 @@ impl Image {
     /// The library's `GenImageWhiteNoise`: `Image GenImageWhiteNoise(int width, int height, float factor)`.
     #[main_thread]
     pub fn gen_white_noise(width: i32, height: i32, factor: f32) -> Image {
+        pixels(width, height)
         return Image{ m: native::GenImageWhiteNoise(width, height, factor) }
     }
 
@@ -190,6 +203,7 @@ impl Image {
         offset_y: i32,
         scale: f32
     ) -> Image {
+        pixels(width, height)
         return Image{ m: native::GenImagePerlinNoise(width, height, offset_x, offset_y, scale) }
     }
 
@@ -198,6 +212,11 @@ impl Image {
     /// The library's `GenImageCellular`: `Image GenImageCellular(int width, int height, int tileSize)`.
     #[main_thread]
     pub fn gen_cellular(width: i32, height: i32, tile_size: i32) -> Image {
+        pixels(width, height)
+        // `width/tileSize`.
+        if tile_size <= 0 {
+            panic!("a cellular image's tiles are 1 pixel or more")
+        }
         return Image{ m: native::GenImageCellular(width, height, tile_size) }
     }
 
@@ -206,6 +225,7 @@ impl Image {
     /// The library's `GenImageText`: `Image GenImageText(int width, int height, const char *text)`.
     #[main_thread]
     pub fn gen_text(width: i32, height: i32, text: &cstr) -> Image {
+        pixels(width, height)
         return Image{ m: native::GenImageText(width, height, text) }
     }
 
@@ -222,6 +242,7 @@ impl Image {
     /// The library's `ImageFromImage`: `Image ImageFromImage(Image image, Rectangle rec)`.
     #[main_thread]
     pub fn piece(&self, rec: Rectangle) -> Image {
+        inside(rec, m.width, m.height)
         return Image{ m: native::ImageFromImage(m, rectangle_to_c(rec)) }
     }
 
@@ -238,6 +259,8 @@ impl Image {
     /// The library's `ImageText`: `Image ImageText(const char *text, int fontSize, Color color)`.
     #[main_thread]
     pub fn text(text: &cstr, font_size: i32, color: Color) -> Image {
+        let font = Font::default()
+        let _ = font.with_glyphs()
         return Image{ m: native::ImageText(text, font_size, color_to_c(color)) }
     }
 
@@ -246,6 +269,7 @@ impl Image {
     /// The library's `ImageFormat`: `void ImageFormat(Image *image, int newFormat)`.
     #[main_thread]
     pub fn set_format(&mut self, new_format: i32) {
+        format_at(new_format, true)
         native::ImageFormat(&mut m, new_format)
     }
 
@@ -262,6 +286,11 @@ impl Image {
     /// The library's `ImageCrop`: `void ImageCrop(Image *image, Rectangle crop)`.
     #[main_thread]
     pub fn crop(&mut self, crop: Rectangle) {
+        // Clamped to the image, but a negative size, or a coordinate C cannot make an `int` of, is not.
+        let real = small(crop.x) && small(crop.y) && small(crop.width) && small(crop.height)
+        if !real || crop.width < 0.0 || crop.height < 0.0 {
+            panic!("a crop is a rectangle of a size 0 or more")
+        }
         native::ImageCrop(&mut m, rectangle_to_c(crop))
     }
 
@@ -302,6 +331,7 @@ impl Image {
     /// The library's `ImageResize`: `void ImageResize(Image *image, int newWidth, int newHeight)`.
     #[main_thread]
     pub fn resize(&mut self, new_width: i32, new_height: i32) {
+        pixels(new_width, new_height)
         native::ImageResize(&mut m, new_width, new_height)
     }
 
@@ -310,6 +340,7 @@ impl Image {
     /// The library's `ImageResizeNN`: `void ImageResizeNN(Image *image, int newWidth, int newHeight)`.
     #[main_thread]
     pub fn resize_nn(&mut self, new_width: i32, new_height: i32) {
+        pixels(new_width, new_height)
         native::ImageResizeNN(&mut m, new_width, new_height)
     }
 
@@ -325,6 +356,12 @@ impl Image {
         offset_y: i32,
         fill: Color
     ) {
+        pixels(new_width, new_height)
+        // The part of the image that lands on the canvas is copied a row at a time, its width the
+        // canvas's less the offset: past the canvas, or the image's width before it, it is negative.
+        if offset_x < -m.width || offset_x > new_width || offset_y < -m.height || offset_y > new_height {
+            panic!("the image is placed past the canvas")
+        }
         native::ImageResizeCanvas(&mut m, new_width, new_height, offset_x, offset_y, color_to_c(fill))
     }
 
@@ -341,6 +378,13 @@ impl Image {
     /// The library's `ImageDither`: `void ImageDither(Image *image, int rBpp, int gBpp, int bBpp, int aBpp)`.
     #[main_thread]
     pub fn dither(&mut self, r_bpp: i32, g_bpp: i32, b_bpp: i32, a_bpp: i32) {
+        // Each is a shift, `8 - bits`.
+        let all = [r_bpp, g_bpp, b_bpp, a_bpp]
+        for b in all {
+            if b < 0 || b > 8 {
+                panic!("a dither keeps 0 to 8 bits of each channel")
+            }
+        }
         native::ImageDither(&mut m, r_bpp, g_bpp, b_bpp, a_bpp)
     }
 
@@ -611,6 +655,14 @@ impl Image {
     /// The library's `ImageDraw`: `void ImageDraw(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec, Color tint)`.
     #[main_thread]
     pub fn draw(&mut self, src: &Image, src_rec: Rectangle, dst_rec: Rectangle, tint: Color) {
+        // The source is clamped to `src` and then cut out of it and resized to the destination's
+        // size, neither of which checks what it is given: it is held inside `src`, and the
+        // destination to a size an image can have.
+        inside(src_rec, src.m.width, src.m.height)
+        if !small(dst_rec.x) || !small(dst_rec.y) {
+            panic!("the destination is out of an i32's range")
+        }
+        pixels(dst_rec.width as i32, dst_rec.height as i32)
         native::ImageDraw(&mut m, src.m, rectangle_to_c(src_rec), rectangle_to_c(dst_rec), color_to_c(tint))
     }
 
@@ -635,7 +687,7 @@ impl Image {
         spacing: f32,
         tint: Color
     ) {
-        native::ImageDrawTextEx(&mut m, font.m, text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
+        native::ImageDrawTextEx(&mut m, font.with_glyphs(), text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
     }
 
     /// Load texture from image data
@@ -651,6 +703,9 @@ impl Image {
     /// The library's `LoadTextureCubemap`: `Texture LoadTextureCubemap(Image image, int layout)`.
     #[main_thread]
     pub fn cubemap(&self, layout: i32) -> Texture {
+        if layout < 0 || layout > 4 {
+            panic!("no such cubemap layout: CUBEMAP_LAYOUT_AUTO_DETECT to CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE")
+        }
         return texture_from_c(native::LoadTextureCubemap(m, layout))
     }
 
@@ -659,7 +714,135 @@ impl Image {
     /// The library's `LoadFontFromImage`: `Font LoadFontFromImage(Image image, Color key, int firstChar)`.
     #[main_thread]
     pub fn font(&self, key: Color, first_char: i32) -> Font {
-        return Font{ m: native::LoadFontFromImage(m, color_to_c(key), first_char) }
+        return Font::of(native::LoadFontFromImage(m, color_to_c(key), first_char))
+    }
+
+    /// Load color data from image as a Color array (RGBA - 32bit)
+    ///
+    /// The library's `LoadImageColors`: `Color *LoadImageColors(Image image)`.
+    /// The image's pixels, as colours, a row at a time.
+    #[main_thread]
+    pub fn colors(&self) -> List<Color> {
+        let mut out = List<Color>()
+        let p = native::LoadImageColors(m)
+        if p == null {
+            return out
+        }
+        unsafe {
+            for c in p[0..(m.width * m.height) as usize] {
+                out.push(color_from_c(c))
+            }
+        }
+        native::UnloadImageColors(p)
+        return out
+    }
+
+    /// Load colors palette from image as a Color array (RGBA - 32bit)
+    ///
+    /// The library's `LoadImagePalette`: `Color *LoadImagePalette(Image image, int maxPaletteSize, int *colorCount)`.
+    /// The image's different colours, `max_palette_size` at most.
+    #[main_thread]
+    pub fn palette(&self, max_palette_size: i32) -> List<Color> {
+        // The palette is `maxPaletteSize` colours, allocated in `int`.
+        if max_palette_size <= 0 || max_palette_size > 16777216 {
+            panic!("a palette holds 1 to 2^24 colours")
+        }
+        let mut out = List<Color>()
+        let mut n: i32 = 0
+        let p = native::LoadImagePalette(m, max_palette_size, &mut n)
+        if p == null {
+            return out
+        }
+        unsafe {
+            for c in p[0..n as usize] {
+                out.push(color_from_c(c))
+            }
+        }
+        native::UnloadImagePalette(p)
+        return out
+    }
+
+    /// Export image to memory buffer, memory must be MemFree()
+    ///
+    /// The library's `ExportImageToMemory`: `unsigned char *ExportImageToMemory(Image image, const char *fileType, int *fileSize)`.
+    /// The image as a file of `file_type`, `".png"`, in memory; empty where raylib cannot write it.
+    #[main_thread]
+    pub fn export_to_memory(&self, file_type: &cstr) -> List<u8> {
+        let mut size: i32 = 0
+        let p = native::ExportImageToMemory(m, file_type, &mut size)
+        return bytes_of(p, size)
+    }
+
+    /// Apply Gaussian blur using a box blur approximation
+    ///
+    /// The library's `ImageBlurGaussian`: `void ImageBlurGaussian(Image *image, int blurSize)`.
+    #[main_thread]
+    pub fn blur_gaussian(&mut self, blur_size: i32) {
+        // Each row and column sums `blurSize` pixels from its start, unchecked.
+        if blur_size < 0 || blur_size >= m.width || blur_size >= m.height {
+            panic!("a blur is narrower than the image")
+        }
+        native::ImageBlurGaussian(&mut m, blur_size)
+    }
+
+    /// Apply custom square convolution kernel to image
+    ///
+    /// The library's `ImageKernelConvolution`: `void ImageKernelConvolution(Image *image, const float *kernel, int kernelSize)`.
+    /// Convolve the image with a square kernel, `kernel.len` a square: 9 numbers for a 3 by 3.
+    #[main_thread]
+    pub fn kernel_convolution(&mut self, kernel: &[]f32) {
+        native::ImageKernelConvolution(&mut m, kernel.ptr, count(kernel.len))
+    }
+
+    /// Draw a triangle fan defined by points within an image (first vertex is the center)
+    ///
+    /// The library's `ImageDrawTriangleFan`: `void ImageDrawTriangleFan(Image *dst, const Vector2 *points, int pointCount, Color color)`.
+    #[main_thread]
+    pub fn draw_triangle_fan(&mut self, points: &[]Vector2, color: Color) {
+        native::ImageDrawTriangleFan(&mut m, points2(points), count(points.len), color_to_c(color))
+    }
+
+    /// Draw a triangle strip defined by points within an image
+    ///
+    /// The library's `ImageDrawTriangleStrip`: `void ImageDrawTriangleStrip(Image *dst, const Vector2 *points, int pointCount, Color color)`.
+    #[main_thread]
+    pub fn draw_triangle_strip(&mut self, points: &[]Vector2, color: Color) {
+        native::ImageDrawTriangleStrip(&mut m, points2(points), count(points.len), color_to_c(color))
+    }
+
+    /// Load image sequence from file (frames appended to image.data)
+    ///
+    /// The library's `LoadImageAnim`: `Image LoadImageAnim(const char *fileName, int *frames)`.
+    /// An animated image, its frames one above the other, and how many there are in `frames`.
+    #[main_thread]
+    pub fn load_anim(file_name: &cstr, frames: &mut i32) -> Image {
+        let mut n: i32 = 0
+        let image = Image{ m: native::LoadImageAnim(file_name, &mut n) }
+        frames = n
+        return image
+    }
+
+    /// Load image sequence from memory buffer
+    ///
+    /// The library's `LoadImageAnimFromMemory`: `Image LoadImageAnimFromMemory(const char *fileType, const unsigned char *fileData, int dataSize, int *frames)`.
+    /// An animated image from a file in memory, of `file_type`, `".gif"`.
+    #[main_thread]
+    pub fn load_anim_from_memory(file_type: &cstr, file_data: &[]u8, frames: &mut i32) -> Image {
+        let mut n: i32 = 0
+        let image = Image{
+            m: native::LoadImageAnimFromMemory(file_type, file_data.ptr, count(file_data.len), &mut n),
+        }
+        frames = n
+        return image
+    }
+
+    /// Load image from memory buffer, fileType refers to extension: i.e. '.png'
+    ///
+    /// The library's `LoadImageFromMemory`: `Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, int dataSize)`.
+    /// An image from a file in memory, of `file_type`, `".png"`.
+    #[main_thread]
+    pub fn load_from_memory(file_type: &cstr, file_data: &[]u8) -> Image {
+        return Image{ m: native::LoadImageFromMemory(file_type, file_data.ptr, count(file_data.len)) }
     }
 }
 

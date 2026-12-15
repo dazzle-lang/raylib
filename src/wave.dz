@@ -81,7 +81,49 @@ impl Wave {
     /// The library's `WaveFormat`: `void WaveFormat(Wave *wave, int sampleRate, int sampleSize, int channels)`.
     #[main_thread]
     pub fn format(&mut self, sample_rate: i32, sample_size: i32, channels: i32) {
+        // raylib allocates `frames*channels*(sampleSize/8)` bytes in 32 bits, and miniaudio writes
+        // 8, 16 or 32-bit samples (any other size as 32) into it: anything else, or more than 32
+        // bits can count, is written past it.
+        if sample_size != 8 && sample_size != 16 && sample_size != 32 {
+            panic!("a wave's samples are 8, 16 or 32 bits")
+        }
+        if channels < 1 || channels > 254 || sample_rate <= 0 || m.sampleRate == 0 {
+            panic!("a wave has 1 to 254 channels and a sample rate above 0")
+        }
+        let frames = m.frameCount as u64 * sample_rate as u64 / m.sampleRate as u64 + 1
+        if frames * channels as u64 * (sample_size / 8) as u64 > 2147483647 {
+            panic!("the wave would be past 2 GiB")
+        }
         native::WaveFormat(&mut m, sample_rate, sample_size, channels)
+    }
+
+    /// Load samples data from wave as a 32bit float data array
+    ///
+    /// The library's `LoadWaveSamples`: `float *LoadWaveSamples(Wave wave)`.
+    /// The wave's samples, as numbers from -1 to 1, a frame's channels together.
+    #[main_thread]
+    pub fn samples(&self) -> List<f32> {
+        let mut out = List<f32>()
+        let p = native::LoadWaveSamples(m)
+        if p == null {
+            return out
+        }
+        unsafe {
+            for v in p[0..(m.frameCount * m.channels) as usize] {
+                out.push(v)
+            }
+        }
+        native::UnloadWaveSamples(p)
+        return out
+    }
+
+    /// Load wave from memory buffer, fileType refers to extension: i.e. '.wav'
+    ///
+    /// The library's `LoadWaveFromMemory`: `Wave LoadWaveFromMemory(const char *fileType, const unsigned char *fileData, int dataSize)`.
+    /// A wave from a file in memory, of `file_type`, `".wav"`, which raylib copies.
+    #[main_thread]
+    pub fn load_from_memory(file_type: &cstr, file_data: &[]u8) -> Wave {
+        return Wave{ m: native::LoadWaveFromMemory(file_type, file_data.ptr, count(file_data.len)) }
     }
 }
 

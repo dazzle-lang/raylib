@@ -1,0 +1,255 @@
+/// A mesh: its vertices in memory and its buffers on the GPU, made by `Mesh::gen_cube` and
+/// the other `gen_` functions, which upload it, and freed when it goes out of scope
+/// (`UnloadMesh`) or given to a model, `Model::from_mesh`, which frees it then.
+///
+/// Once `close_window` has run it is not freed: the window's context, which held it, is gone.
+pub struct Mesh {
+    pub(module) m: native::Mesh
+}
+
+impl Mesh {
+    pub fn vertex_count(&self) -> i32 {
+        return m.vertexCount
+    }
+
+    pub fn triangle_count(&self) -> i32 {
+        return m.triangleCount
+    }
+
+    /// What raylib makes, uploaded: every `gen_` function needs the window.
+    #[main_thread]
+    pub(module) fn made(m: native::Mesh) -> Mesh {
+        return Mesh{ m: m }
+    }
+
+    /// The mesh as it is, and this one left empty, for a model that frees it from now on.
+    pub(module) fn given(&mut self) -> native::Mesh {
+        let it = m
+        let empty: native::Mesh
+        m = empty
+        return it
+    }
+
+    /// Generate heightmap mesh from image data
+    ///
+    /// The library's `GenMeshHeightmap`: `Mesh GenMeshHeightmap(Image heightmap, Vector3 size)`.
+    /// A terrain from an image, its grey the height, `size` across.
+    #[main_thread]
+    pub fn gen_heightmap(heightmap: &Image, size: Vector3) -> Mesh {
+        window()
+        map_size(heightmap, 4096)
+        return Mesh::made(native::GenMeshHeightmap(heightmap.m, vector3_to_c(size)))
+    }
+
+    /// Generate cubes-based map mesh from image data
+    ///
+    /// The library's `GenMeshCubicmap`: `Mesh GenMeshCubicmap(Image cubicmap, Vector3 cubeSize)`.
+    /// Walls from an image, a cube where it is white.
+    #[main_thread]
+    pub fn gen_cubicmap(cubicmap: &Image, cube_size: Vector3) -> Mesh {
+        window()
+        map_size(cubicmap, 2048)
+        return Mesh::made(native::GenMeshCubicmap(cubicmap.m, vector3_to_c(cube_size)))
+    }
+
+    /// Generate polygonal mesh
+    ///
+    /// The library's `GenMeshPoly`: `Mesh GenMeshPoly(int sides, float radius)`.
+    #[main_thread]
+    pub fn gen_poly(sides: i32, radius: f32) -> Mesh {
+        window()
+        if sides < 3 || sides > 1000000 {
+            panic!("a polygon has 3 to 10^6 sides")
+        }
+        return Mesh::made(native::GenMeshPoly(sides, radius))
+    }
+
+    /// Generate plane mesh (with subdivisions)
+    ///
+    /// The library's `GenMeshPlane`: `Mesh GenMeshPlane(float width, float length, int resX, int resZ)`.
+    #[main_thread]
+    pub fn gen_plane(width: f32, length: f32, res_x: i32, res_z: i32) -> Mesh {
+        window()
+        resolution(res_x, res_z, 1)
+        return Mesh::made(native::GenMeshPlane(width, length, res_x, res_z))
+    }
+
+    /// Generate cuboid mesh
+    ///
+    /// The library's `GenMeshCube`: `Mesh GenMeshCube(float width, float height, float length)`.
+    #[main_thread]
+    pub fn gen_cube(width: f32, height: f32, length: f32) -> Mesh {
+        window()
+        return Mesh::made(native::GenMeshCube(width, height, length))
+    }
+
+    /// Generate sphere mesh (standard sphere)
+    ///
+    /// The library's `GenMeshSphere`: `Mesh GenMeshSphere(float radius, int rings, int slices)`.
+    #[main_thread]
+    pub fn gen_sphere(radius: f32, rings: i32, slices: i32) -> Mesh {
+        window()
+        resolution(rings, slices, 3)
+        return Mesh::made(native::GenMeshSphere(radius, rings, slices))
+    }
+
+    /// Generate half-sphere mesh (no bottom cap)
+    ///
+    /// The library's `GenMeshHemiSphere`: `Mesh GenMeshHemiSphere(float radius, int rings, int slices)`.
+    #[main_thread]
+    pub fn gen_hemi_sphere(radius: f32, rings: i32, slices: i32) -> Mesh {
+        window()
+        resolution(rings, slices, 3)
+        return Mesh::made(native::GenMeshHemiSphere(radius, rings, slices))
+    }
+
+    /// Generate cylinder mesh
+    ///
+    /// The library's `GenMeshCylinder`: `Mesh GenMeshCylinder(float radius, float height, int slices)`.
+    #[main_thread]
+    pub fn gen_cylinder(radius: f32, height: f32, slices: i32) -> Mesh {
+        window()
+        resolution(slices, 3, 3)
+        return Mesh::made(native::GenMeshCylinder(radius, height, slices))
+    }
+
+    /// Generate cone/pyramid mesh
+    ///
+    /// The library's `GenMeshCone`: `Mesh GenMeshCone(float radius, float height, int slices)`.
+    #[main_thread]
+    pub fn gen_cone(radius: f32, height: f32, slices: i32) -> Mesh {
+        window()
+        resolution(slices, 3, 3)
+        return Mesh::made(native::GenMeshCone(radius, height, slices))
+    }
+
+    /// Generate torus mesh
+    ///
+    /// The library's `GenMeshTorus`: `Mesh GenMeshTorus(float radius, float size, int radSeg, int sides)`.
+    #[main_thread]
+    pub fn gen_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Mesh {
+        window()
+        resolution(rad_seg, sides, 3)
+        return Mesh::made(native::GenMeshTorus(radius, size, rad_seg, sides))
+    }
+
+    /// Generate trefoil knot mesh
+    ///
+    /// The library's `GenMeshKnot`: `Mesh GenMeshKnot(float radius, float size, int radSeg, int sides)`.
+    #[main_thread]
+    pub fn gen_knot(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Mesh {
+        window()
+        resolution(rad_seg, sides, 3)
+        return Mesh::made(native::GenMeshKnot(radius, size, rad_seg, sides))
+    }
+
+    /// Update mesh vertex data in GPU for a specific buffer index
+    ///
+    /// The library's `UpdateMeshBuffer`: `void UpdateMeshBuffer(Mesh mesh, int index, const void *data, int dataSize, int offset)`.
+    /// Write `data` into the mesh's `index`th vertex buffer, `offset` bytes in: OpenGL refuses a
+    /// write past its end.
+    #[main_thread]
+    pub fn update_buffer(&self, index: i32, data: &[]u8, offset: i32) {
+        window()
+        // `mesh.vboId[index]`, `MAX_MESH_VERTEX_BUFFERS` of them, unchecked.
+        if index < 0 || index >= 7 || offset < 0 {
+            panic!("a mesh has 7 vertex buffers, and an offset is 0 or more")
+        }
+        let bytes = unsafe {
+            data.ptr as ^void
+        }
+        native::UpdateMeshBuffer(m, index, bytes, count(data.len), offset)
+    }
+
+    /// Draw a 3d mesh with material and transform
+    ///
+    /// The library's `DrawMesh`: `void DrawMesh(Mesh mesh, Material material, Matrix transform)`.
+    #[main_thread]
+    pub fn draw(&self, material: &Material, transform: Matrix) {
+        window()
+        native::DrawMesh(m, material.m, matrix_to_c(transform))
+    }
+
+    /// Draw multiple mesh instances with material and different transforms
+    ///
+    /// The library's `DrawMeshInstanced`: `void DrawMeshInstanced(Mesh mesh, Material material, const Matrix *transforms, int instances)`.
+    /// Draw the mesh once for each transform.
+    #[main_thread]
+    pub fn draw_instanced(&self, material: &Material, transforms: &[]Matrix) {
+        window()
+        // A `Matrix` is laid out as raylib's (spec §7.3).
+        let all = unsafe {
+            transforms.ptr as ^native::Matrix
+        }
+        native::DrawMeshInstanced(m, material.m, all, count(transforms.len))
+    }
+
+    /// Compute mesh bounding box limits
+    ///
+    /// The library's `GetMeshBoundingBox`: `BoundingBox GetMeshBoundingBox(Mesh mesh)`.
+    #[main_thread]
+    pub fn bounding_box(&self) -> BoundingBox {
+        return bounding_box_from_c(native::GetMeshBoundingBox(m))
+    }
+
+    /// Compute mesh tangents
+    ///
+    /// The library's `GenMeshTangents`: `void GenMeshTangents(Mesh *mesh)`.
+    #[main_thread]
+    pub fn gen_tangents(&mut self) {
+        window()
+        native::GenMeshTangents(&mut m)
+    }
+
+    /// Export mesh data to file, returns true on success
+    ///
+    /// The library's `ExportMesh`: `bool ExportMesh(Mesh mesh, const char *fileName)`.
+    #[main_thread]
+    pub fn export(&self, file_name: &cstr) -> bool {
+        return native::ExportMesh(m, file_name)
+    }
+
+    /// Export mesh as code file (.h) defining multiple arrays of vertex attributes
+    ///
+    /// The library's `ExportMeshAsCode`: `bool ExportMeshAsCode(Mesh mesh, const char *fileName)`.
+    #[main_thread]
+    pub fn export_as_code(&self, file_name: &cstr) -> bool {
+        return native::ExportMeshAsCode(m, file_name)
+    }
+
+    /// Get collision info between ray and mesh
+    ///
+    /// The library's `GetRayCollisionMesh`: `RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform)`.
+    /// Where `ray` meets the mesh, placed by `transform`.
+    #[main_thread]
+    pub fn ray_collision(&self, ray: Ray, transform: Matrix) -> RayCollision {
+        return ray_collision_from_c(native::GetRayCollisionMesh(ray_to_c(ray), m, matrix_to_c(transform)))
+    }
+}
+
+impl Drop for Mesh {
+    /// Unload mesh data from CPU and GPU
+    ///
+    /// The library's `UnloadMesh`: `void UnloadMesh(Mesh mesh)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if m.vboId != null && native::IsWindowReady() {
+            native::UnloadMesh(m)
+        }
+    }
+}
+
+/// Counts of the shapes raylib makes with par_shapes, which makes none for fewer than 3 (a
+/// plane 1) and which raylib reads all the same, and counts their vertices in `int`.
+fn resolution(a: i32, b: i32, least: i32) {
+    if a < least || b < least || a > 4096 || b > 4096 {
+        panic!("a mesh is made of 3 to 4096 rings, slices or sides each way (a plane 1)")
+    }
+}
+
+/// An image raylib makes a mesh of, its arrays sized in `int` from the image's pixels.
+fn map_size(image: &Image, most: i32) {
+    if image.m.width < 1 || image.m.height < 1 || image.m.width > most || image.m.height > most {
+        panic!("the image is too big to make a mesh of")
+    }
+}

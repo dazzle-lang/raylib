@@ -16,6 +16,7 @@ impl Shader {
     /// The library's `BeginShaderMode`: `void BeginShaderMode(Shader shader)`.
     #[main_thread]
     pub fn begin(&self) {
+        window()
         native::BeginShaderMode(m)
     }
 
@@ -48,6 +49,7 @@ impl Shader {
     /// The library's `GetShaderLocation`: `int GetShaderLocation(Shader shader, const char *uniformName)`.
     #[main_thread]
     pub fn get_location(&self, uniform_name: &cstr) -> i32 {
+        window()
         return native::GetShaderLocation(m, uniform_name)
     }
 
@@ -56,6 +58,7 @@ impl Shader {
     /// The library's `GetShaderLocationAttrib`: `int GetShaderLocationAttrib(Shader shader, const char *attribName)`.
     #[main_thread]
     pub fn get_location_attrib(&self, attrib_name: &cstr) -> i32 {
+        window()
         return native::GetShaderLocationAttrib(m, attrib_name)
     }
 
@@ -64,6 +67,7 @@ impl Shader {
     /// The library's `SetShaderValueMatrix`: `void SetShaderValueMatrix(Shader shader, int locIndex, Matrix mat)`.
     #[main_thread]
     pub fn set_value_matrix(&self, loc_index: i32, mat: Matrix) {
+        window()
         native::SetShaderValueMatrix(m, loc_index, matrix_to_c(mat))
     }
 
@@ -72,7 +76,38 @@ impl Shader {
     /// The library's `SetShaderValueTexture`: `void SetShaderValueTexture(Shader shader, int locIndex, Texture texture)`.
     #[main_thread]
     pub fn set_value_texture(&self, loc_index: i32, texture: Texture) {
+        window()
         native::SetShaderValueTexture(m, loc_index, texture_to_c(texture))
+    }
+
+    /// Set shader uniform value
+    ///
+    /// The library's `SetShaderValue`: `void SetShaderValue(Shader shader, int locIndex, const void *value, int uniformType)`.
+    /// Set a uniform of floats, `SHADER_UNIFORM_FLOAT` to `SHADER_UNIFORM_VEC4`: as many of them
+    /// as `values` holds, an array uniform where it holds more than one.
+    #[main_thread]
+    pub fn set_value(&self, loc_index: i32, values: &[]f32, uniform_type: i32) {
+        window()
+        let n = uniform_count(values.len, uniform_type, 0)
+        let bytes = unsafe {
+            values.ptr as ^void
+        }
+        native::SetShaderValueV(m, loc_index, bytes, uniform_type, n)
+    }
+
+    /// Set shader uniform value vector
+    ///
+    /// The library's `SetShaderValueV`: `void SetShaderValueV(Shader shader, int locIndex, const void *value, int uniformType, int count)`.
+    /// Set a uniform of integers, `SHADER_UNIFORM_INT` to `SHADER_UNIFORM_IVEC4`, or a
+    /// `SHADER_UNIFORM_SAMPLER2D`: as many as `values` holds, as `set_value`.
+    #[main_thread]
+    pub fn set_value_i32(&self, loc_index: i32, values: &[]i32, uniform_type: i32) {
+        window()
+        let n = uniform_count(values.len, uniform_type, 4)
+        let bytes = unsafe {
+            values.ptr as ^void
+        }
+        native::SetShaderValueV(m, loc_index, bytes, uniform_type, n)
     }
 }
 
@@ -86,4 +121,19 @@ impl Drop for Shader {
             native::UnloadShader(m)
         }
     }
+}
+
+/// How many uniforms of `uniform_type`, from `base` to `base + 3` numbers each (a sampler one),
+/// `n` numbers make: raylib reads as many as the type and count say, from a pointer.
+fn uniform_count(n: usize, uniform_type: i32, base: i32) -> i32 {
+    let mut each = uniform_type - base + 1
+    if base == 4 && uniform_type == 12 {
+        each = 1
+    } else if uniform_type < base || uniform_type > base + 3 {
+        panic!("this uniform type takes other numbers")
+    }
+    if n == 0 || n % each as usize != 0 {
+        panic!("the values are whole uniforms of the type")
+    }
+    return count(n / each as usize)
 }

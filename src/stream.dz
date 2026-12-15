@@ -1,0 +1,146 @@
+/// A stream of samples the program writes while it plays, freed when it goes out of scope
+/// (`UnloadAudioStream`).
+///
+/// Once `close_audio_device` has run it is not freed: the device, which held it, is gone.
+pub struct AudioStream {
+    pub(module) m: native::AudioStream
+}
+
+impl AudioStream {
+    pub fn sample_rate(&self) -> u32 {
+        return m.sampleRate
+    }
+
+    pub fn sample_size(&self) -> u32 {
+        return m.sampleSize
+    }
+
+    pub fn channels(&self) -> u32 {
+        return m.channels
+    }
+
+    /// Load audio stream (to stream raw audio pcm data)
+    ///
+    /// The library's `LoadAudioStream`: `AudioStream LoadAudioStream(unsigned int sampleRate, unsigned int sampleSize, unsigned int channels)`.
+    /// A stream of `sample_size` bits, 8, 16 or 32, and 1 or 2 channels.
+    #[main_thread]
+    pub fn load(sample_rate: u32, sample_size: u32, channels: u32) -> AudioStream {
+        if sample_size != 8 && sample_size != 16 && sample_size != 32 {
+            panic!("a stream's samples are 8, 16 or 32 bits")
+        }
+        if channels < 1 || channels > 2 || sample_rate == 0 {
+            panic!("a stream has 1 or 2 channels and a sample rate above 0")
+        }
+        return AudioStream{ m: native::LoadAudioStream(sample_rate, sample_size, channels) }
+    }
+
+    /// Checks if an audio stream is valid (buffers initialized)
+    ///
+    /// The library's `IsAudioStreamValid`: `bool IsAudioStreamValid(AudioStream stream)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsAudioStreamValid(m)
+    }
+
+    /// Update audio stream buffers with data
+    ///
+    /// The library's `UpdateAudioStream`: `void UpdateAudioStream(AudioStream stream, const void *data, int frameCount)`.
+    /// Write the next frames, `data` whole frames in the stream's format, as many as a half of its
+    /// buffer at most: raylib refuses more.
+    #[main_thread]
+    pub fn update(&self, data: &[]u8) {
+        let frame = (m.sampleSize / 8 * m.channels) as usize
+        if data.len % frame != 0 {
+            panic!("the data is whole frames of the stream's format")
+        }
+        let bytes = unsafe {
+            data.ptr as ^void
+        }
+        native::UpdateAudioStream(m, bytes, count(data.len / frame))
+    }
+
+    /// Check if any audio stream buffers requires refill
+    ///
+    /// The library's `IsAudioStreamProcessed`: `bool IsAudioStreamProcessed(AudioStream stream)`.
+    /// Whether a half of the buffer is played, and so ready for `update`.
+    #[main_thread]
+    pub fn is_processed(&self) -> bool {
+        return native::IsAudioStreamProcessed(m)
+    }
+
+    /// Play audio stream
+    ///
+    /// The library's `PlayAudioStream`: `void PlayAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn play(&self) {
+        native::PlayAudioStream(m)
+    }
+
+    /// Pause audio stream
+    ///
+    /// The library's `PauseAudioStream`: `void PauseAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn pause(&self) {
+        native::PauseAudioStream(m)
+    }
+
+    /// Resume audio stream
+    ///
+    /// The library's `ResumeAudioStream`: `void ResumeAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn resume(&self) {
+        native::ResumeAudioStream(m)
+    }
+
+    /// Check if audio stream is playing
+    ///
+    /// The library's `IsAudioStreamPlaying`: `bool IsAudioStreamPlaying(AudioStream stream)`.
+    #[main_thread]
+    pub fn is_playing(&self) -> bool {
+        return native::IsAudioStreamPlaying(m)
+    }
+
+    /// Stop audio stream
+    ///
+    /// The library's `StopAudioStream`: `void StopAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn stop(&self) {
+        native::StopAudioStream(m)
+    }
+
+    /// Set volume for audio stream (1.0 is max level)
+    ///
+    /// The library's `SetAudioStreamVolume`: `void SetAudioStreamVolume(AudioStream stream, float volume)`.
+    #[main_thread]
+    pub fn set_volume(&self, volume: f32) {
+        native::SetAudioStreamVolume(m, volume)
+    }
+
+    /// Set pitch for audio stream (1.0 is base level)
+    ///
+    /// The library's `SetAudioStreamPitch`: `void SetAudioStreamPitch(AudioStream stream, float pitch)`.
+    #[main_thread]
+    pub fn set_pitch(&self, pitch: f32) {
+        native::SetAudioStreamPitch(m, pitch)
+    }
+
+    /// Set pan for audio stream (-1.0 to 1.0 range, 0.0 is centered)
+    ///
+    /// The library's `SetAudioStreamPan`: `void SetAudioStreamPan(AudioStream stream, float pan)`.
+    #[main_thread]
+    pub fn set_pan(&self, pan: f32) {
+        native::SetAudioStreamPan(m, pan)
+    }
+}
+
+impl Drop for AudioStream {
+    /// Unload audio stream and free memory
+    ///
+    /// The library's `UnloadAudioStream`: `void UnloadAudioStream(AudioStream stream)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsAudioDeviceReady() {
+            native::UnloadAudioStream(m)
+        }
+    }
+}
