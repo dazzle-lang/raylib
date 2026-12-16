@@ -1,0 +1,70 @@
+// The fields of raylib's structs the binding gives a program, which need no window: an image
+// and a wave made of a program's own data and read back, and an automation list edited.
+// `dz test`.
+
+#[test]
+fn an_image_is_made_of_colours_and_read_back() {
+    let pixels: [6]Color = [.RED, .GREEN, .BLUE, .WHITE, .BLACK, Color{ r: 1, g: 2, b: 3, a: 4 }]
+    let image = Image::from_colors(&pixels, 3, 2)
+    assert(image.width() == 3 && image.height() == 2 && image.mipmaps() == 1)
+    assert(image.format() == .UNCOMPRESSED_R8G8B8A8)
+    let back = image.colors()
+    assert(back.len() == 6 && back[0] == &Color::RED && back[5] == &Color{ r: 1, g: 2, b: 3, a: 4 })
+    assert(image.get_color(2, 0) == Color::BLUE)
+    let bytes = image.data()
+    assert(bytes.len() == 24 && bytes[0] == 230 && bytes[20] == 1 && bytes[23] == 4)
+}
+
+#[test]
+fn an_image_is_made_of_bytes_in_its_format() {
+    let gray: [4]u8 = [0, 85, 170, 255]
+    let image = Image::from_data(&gray, 2, 2, .UNCOMPRESSED_GRAYSCALE)
+    assert(image.format() == .UNCOMPRESSED_GRAYSCALE)
+    let back = image.colors()
+    assert(back.len() == 4 && back[1] == &Color{ r: 85, g: 85, b: 85, a: 255 })
+    let bytes = image.data()
+    assert(bytes.len() == 4 && bytes[3] == 255)
+    let copy = image.copy()
+    assert(copy.data().len() == 4 && copy.get_color(0, 1).r == 170)
+}
+
+#[test]
+fn a_wave_is_made_of_samples_and_read_back() {
+    let samples: [6]f32 = [0.0, 0.5, -0.5, 1.0, -1.0, 0.25]
+    let wave = Wave::from_samples(&samples, 22050, 2)
+    assert(wave.frame_count() == 3 && wave.channels() == 2 && wave.sample_rate() == 22050)
+    assert(wave.sample_size() == 32 && wave.is_valid())
+    let back = wave.samples()
+    assert(back.len() == 6 && back[1] == 0.5 && back[4] == -1.0 && back[5] == 0.25)
+    let copy = wave.copy()
+    assert(copy.samples()[3] == 1.0)
+}
+
+#[test]
+fn a_wave_is_made_of_bytes_in_its_format() {
+    // Two frames of one 16-bit channel, little-endian: 16384 and -16384, a half each way.
+    let data: [4]u8 = [0, 64, 0, 192]
+    let wave = Wave::from_data(&data, 2, 44100, 16, 1)
+    assert(wave.frame_count() == 2 && wave.sample_size() == 16 && wave.channels() == 1)
+    let back = wave.samples()
+    assert(back.len() == 2 && back[0] == 0.5 && back[1] == -0.5)
+}
+
+#[test]
+fn an_automation_list_is_edited() {
+    let mut list = AutomationEventList::new()
+    assert(list.len() == 0 && list.capacity() == 16384)
+    let key = AutomationEvent{ frame: 1, kind: 2, params: [65, 0, 0, 0] }
+    let mouse = AutomationEvent{ frame: 2, kind: 7, params: [10, 20, 0, 0] }
+    list.push(key)
+    list.push(mouse)
+    list.push(key)
+    assert(list.len() == 3 && list.event(1).params[1] == 20)
+    list.set_event(2, AutomationEvent{ frame: 9, kind: 3, params: [66, 0, 0, 0] })
+    assert(list.event(2).frame == 9 && list.event(2).params[0] == 66)
+    let taken = list.remove(0)
+    assert(taken.params[0] == 65 && list.len() == 2 && list.event(0).kind == 7)
+    assert(list.event(1).frame == 9)
+    list.clear()
+    assert(list.len() == 0 && list.capacity() == 16384)
+}

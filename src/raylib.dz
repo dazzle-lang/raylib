@@ -3778,6 +3778,52 @@ pub fn update_texture_rec(texture: Texture, rec: Rectangle, pixels: &[]u8) {
     native::UpdateTextureRec(texture_to_c(texture), rectangle_to_c(rec), bytes)
 }
 
+/// Update GPU texture with new data (pixels should be able to fill texture)
+///
+/// The library's `UpdateTexture`: `void UpdateTexture(Texture texture, const void *pixels)`.
+/// Replace the pixels of a texture of `.UNCOMPRESSED_R8G8B8A8`, the format `Image::from_colors`
+/// gives, with `colors`, a row at a time: a panic for another format, or unless `colors` holds
+/// one for each pixel.
+#[main_thread]
+pub fn update_texture_colors(texture: Texture, colors: &[]Color) {
+    window()
+    rgba_texture(texture, colors.len, texture.width, texture.height)
+    // A `Color` is laid out as raylib's (spec §7.3): the pixels are their bytes as they are.
+    let bytes = unsafe {
+        colors.ptr as ^void
+    }
+    native::UpdateTexture(texture_to_c(texture), bytes)
+}
+
+/// Update GPU texture rectangle with new data (pixels and rec should fit in texture)
+///
+/// The library's `UpdateTextureRec`: `void UpdateTextureRec(Texture texture, Rectangle rec, const void *pixels)`.
+/// Replace the pixels of a rectangle of a texture of `.UNCOMPRESSED_R8G8B8A8`, inside it, with
+/// `colors`, a row at a time, as `update_texture_colors` does the whole texture.
+#[main_thread]
+pub fn update_texture_rec_colors(texture: Texture, rec: Rectangle, colors: &[]Color) {
+    window()
+    let inside = rec.x >= 0.0 && rec.y >= 0.0 && rec.width >= 1.0 && rec.height >= 1.0
+    if !inside || rec.x + rec.width > texture.width as f32 || rec.y + rec.height > texture.height as f32 {
+        panic!("the rectangle is not inside the texture")
+    }
+    rgba_texture(texture, colors.len, rec.width as i32, rec.height as i32)
+    let bytes = unsafe {
+        colors.ptr as ^void
+    }
+    native::UpdateTextureRec(texture_to_c(texture), rectangle_to_c(rec), bytes)
+}
+
+/// A texture of RGBA bytes, and a colour for each of `width` by `height` of its pixels.
+fn rgba_texture(texture: Texture, colors: usize, width: i32, height: i32) {
+    if format_number(texture.format) != 7 {
+        panic!("the texture's pixels are not colours: its format is not .UNCOMPRESSED_R8G8B8A8")
+    }
+    if width < 1 || height < 1 || colors != width as usize * height as usize {
+        panic!("{} by {} pixels are {} colours, not {}", width, height, width as i64 * height as i64, colors)
+    }
+}
+
 /// Get Color from a source pixel pointer of certain format
 ///
 /// The library's `GetPixelColor`: `Color GetPixelColor(void *srcPtr, int format)`.

@@ -10,6 +10,12 @@ impl Sound {
         return m.frameCount
     }
 
+    /// raylib's `Sound.stream`: what it plays through, its format, which is the audio device's,
+    /// and its processors. A view of the sound, so it cannot outlive it.
+    pub fn stream(&self) -> StreamView in self {
+        return StreamView(&m.stream)
+    }
+
     /// Load sound from file
     ///
     /// The library's `LoadSound`: `Sound LoadSound(const char *fileName)`.
@@ -144,6 +150,8 @@ pub view struct SoundAlias {
     m:        native::Sound
 
     tie @source = m_source
+    /// The alias's own voice, which `stream` is a view of.
+    tie @voice = m
 
     #[main_thread]
     pub(module) SoundAlias(source: &Sound into @source) {
@@ -152,6 +160,11 @@ pub view struct SoundAlias {
         if native::IsAudioDeviceReady() && native::IsSoundValid(source.m) {
             m = native::LoadSoundAlias(source.m)
         }
+    }
+
+    /// As `Sound::stream`: the alias's own, which plays the sound's samples.
+    pub fn stream(&self) -> StreamView in self@voice {
+        return StreamView(&m.stream)
     }
 
     /// As `Sound::is_valid`.

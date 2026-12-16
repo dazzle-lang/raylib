@@ -52,12 +52,159 @@ impl Font {
         return self.live().glyphPadding
     }
 
+    /// raylib's `Font.texture`: the atlas the font draws its glyphs from, to filter,
+    /// `rl::set_texture_filter(font.texture(), .BILINEAR)` for a font drawn at another size
+    /// than its own, or to draw. It is the font's, freed with it: not for `unload_texture`,
+    /// after which the font would draw nothing and free the texture's id again when it goes,
+    /// by then perhaps another texture's. That is an OpenGL mistake, not a memory one.
+    #[main_thread]
+    pub fn texture(&self) -> Texture {
+        return texture_from_c(self.live().texture)
+    }
+
+    /// Generate GPU mipmaps for a texture
+    ///
+    /// The library's `GenTextureMipmaps`: `void GenTextureMipmaps(Texture *texture)`.
+    /// raylib's `GenTextureMipmaps(&font.texture)`, for a font drawn smaller than its size
+    /// with `.TRILINEAR`. The default font's are made too, but raylib's count of them is not
+    /// written: it is raylib's.
+    #[main_thread]
+    pub fn gen_texture_mipmaps(&mut self) {
+        window()
+        let mut t = self.live().texture
+        native::GenTextureMipmaps(&mut t)
+        if !is_default {
+            m.texture.mipmaps = t.mipmaps
+        }
+    }
+
+    /// raylib's `Font.glyphs[i]`: a copy of glyph `i`, from 0 to `glyph_count() - 1`, its
+    /// image too; a panic past the last. `glyph_info` finds one by its codepoint.
+    #[main_thread]
+    pub fn glyph(&self, i: usize) -> GlyphInfo {
+        let f = self.live()
+        glyph_at(f, i)
+        return glyph_copy(unsafe {
+            f.glyphs[i]
+        })
+    }
+
+    /// raylib's `Font.recs[i]`: where glyph `i` is in the atlas, `texture()`; a panic past the
+    /// last. `get_glyph_atlas_rec` finds one by its codepoint.
+    #[main_thread]
+    pub fn rec(&self, i: usize) -> Rectangle {
+        let f = self.live()
+        glyph_at(f, i)
+        return rectangle_from_c(unsafe {
+            f.recs[i]
+        })
+    }
+
+    /// raylib's `font.glyphs[i] = glyph`: the font takes the glyph, its image too, and frees the
+    /// one it had. A panic past the last glyph, for the default font, which is raylib's, for an
+    /// offset past 8192 pixels either way or an advance past 0 to 8192, and for an image in a
+    /// compressed format, which raylib draws text into an image from.
+    #[main_thread]
+    pub fn set_glyph(&mut self, i: usize, glyph: GlyphInfo) {
+        self.own_glyph(i)
+        if !glyph_number(glyph.offset_x, -8192) || !glyph_number(glyph.offset_y, -8192) || !glyph_number(glyph.advance_x, 0) {
+            panic!("a glyph's offsets are -8192 to 8192 pixels, and its advance 0 to 8192")
+        }
+        let mut g = glyph
+        if g.image.m.data != null {
+            format_at(g.image.m.format, true)
+        }
+        let image = g.image.m
+        g.image.m = NO_IMAGE
+        unsafe {
+            native::UnloadImage(m.glyphs[i].image)
+            m.glyphs[i] = native::GlyphInfo{ value: g.value, offsetX: g.offset_x, offsetY: g.offset_y, advanceX: g.advance_x, image: image }
+        }
+    }
+
+    /// raylib's `font.recs[i] = rec`: where glyph `i` is drawn from in the atlas. A panic past
+    /// the last glyph, for the default font, which is raylib's, and for a rectangle whose size
+    /// is past 0 to 8192 pixels, which raylib sizes images of text by.
+    pub fn set_rec(&mut self, i: usize, rec: Rectangle) {
+        self.own_glyph(i)
+        glyph_rec(rec)
+        unsafe {
+            m.recs[i] = rectangle_to_c(rec)
+        }
+    }
+
+    /// A glyph of a font of the program's, which it may change.
+    fn own_glyph(&self, i: usize) {
+        if is_default {
+            panic!("the default font is raylib's")
+        }
+        glyph_at(m, i)
+    }
+
+    /// A font of `data`'s glyphs, drawn from a texture of `atlas`, each glyph from its
+    /// rectangle of `recs`, in the glyphs' order, `padding` pixels around it: as a C program
+    /// builds one from `LoadFontData` and `GenImageFontAtlas`, `Font{ baseSize, glyphCount,
+    /// glyphPadding, LoadTextureFromImage(atlas), recs, glyphs }`, an SDF font among them. The
+    /// font takes the glyphs, a copy of the rectangles, and a texture of the atlas, which stays
+    /// the program's. A panic with no window open, for a count of rectangles other than the
+    /// glyphs', a rectangle past 0 to 8192 pixels each way, or a padding past 0 to 64.
+    #[main_thread]
+    pub fn from_atlas(data: FontData, atlas: &Image, recs: &[]Rectangle, padding: i32) -> Font {
+        window()
+        if recs.len != data.len() {
+            panic!("the font data has {} glyphs, and {} rectangles are given", data.len(), recs.len)
+        }
+        if padding < 0 || padding > 64 {
+            panic!("raylib pads an atlas's glyphs by 0 to 64 pixels here")
+        }
+        for r in recs {
+            glyph_rec(r)
+        }
+        let raw = native::MemAlloc(count(recs.len * sizeof(native::Rectangle)) as u32)
+        if raw == null {
+            panic!("out of memory")
+        }
+        let copy = unsafe {
+            raw as ^mut native::Rectangle
+        }
+        for i in 0..recs.len {
+            unsafe {
+                copy[i] = rectangle_to_c(recs[i])
+            }
+        }
+        let mut d = data
+        let glyphs = d.glyphs
+        d.glyphs = null
+        let m = native::Font{
+            baseSize: d.size,
+            glyphCount: d.count,
+            glyphPadding: padding,
+            texture: native::LoadTextureFromImage(atlas.m),
+            recs: copy,
+            glyphs: glyphs,
+        }
+        return Font{ m: m, is_default: false }
+    }
+
+    /// A font of `data`'s glyphs and the atlas `data.gen_image_font_atlas(padding, pack_method)`
+    /// packs them in, as `from_atlas`: raylib's SDF font, `Font::from_data(FontData::load(bytes,
+    /// 16, codepoints, .SDF) or …, 0, 1)`, drawn with an SDF shader of the program's.
+    #[main_thread]
+    pub fn from_data(data: FontData, padding: i32, pack_method: i32) -> Font {
+        window()
+        let (atlas, recs) = data.gen_image_font_atlas(padding, pack_method)
+        return Font::from_atlas(data, &atlas, recs.as_slice(), padding)
+    }
+
     /// Create an image from text (custom sprite font)
     ///
     /// The library's `ImageTextEx`: `Image ImageTextEx(Font font, const char *text, float fontSize, float spacing, Color tint)`.
+    /// A panic for a size of 0 or less, or for an image too big for raylib's `int`.
     #[main_thread]
     pub fn image_text(&self, text: &cstr, font_size: f32, spacing: f32, tint: Color) -> Image {
-        return Image{ m: native::ImageTextEx(self.with_glyphs(), text, font_size, spacing, color_to_c(tint)) }
+        let f = self.with_glyphs()
+        text_image_fits(f, text, font_size, spacing)
+        return Image{ m: native::ImageTextEx(f, text, font_size, spacing, color_to_c(tint)) }
     }
 
     /// Get the default Font
@@ -396,6 +543,61 @@ impl Font {
     }
 }
 
+/// An image of nothing, which `UnloadImage` frees as nothing.
+const NO_IMAGE: native::Image = native::Image{ data: null, width: 0, height: 0, mipmaps: 0, format: 0 }
+
+/// Glyph `i` of a font, which raylib's arrays hold `glyphCount` of.
+fn glyph_at(f: native::Font, i: usize) {
+    if f.glyphCount <= 0 || i >= f.glyphCount as usize {
+        panic!("the font has {} glyphs: raylib loads its default font with the window", f.glyphCount)
+    }
+}
+
+/// A glyph's offset, from -8192, or its advance, from 0, to 8192 pixels: raylib sizes an image
+/// of text by them, in an `int`.
+fn glyph_number(v: i32, low: i32) -> bool {
+    return v >= low && v <= 8192
+}
+
+/// A glyph's rectangle in an atlas: raylib draws from anywhere, but sizes an image of text by
+/// the rectangle's size, and resizes the glyph's image to it.
+fn glyph_rec(r: Rectangle) {
+    let sized = r.width >= 0.0 && r.width <= 8192.0 && r.height >= 0.0 && r.height <= 8192.0
+    if !sized || !small(r.x) || !small(r.y) {
+        panic!("a glyph's rectangle is 0 to 8192 pixels each way, at an i32's coordinates")
+    }
+}
+
+/// raylib draws text into an image of the size it measures, allocated in an `int`, and scales
+/// it to `font_size`: neither size is checked, nor is a size of 0 or less, which it divides by.
+#[main_thread]
+fn text_image_fits(f: native::Font, text: &cstr, font_size: f32, spacing: f32) {
+    if !(font_size > 0.0 && font_size <= 65536.0) {
+        panic!("raylib draws text into an image above 0 and up to 65536 pixels high")
+    }
+    // Measured at the font's size, then scaled by the ratio of the heights, as raylib does.
+    let base = native::MeasureTextEx(f, text, f.baseSize as f32, spacing)
+    let high = native::MeasureTextEx(f, text, font_size, spacing).y
+    image_fits(base.x, base.y)
+    if high != base.y {
+        if !(base.y > 0.0) {
+            panic!("the font's size is 0: raylib scales its text by it")
+        }
+        let width = base.x * high / base.y
+        // An image scaled to nothing is resized to 0 pixels, which stb_image_resize is not given.
+        if base.x > 0.0 && (width < 1.0 || high < 1.0) {
+            panic!("the text's image would be scaled to less than a pixel")
+        }
+        image_fits(width, high)
+    }
+}
+
+fn image_fits(width: f32, height: f32) {
+    if !(width >= 0.0 && height >= 0.0 && width * height * 4.0 < 2147483647.0) {
+        panic!("the text's image would be too big for raylib's int")
+    }
+}
+
 /// Each glyph's bitmap and the atlas are sized in an `int`: what `FontData` reads and packs.
 fn atlas_fits(glyphs: usize, font_size: i32, padding: i32) {
     if font_size < 1 || font_size > 4096 {
@@ -414,9 +616,9 @@ fn atlas_fits(glyphs: usize, font_size: i32, padding: i32) {
 /// file, for a program that packs its own atlas; freed when it goes out of scope
 /// (`UnloadFontData`). `Font::load_from_memory` reads and packs them in one.
 pub struct FontData {
-    glyphs: ^mut native::GlyphInfo = null
-    count:  i32 = 0
-    size:   i32 = 0
+    pub(module) glyphs: ^mut native::GlyphInfo = null
+    pub(module) count:  i32 = 0
+    pub(module) size:   i32 = 0
 }
 
 impl FontData {
@@ -491,6 +693,10 @@ impl FontData {
     #[main_thread]
     pub fn gen_image_font_atlas(&self, padding: i32, pack_method: i32) -> (Image, List<Rectangle>) {
         atlas_fits(count as usize, size, padding)
+        // raylib packs by one of the two, and leaves the rectangles unwritten for any other.
+        if pack_method != 0 && pack_method != 1 {
+            panic!("raylib packs an atlas in rows, 0, or by a skyline, 1")
+        }
         let mut recs: ^mut native::Rectangle = null
         let atlas = native::GenImageFontAtlas(glyphs, &mut recs, count, size, padding, pack_method)
         let mut out = List<Rectangle>()

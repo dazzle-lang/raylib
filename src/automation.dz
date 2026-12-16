@@ -112,6 +112,56 @@ impl AutomationEventList {
         return automation_event_from_c(c)
     }
 
+    /// raylib's `AutomationEventList.capacity`: how many events it has room for, 16384, or 0
+    /// for a list whose room could not be allocated.
+    pub fn capacity(&self) -> usize {
+        return m.capacity as usize
+    }
+
+    /// raylib's `list.events[i] = event`; a panic past the last, and for an event
+    /// `play_automation_event` would refuse, so that every event of a list can be played.
+    pub fn set_event(&mut self, i: usize, event: AutomationEvent) {
+        if i >= m.count as usize {
+            panic!("the list has {} events", m.count)
+        }
+        playable_event(event)
+        unsafe {
+            m.events[i] = automation_event_to_c(event)
+        }
+    }
+
+    /// Add `event` after the last, raylib's `list.events[list.count++] = event`; a panic for a
+    /// list that is full, and for an event `play_automation_event` would refuse.
+    pub fn push(&mut self, event: AutomationEvent) {
+        if m.count >= m.capacity {
+            panic!("the list is full: it holds {} events", m.capacity)
+        }
+        playable_event(event)
+        unsafe {
+            m.events[m.count] = automation_event_to_c(event)
+        }
+        m.count += 1
+    }
+
+    /// Takes event `i` out, moving those after it down one; a panic past the last.
+    pub fn remove(&mut self, i: usize) -> AutomationEvent {
+        let out = self.event(i)
+        let mut k = i
+        while k + 1 < m.count as usize {
+            unsafe {
+                m.events[k] = m.events[k + 1]
+            }
+            k += 1
+        }
+        m.count -= 1
+        return out
+    }
+
+    /// Leaves it with no events, and room for as many as before.
+    pub fn clear(&mut self) {
+        m.count = 0
+    }
+
     /// The list's own, leaving it empty: for raylib to hold.
     pub(module) fn release(&mut self) -> native::AutomationEventList {
         let out = m
@@ -191,6 +241,12 @@ fn playable(event: AutomationEvent) -> bool {
     return t <= 23
 }
 
+fn playable_event(event: AutomationEvent) {
+    if !playable(event) {
+        panic!("raylib plays no such event: a type of 0 to 23, and keys, buttons, gamepads, axes and touches inside its arrays")
+    }
+}
+
 fn below(v: i32, n: i32) -> bool {
     return v >= 0 && v < n
 }
@@ -256,9 +312,7 @@ pub fn start_automation_event_recording() {
 /// raylib writes past them, and for a window event with no window open.
 #[main_thread]
 pub fn play_automation_event(event: AutomationEvent) {
-    if !playable(event) {
-        panic!("raylib plays no such event: a type of 0 to 23, and keys, buttons, gamepads, axes and touches inside its arrays")
-    }
+    playable_event(event)
     if event.kind >= 19 && event.kind <= 22 {
         window()
     }

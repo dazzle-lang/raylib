@@ -22,6 +22,21 @@ impl Music {
         m.looping = looping
     }
 
+    /// raylib's `Music.ctxType`: the format it is decoded from, a number of raylib's own
+    /// `MusicContextType`, which `raylib.h` does not name: 1 WAV, 2 OGG, 3 FLAC, 4 MP3, 5 QOA,
+    /// 6 XM, 7 MOD, and 0 for none. Its `ctxData` is the decoder's own state, which no type of
+    /// `raylib.h` describes, and is not given.
+    pub fn ctx_type(&self) -> i32 {
+        return m.ctxType
+    }
+
+    /// raylib's `Music.stream`: what it plays through, its format and its processors, for an
+    /// effect, `music.stream().attach_processor(echo)`. A view of the music, so it cannot
+    /// outlive it.
+    pub fn stream(&self) -> StreamView in self {
+        return StreamView(&m.stream)
+    }
+
     /// Load music stream from file
     ///
     /// The library's `LoadMusicStream`: `Music LoadMusicStream(const char *fileName)`.

@@ -261,7 +261,14 @@ impl Image {
     #[main_thread]
     pub fn text(text: &cstr, font_size: i32, color: Color) -> Image {
         let font = Font::default()
-        let _ = font.with_glyphs()
+        let f = font.with_glyphs()
+        // raylib's own size and spacing for the default font.
+        let size = if font_size < 10 {
+            10
+        } else {
+            font_size
+        }
+        text_image_fits(f, text, size as f32, (size / 10) as f32)
         return Image{ m: native::ImageText(text, font_size, color_to_c(color)) }
     }
 
@@ -688,7 +695,9 @@ impl Image {
         spacing: f32,
         tint: Color
     ) {
-        native::ImageDrawTextEx(&mut m, font.with_glyphs(), text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
+        let f = font.with_glyphs()
+        text_image_fits(f, text, font_size, spacing)
+        native::ImageDrawTextEx(&mut m, f, text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
     }
 
     /// Load texture from image data
@@ -733,6 +742,71 @@ impl Image {
             }
         }
         native::UnloadImageColors(p)
+        return out
+    }
+
+    /// An image of the program's own pixels, `width` by `height`, a row at a time, in
+    /// `.UNCOMPRESSED_R8G8B8A8`: raylib's `Image{ data, width, height, 1, format }` over a copy
+    /// of them, which the image owns. A panic unless `colors` holds `width * height` of them.
+    #[main_thread]
+    pub fn from_colors(colors: &[]Color, width: i32, height: i32) -> Image {
+        pixels(width, height)
+        if colors.len != width as usize * height as usize {
+            panic!("an image of {} by {} is {} colours, not {}", width, height, width as i64 * height as i64, colors.len)
+        }
+        // A `Color` is laid out as raylib's (spec §7.3): the pixels are their bytes as they are.
+        let bytes = unsafe {
+            colors.ptr as ^u8
+        }
+        return Image{ m: image_of(bytes, colors.len * 4, width, height, 7) }
+    }
+
+    /// An image of the program's own bytes, `width` by `height` pixels in `format`, compressed
+    /// or not, a row at a time: raylib's `Image{ data, width, height, 1, format }` over a copy
+    /// of them, which the image owns. A panic unless `data` is the size `GetPixelDataSize` gives.
+    #[main_thread]
+    pub fn from_data(data: &[]u8, width: i32, height: i32, format: PixelFormat) -> Image {
+        pixels(width, height)
+        format_at(format as i32, false)
+        let need = native::GetPixelDataSize(width, height, format as i32)
+        if need <= 0 || data.len != need as usize {
+            panic!("{} by {} pixels of that format are {} bytes, not {}", width, height, need, data.len)
+        }
+        return Image{ m: image_of(data.ptr, data.len, width, height, format as i32) }
+    }
+
+    /// raylib's `Image.data`: a copy of the image's bytes, in its own format, every mipmap
+    /// level after the first, as `ImageCopy` counts them. Empty for an image that did not load.
+    #[main_thread]
+    pub fn data(&self) -> List<u8> {
+        let mut out = List<u8>()
+        if m.data == null {
+            return out
+        }
+        let mut size: usize = 0
+        let mut w = m.width
+        let mut h = m.height
+        for _ in 0..m.mipmaps {
+            size += native::GetPixelDataSize(w, h, m.format) as usize
+            w = if w / 2 < 1 {
+                1
+            } else {
+                w / 2
+            }
+            h = if h / 2 < 1 {
+                1
+            } else {
+                h / 2
+            }
+        }
+        let p = unsafe {
+            m.data as ^u8
+        }
+        unsafe {
+            for b in p[0..size] {
+                out.push(b)
+            }
+        }
         return out
     }
 
@@ -844,6 +918,24 @@ impl Image {
     pub fn load_from_memory(file_type: &cstr, file_data: &[]u8) -> Image {
         return Image{ m: native::LoadImageFromMemory(file_type, file_data.ptr, count(file_data.len)) }
     }
+}
+
+/// raylib's image of a copy of `size` bytes at `bytes`, allocated as raylib allocates an
+/// image's pixels, so `UnloadImage` frees it.
+fn image_of(bytes: ^u8, size: usize, width: i32, height: i32, format: i32) -> native::Image {
+    let raw = native::MemAlloc(size as u32)
+    if raw == null {
+        panic!("out of memory")
+    }
+    let to = unsafe {
+        raw as ^mut u8
+    }
+    for i in 0..size {
+        unsafe {
+            to[i] = bytes[i]
+        }
+    }
+    return native::Image{ data: raw, width: width, height: height, mipmaps: 1, format: format }
 }
 
 impl Drop for Image {

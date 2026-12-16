@@ -20,6 +20,43 @@ impl Wave {
         return m.channels
     }
 
+    /// A wave of the program's own samples, numbers from -1 to 1, a frame's `channels`
+    /// together, in raylib's 32-bit format: raylib's `Wave{ frameCount, sampleRate, 32,
+    /// channels, data }` over a copy of them, which the wave owns. `wave.sound()` plays them.
+    /// A panic unless `samples` is whole frames, and for channels past 1 to 254 or a rate of 0.
+    #[main_thread]
+    pub fn from_samples(samples: &[]f32, sample_rate: u32, channels: u32) -> Wave {
+        let bytes = unsafe {
+            samples.ptr as ^u8
+        }
+        wave_shape(sample_rate, 32, channels)
+        if samples.len % channels as usize != 0 {
+            panic!("{} samples are not whole frames of {} channels", samples.len, channels)
+        }
+        return Wave{ m: wave_of(bytes, samples.len * 4, sample_rate, 32, channels) }
+    }
+
+    /// A wave of the program's own bytes, `frame_count` frames of `channels` samples of
+    /// `sample_size` bits each, 8 (unsigned), 16 (signed) or 32 (a float), as raylib reads them:
+    /// raylib's `Wave{ frameCount, sampleRate, sampleSize, channels, data }` over a copy of
+    /// them, which the wave owns. A panic unless `data` is `frame_count * channels *
+    /// sample_size / 8` bytes, and for channels past 1 to 254 or a sample rate of 0.
+    #[main_thread]
+    pub fn from_data(
+        data: &[]u8,
+        frame_count: u32,
+        sample_rate: u32,
+        sample_size: u32,
+        channels: u32
+    ) -> Wave {
+        wave_shape(sample_rate, sample_size, channels)
+        let need = frame_count as u64 * channels as u64 * (sample_size / 8) as u64
+        if data.len as u64 != need {
+            panic!("{} frames of that format are {} bytes, not {}", frame_count, need, data.len)
+        }
+        return Wave{ m: wave_of(data.ptr, data.len, sample_rate, sample_size, channels) }
+    }
+
     /// Load wave data from file
     ///
     /// The library's `LoadWave`: `Wave LoadWave(const char *fileName)`.
@@ -125,6 +162,51 @@ impl Wave {
     #[main_thread]
     pub fn load_from_memory(file_type: &cstr, file_data: &[]u8) -> Wave {
         return Wave{ m: native::LoadWaveFromMemory(file_type, file_data.ptr, count(file_data.len)) }
+    }
+}
+
+/// A format raylib reads a wave in: miniaudio converts 8, 16 and 32-bit samples, of up to its
+/// 254 channels, and `WaveFormat` divides by the rate.
+fn wave_shape(sample_rate: u32, sample_size: u32, channels: u32) {
+    if sample_size != 8 && sample_size != 16 && sample_size != 32 {
+        panic!("a wave's samples are 8, 16 or 32 bits")
+    }
+    if channels < 1 || channels > 254 || sample_rate == 0 {
+        panic!("a wave has 1 to 254 channels and a sample rate above 0")
+    }
+}
+
+/// raylib's wave of a copy of `size` bytes at `bytes`, allocated as raylib allocates a wave's
+/// samples, so `UnloadWave` frees it. raylib counts a wave's bytes in an `int`.
+fn wave_of(
+    bytes: ^u8,
+    size: usize,
+    sample_rate: u32,
+    sample_size: u32,
+    channels: u32
+) -> native::Wave {
+    if size > 2147483647 {
+        panic!("the wave would be past 2 GiB")
+    }
+    let frames = size / (channels * sample_size / 8) as usize
+    let raw = native::MemAlloc(size as u32)
+    if raw == null && size > 0 {
+        panic!("out of memory")
+    }
+    let to = unsafe {
+        raw as ^mut u8
+    }
+    for i in 0..size {
+        unsafe {
+            to[i] = bytes[i]
+        }
+    }
+    return native::Wave{
+        frameCount: frames as u32,
+        sampleRate: sample_rate,
+        sampleSize: sample_size,
+        channels: channels,
+        data: raw,
     }
 }
 
