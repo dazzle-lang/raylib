@@ -1,0 +1,166 @@
+// raymath through `math.dz`, and rcamera through `camera.dz`, which need no window: `dz test`.
+// Each pins what raymath computes, and where the binding's spelling of it differs from
+// raymath's: `a * b` of matrices applies `b` first, and `m * v`, `q * v` take the vector second.
+
+fn near(a: Vector3, b: Vector3) -> bool {
+    return a.approx_eq(b)
+}
+
+fn near_f(a: f32, b: f32) -> bool {
+    return float_equals(a, b)
+}
+
+#[test]
+fn scalars_remap_wrap_and_normalize() {
+    assert(remap(5.0, 0.0, 10.0, 0.0, 100.0) == 50.0)
+    assert(near_f(wrap(370.0, 0.0, 360.0), 10.0))
+    assert(normalize(5.0, 0.0, 10.0) == 0.5)
+    assert(float_equals(0.1 + 0.2, 0.3) && !float_equals(1.0, 1.1))
+}
+
+#[test]
+fn vector2_math() {
+    let a = Vector2{ x: 3.0, y: 4.0 }
+    let b = Vector2{ x: 1.0, y: 2.0 }
+    assert(a + 1.0 == Vector2{ x: 4.0, y: 5.0 } && a - 1.0 == Vector2{ x: 2.0, y: 3.0 })
+    assert(a * b == Vector2{ x: 3.0, y: 8.0 } && a / b == Vector2{ x: 3.0, y: 2.0 })
+    assert(a.cross(b) == 2.0 && a.distance_squared(b) == 8.0)
+    assert(Vector2::one() == Vector2{ x: 1.0, y: 1.0 })
+    assert(a.min(b) == b && a.max(b) == a && a.inverted() == Vector2{ x: 1.0 / 3.0, y: 0.25 })
+    assert(a.clamped(Vector2::zero(), Vector2{ x: 2.0, y: 2.0 }) == Vector2{ x: 2.0, y: 2.0 })
+    assert(near_f(a.clamped_length(0.0, 1.0).length(), 1.0))
+    assert(Vector2::zero().move_towards(a, 1.0).approx_eq(Vector2{ x: 0.6, y: 0.8 }))
+    assert(near_f(Vector2::zero().line_angle(Vector2{ x: 0.0, y: 1.0 }), -PI / 2.0))
+    assert(Vector2{ x: 1.0, y: -1.0 }.reflected(Vector2{ x: 0.0, y: 1.0 }) == Vector2{ x: 1.0, y: 1.0 })
+    // `m * v` is raymath's `Vector2Transform(v, m)`: a point, so a translation moves it.
+    let moved = Matrix::translation(Vector3{ x: 10.0, y: 20.0, z: 0.0 }) * a
+    assert(moved == Vector2{ x: 13.0, y: 24.0 })
+}
+
+#[test]
+fn vector3_math() {
+    let x = Vector3{ x: 1.0, y: 0.0, z: 0.0 }
+    let y = Vector3{ x: 0.0, y: 1.0, z: 0.0 }
+    let z = Vector3{ x: 0.0, y: 0.0, z: 1.0 }
+    let v = Vector3{ x: 2.0, y: 3.0, z: 4.0 }
+    assert(v + 1.0 == Vector3{ x: 3.0, y: 4.0, z: 5.0 } && v * v == Vector3{ x: 4.0, y: 9.0, z: 16.0 })
+    assert(v / v == Vector3::one() && v.distance_squared(Vector3::zero()) == 29.0)
+    assert(near_f(x.angle(y), PI / 2.0) && v.perpendicular().dot(v) == 0.0)
+    assert(v.projected(x) == Vector3{ x: 2.0, y: 0.0, z: 0.0 })
+    assert(v.rejected(x) == Vector3{ x: 0.0, y: 3.0, z: 4.0 })
+    assert(Vector3{ x: 1.0, y: -1.0, z: 0.0 }.reflected(y) == Vector3{ x: 1.0, y: 1.0, z: 0.0 })
+    // Turning x a quarter around y takes it to -z: right-handed, as `std`'s math is.
+    assert(near(x.rotated_around(y, PI / 2.0), -z))
+    assert(near(Vector3::zero().move_towards(v, 29.0), v))
+    assert(v.clamped_length(0.0, 1.0).length() < 1.0001)
+    assert(near(v.lerp(v * 3.0, 0.5), v * 2.0))
+    let p = Vector3{ x: 2.0, y: 3.0, z: 0.0 }
+    let w = p.barycenter(Vector3::zero(), x * 10.0, y * 10.0)
+    assert(near(w, Vector3{ x: 0.5, y: 0.2, z: 0.3 }))
+    let mut a = Vector3{ x: 2.0, y: 0.0, z: 0.0 }
+    let mut b = Vector3{ x: 1.0, y: 1.0, z: 0.0 }
+    Vector3::ortho_normalize(&mut a, &mut b)
+    assert(near(a, x) && near(b, y))
+}
+
+#[test]
+fn vector4_math() {
+    let a = Vector4{ x: 1.0, y: 2.0, z: 3.0, w: 4.0 }
+    let b = Vector4::one()
+    assert(a + b == Vector4{ x: 2.0, y: 3.0, z: 4.0, w: 5.0 } && a - 1.0 == Vector4{ x: 0.0, y: 1.0, z: 2.0, w: 3.0 })
+    assert(a * 2.0 == a + a && a * a == Vector4{ x: 1.0, y: 4.0, z: 9.0, w: 16.0 } && -a == a * -1.0)
+    assert(a / a == b && a.dot(b) == 10.0 && a.length_squared() == 30.0)
+    assert(Vector4::zero().distance(Vector4{ x: 0.0, y: 3.0, z: 4.0, w: 0.0 }) == 5.0)
+    assert(near_f(a.normalized().length(), 1.0) && a.lerp(b, 1.0) == b && a.min(b) == b)
+    assert(Vector4::from_vec4(a.to_vec4()) == a && a.approx_eq(a))
+}
+
+#[test]
+fn matrices_compose_as_std_does() {
+    let t = Vector3{ x: 1.0, y: 2.0, z: 3.0 }
+    let s = Vector3{ x: 2.0, y: 2.0, z: 2.0 }
+    let v = Vector3{ x: 1.0, y: 1.0, z: 1.0 }
+    // `a * b` applies `b`, then `a`: scaled, then moved.
+    let m = Matrix::translation(t) * Matrix::scaling(s)
+    assert(m * v == Vector3{ x: 3.0, y: 4.0, z: 5.0 })
+    assert(Matrix::scaling(s) * Matrix::translation(t) * v == Vector3{ x: 4.0, y: 6.0, z: 8.0 })
+    assert(Matrix::identity() * m == m && m * 1.0 == m && m + m == m * 2.0 && m - m == m * 0.0)
+    assert(Matrix::scaling(Vector3{ x: 2.0, y: 3.0, z: 4.0 }).determinant() == 24.0)
+    assert(Matrix::identity().trace() == 4.0 && m.transpose().transpose() == m)
+    let i = m * m.inverse()
+    assert(near(i * v, v))
+    let x = Vector3{ x: 1.0, y: 0.0, z: 0.0 }
+    assert(near(Matrix::rotation_y(PI / 2.0) * x, Vector3{ x: 0.0, y: 0.0, z: -1.0 }))
+    assert(near(Matrix::rotation(Vector3{ x: 0.0, y: 1.0, z: 0.0 }, PI / 2.0) * x, Matrix::rotation_y(PI / 2.0) * x))
+    // `std`'s `Mat4` is the same matrix, its columns raymath's `m0` to `m3` and on.
+    assert(Matrix::from_mat4(m.to_mat4()) == m)
+    assert(Matrix::from_mat4(Mat4::translation(Vec3{ x: 1.0, y: 2.0, z: 3.0 })) == Matrix::translation(t))
+    let mv = m.to_mat4() * Vec4{ x: 1.0, y: 1.0, z: 1.0, w: 1.0 }
+    assert(mv.xyz() == Vec3{ x: 3.0, y: 4.0, z: 5.0 })
+    let eye = Vector3{ x: 0.0, y: 0.0, z: 10.0 }
+    let view = Matrix::look_at(eye, Vector3::zero(), Vector3{ x: 0.0, y: 1.0, z: 0.0 })
+    assert(near(view * Vector3::zero(), Vector3{ x: 0.0, y: 0.0, z: -10.0 }))
+    assert(Matrix::perspective(PI / 3.0, 1.5, 0.1, 100.0).m11 == -1.0)
+    assert(Matrix::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 10.0).m15 == 1.0)
+    let q = Quaternion::from_axis_angle(Vector3{ x: 0.0, y: 1.0, z: 0.0 }, 0.5)
+    let (dt, dq, ds) = Matrix::compose(t, q, s).decompose()
+    assert(near(dt, t) && near(ds, s) && dq.approx_eq(q))
+}
+
+#[test]
+fn quaternions_turn_vectors() {
+    let x = Vector3{ x: 1.0, y: 0.0, z: 0.0 }
+    let y = Vector3{ x: 0.0, y: 1.0, z: 0.0 }
+    let quarter = Quaternion::from_axis_angle(y, PI / 2.0)
+    // `q * v` is raymath's `Vector3RotateByQuaternion(v, q)`, and agrees with the matrix.
+    assert(near(quarter * x, Matrix::rotation_y(PI / 2.0) * x) && near(quarter.to_matrix() * x, quarter * x))
+    assert(Quaternion::identity() * quarter == quarter && near_f(quarter.length(), 1.0))
+    assert(near(quarter * quarter * x, Vector3{ x: -1.0, y: 0.0, z: 0.0 }))
+    assert((quarter * quarter.inverse()).approx_eq(Quaternion::identity()))
+    let (axis, angle) = quarter.to_axis_angle()
+    assert(near(axis, y) && near_f(angle, PI / 2.0))
+    assert(near(Quaternion::between(x, y) * x, y))
+    assert(Quaternion::from_matrix(Matrix::rotation_y(PI / 2.0)).approx_eq(quarter))
+    let half = Quaternion::identity().slerp(quarter, 0.5)
+    assert(half.approx_eq(Quaternion::from_axis_angle(y, PI / 4.0)))
+    assert(Quaternion::identity().nlerp(quarter, 1.0).approx_eq(quarter))
+    // Away from a quarter turn of pitch, where the angles back are not one answer.
+    let angles = Quaternion::from_euler(0.3, 0.5, 0.2).to_euler()
+    assert(angles.distance(Vector3{ x: 0.3, y: 0.5, z: 0.2 }) < 0.0001)
+    // `std`'s `Quat` is the same rotation.
+    let std_quarter = Quat::from_axis_angle(Vec3{ x: 0.0, y: 1.0, z: 0.0 }, PI / 2.0)
+    assert(Quaternion::from_quat(std_quarter).approx_eq(quarter) && Quaternion::from_quat(quarter.to_quat()) == quarter)
+    assert(quarter + quarter == quarter * 2.0 && (quarter - quarter).length() == 0.0)
+}
+
+#[test]
+fn a_camera_moves_and_turns() {
+    let mut c = Camera3D{
+        position: Vector3{ x: 0.0, y: 0.0, z: 10.0 },
+        target: Vector3::zero(),
+        up: Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+        fovy: 45.0,
+        projection: .PERSPECTIVE,
+    }
+    assert(near(c.forward(), Vector3{ x: 0.0, y: 0.0, z: -1.0 }))
+    assert(near(c.right(), Vector3{ x: 1.0, y: 0.0, z: 0.0 }) && near(c.up_direction(), c.up))
+    c.move_forward(1.0, true)
+    assert(near(c.position, Vector3{ x: 0.0, y: 0.0, z: 9.0 }) && near(c.target, Vector3{ x: 0.0, y: 0.0, z: -1.0 }))
+    c.move_up(2.0)
+    c.move_right(3.0, true)
+    assert(near(c.position, Vector3{ x: 3.0, y: 2.0, z: 9.0 }))
+    let before = c.position.distance(c.target)
+    c.yaw(1.0, true)
+    assert(near_f(c.position.distance(c.target), before) && c.fovy == 45.0)
+    c.pitch(0.3, true, false, false)
+    c.roll(0.2)
+    assert(near_f(c.up.length(), 1.0))
+    let at = c.position
+    c.move_to_target(-1.0)
+    assert(near_f(c.position.distance(c.target), at.distance(c.target) - 1.0))
+    c.move_to_target(-100.0)
+    assert(c.position.distance(c.target) < 0.01)
+    let view = c.view_matrix()
+    assert(near(view * c.position, Vector3::zero()))
+    assert(c.projection_matrix(16.0 / 9.0).m11 == -1.0)
+}

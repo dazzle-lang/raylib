@@ -1,0 +1,1178 @@
+// raymath, the vector, matrix and quaternion math raylib compiles into itself: each of its
+// functions by a name after `std`'s math (spec §14.4), as a method, an operator or a free
+// function, each saying which raymath function it is. Generated from `raymath.h` by
+// `tools/gen_math.py`, whose table names each; what `vector.dz` does by hand for
+// `Vector2` and `Vector3` is left to it, and `Clamp` and `Lerp` to `f32`'s own `clamp`
+// and `lerp`.
+
+/// raymath's `Quaternion`: a rotation, `x`, `y` and `z` its axis scaled by the sine of half
+/// its angle, `w` the cosine. The identity is `{ x: 0, y: 0, z: 0, w: 1 }`.
+pub struct Quaternion {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub w: f32
+}
+
+fn m2(v: Vector2) -> rmath::Vector2 {
+    return rmath::Vector2{ x: v.x, y: v.y }
+}
+
+fn v2(v: rmath::Vector2) -> Vector2 {
+    return Vector2{ x: v.x, y: v.y }
+}
+
+fn m3(v: Vector3) -> rmath::Vector3 {
+    return rmath::Vector3{ x: v.x, y: v.y, z: v.z }
+}
+
+fn v3(v: rmath::Vector3) -> Vector3 {
+    return Vector3{ x: v.x, y: v.y, z: v.z }
+}
+
+fn m4(v: Vector4) -> rmath::Vector4 {
+    return rmath::Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+fn v4(v: rmath::Vector4) -> Vector4 {
+    return Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+fn mq(v: Quaternion) -> rmath::Vector4 {
+    return rmath::Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+fn quat(v: rmath::Vector4) -> Quaternion {
+    return Quaternion{ x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+fn mm(m: Matrix) -> rmath::Matrix {
+    return rmath::Matrix{
+        m0: m.m0,
+        m4: m.m4,
+        m8: m.m8,
+        m12: m.m12,
+        m1: m.m1,
+        m5: m.m5,
+        m9: m.m9,
+        m13: m.m13,
+        m2: m.m2,
+        m6: m.m6,
+        m10: m.m10,
+        m14: m.m14,
+        m3: m.m3,
+        m7: m.m7,
+        m11: m.m11,
+        m15: m.m15,
+    }
+}
+
+fn mat(m: rmath::Matrix) -> Matrix {
+    return Matrix{
+        m0: m.m0,
+        m4: m.m4,
+        m8: m.m8,
+        m12: m.m12,
+        m1: m.m1,
+        m5: m.m5,
+        m9: m.m9,
+        m13: m.m13,
+        m2: m.m2,
+        m6: m.m6,
+        m10: m.m10,
+        m14: m.m14,
+        m3: m.m3,
+        m7: m.m7,
+        m11: m.m11,
+        m15: m.m15,
+    }
+}
+
+/// Normalize input value within input range.
+///
+/// raymath's `Normalize`.
+pub fn normalize(value: f32, start: f32, end: f32) -> f32 {
+    return rmath::Normalize(value, start, end)
+}
+
+/// Remap input value within input range to output range.
+///
+/// raymath's `Remap`.
+pub fn remap(
+    value: f32,
+    input_start: f32,
+    input_end: f32,
+    output_start: f32,
+    output_end: f32
+) -> f32 {
+    return rmath::Remap(value, input_start, input_end, output_start, output_end)
+}
+
+/// Wrap input value from min to max.
+///
+/// raymath's `Wrap`.
+pub fn wrap(value: f32, min: f32, max: f32) -> f32 {
+    return rmath::Wrap(value, min, max)
+}
+
+/// Check whether two given floats are almost equal.
+///
+/// raymath's `FloatEquals`.
+pub fn float_equals(x: f32, y: f32) -> bool {
+    return rmath::FloatEquals(x, y) != 0
+}
+
+impl Vector2 {
+    /// Vector with components value 1.0f.
+    ///
+    /// raymath's `Vector2One`.
+    pub fn one() -> Vector2 {
+        return v2(rmath::Vector2One())
+    }
+
+    /// Calculate square distance between two vectors.
+    ///
+    /// raymath's `Vector2DistanceSqr`.
+    pub fn distance_squared(&self, other: Vector2) -> f32 {
+        return rmath::Vector2DistanceSqr(m2(self), m2(other))
+    }
+
+    /// Calculate the signed angle from v1 to v2, relative to the origin (0, 0).
+    ///
+    /// Coordinate system convention: positive X right, positive Y down positive angles appear
+    /// clockwise, and negative angles appear counterclockwise.
+    ///
+    /// raymath's `Vector2Angle`.
+    pub fn angle(&self, other: Vector2) -> f32 {
+        return rmath::Vector2Angle(m2(self), m2(other))
+    }
+
+    /// Calculate reflected vector to normal.
+    ///
+    /// raymath's `Vector2Reflect`.
+    pub fn reflected(&self, normal: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Reflect(m2(self), m2(normal)))
+    }
+
+    /// Get min value for each pair of components.
+    ///
+    /// raymath's `Vector2Min`.
+    pub fn min(&self, other: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Min(m2(self), m2(other)))
+    }
+
+    /// Get max value for each pair of components.
+    ///
+    /// raymath's `Vector2Max`.
+    pub fn max(&self, other: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Max(m2(self), m2(other)))
+    }
+
+    /// Move Vector towards target.
+    ///
+    /// raymath's `Vector2MoveTowards`.
+    pub fn move_towards(&self, target: Vector2, max_distance: f32) -> Vector2 {
+        return v2(rmath::Vector2MoveTowards(m2(self), m2(target), max_distance))
+    }
+
+    /// Invert the given vector.
+    ///
+    /// raymath's `Vector2Invert`.
+    pub fn inverted(&self) -> Vector2 {
+        return v2(rmath::Vector2Invert(m2(self)))
+    }
+
+    /// Clamp the components of the vector between min and max values specified by the given
+    /// vectors.
+    ///
+    /// raymath's `Vector2Clamp`.
+    pub fn clamped(&self, min: Vector2, max: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Clamp(m2(self), m2(min), m2(max)))
+    }
+
+    /// Clamp the magnitude of the vector between two min and max values.
+    ///
+    /// raymath's `Vector2ClampValue`.
+    pub fn clamped_length(&self, min: f32, max: f32) -> Vector2 {
+        return v2(rmath::Vector2ClampValue(m2(self), min, max))
+    }
+
+    /// Check whether two given vectors are almost equal.
+    ///
+    /// raymath's `Vector2Equals`.
+    pub fn approx_eq(&self, other: Vector2) -> bool {
+        return rmath::Vector2Equals(m2(self), m2(other)) != 0
+    }
+
+    /// Compute the direction of a refracted ray v: normalized direction of the incoming ray n:
+    /// normalized normal vector of the interface of two optical media r: ratio of the
+    /// refractive index of the medium from where the ray comes to the refractive index of the
+    /// medium on the other side of the surface.
+    ///
+    /// raymath's `Vector2Refract`.
+    pub fn refracted(&self, n: Vector2, r: f32) -> Vector2 {
+        return v2(rmath::Vector2Refract(m2(self), m2(n), r))
+    }
+
+    /// Calculate two vectors cross product.
+    ///
+    /// raymath's `Vector2CrossProduct`.
+    pub fn cross(&self, other: Vector2) -> f32 {
+        return rmath::Vector2CrossProduct(m2(self), m2(other))
+    }
+
+    /// Calculate angle defined by a two vectors line.
+    ///
+    /// Parameters need to be normalized Current implementation should be aligned with
+    /// glm::angle.
+    ///
+    /// raymath's `Vector2LineAngle`.
+    pub fn line_angle(&self, end: Vector2) -> f32 {
+        return rmath::Vector2LineAngle(m2(self), m2(end))
+    }
+}
+
+impl Vector3 {
+    /// Vector with components value 1.0f.
+    ///
+    /// raymath's `Vector3One`.
+    pub fn one() -> Vector3 {
+        return v3(rmath::Vector3One())
+    }
+
+    /// Calculate square distance between two vectors.
+    ///
+    /// raymath's `Vector3DistanceSqr`.
+    pub fn distance_squared(&self, other: Vector3) -> f32 {
+        return rmath::Vector3DistanceSqr(m3(self), m3(other))
+    }
+
+    /// Calculate angle between two vectors.
+    ///
+    /// raymath's `Vector3Angle`.
+    pub fn angle(&self, other: Vector3) -> f32 {
+        return rmath::Vector3Angle(m3(self), m3(other))
+    }
+
+    /// Calculate reflected vector to normal.
+    ///
+    /// raymath's `Vector3Reflect`.
+    pub fn reflected(&self, normal: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Reflect(m3(self), m3(normal)))
+    }
+
+    /// Get min value for each pair of components.
+    ///
+    /// raymath's `Vector3Min`.
+    pub fn min(&self, other: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Min(m3(self), m3(other)))
+    }
+
+    /// Get max value for each pair of components.
+    ///
+    /// raymath's `Vector3Max`.
+    pub fn max(&self, other: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Max(m3(self), m3(other)))
+    }
+
+    /// Move Vector towards target.
+    ///
+    /// raymath's `Vector3MoveTowards`.
+    pub fn move_towards(&self, target: Vector3, max_distance: f32) -> Vector3 {
+        return v3(rmath::Vector3MoveTowards(m3(self), m3(target), max_distance))
+    }
+
+    /// Invert the given vector.
+    ///
+    /// raymath's `Vector3Invert`.
+    pub fn inverted(&self) -> Vector3 {
+        return v3(rmath::Vector3Invert(m3(self)))
+    }
+
+    /// Clamp the components of the vector between min and max values specified by the given
+    /// vectors.
+    ///
+    /// raymath's `Vector3Clamp`.
+    pub fn clamped(&self, min: Vector3, max: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Clamp(m3(self), m3(min), m3(max)))
+    }
+
+    /// Clamp the magnitude of the vector between two values.
+    ///
+    /// raymath's `Vector3ClampValue`.
+    pub fn clamped_length(&self, min: f32, max: f32) -> Vector3 {
+        return v3(rmath::Vector3ClampValue(m3(self), min, max))
+    }
+
+    /// Check whether two given vectors are almost equal.
+    ///
+    /// raymath's `Vector3Equals`.
+    pub fn approx_eq(&self, other: Vector3) -> bool {
+        return rmath::Vector3Equals(m3(self), m3(other)) != 0
+    }
+
+    /// Compute the direction of a refracted ray v: normalized direction of the incoming ray n:
+    /// normalized normal vector of the interface of two optical media r: ratio of the
+    /// refractive index of the medium from where the ray comes to the refractive index of the
+    /// medium on the other side of the surface.
+    ///
+    /// raymath's `Vector3Refract`.
+    pub fn refracted(&self, n: Vector3, r: f32) -> Vector3 {
+        return v3(rmath::Vector3Refract(m3(self), m3(n), r))
+    }
+
+    /// Calculate one vector perpendicular vector.
+    ///
+    /// raymath's `Vector3Perpendicular`.
+    pub fn perpendicular(&self) -> Vector3 {
+        return v3(rmath::Vector3Perpendicular(m3(self)))
+    }
+
+    /// Calculate the projection of the vector v1 on to v2.
+    ///
+    /// raymath's `Vector3Project`.
+    pub fn projected(&self, other: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Project(m3(self), m3(other)))
+    }
+
+    /// Calculate the rejection of the vector v1 on to v2.
+    ///
+    /// raymath's `Vector3Reject`.
+    pub fn rejected(&self, other: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Reject(m3(self), m3(other)))
+    }
+
+    /// Rotates a vector around an axis.
+    ///
+    /// raymath's `Vector3RotateByAxisAngle`.
+    pub fn rotated_around(&self, axis: Vector3, angle: f32) -> Vector3 {
+        return v3(rmath::Vector3RotateByAxisAngle(m3(self), m3(axis), angle))
+    }
+
+    /// Calculate cubic hermite interpolation between two vectors and their tangents as
+    /// described in the GLTF 2.0 specification:
+    /// https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#interpolation-cubic.
+    ///
+    /// raymath's `Vector3CubicHermite`.
+    pub fn cubic_hermite(
+        &self,
+        tangent1: Vector3,
+        other: Vector3,
+        tangent2: Vector3,
+        amount: f32
+    ) -> Vector3 {
+        return v3(rmath::Vector3CubicHermite(m3(self), m3(tangent1), m3(other), m3(tangent2), amount))
+    }
+
+    /// Compute barycenter coordinates (u, v, w) for point p with respect to triangle (a, b, c).
+    ///
+    /// Assumes P is on the plane of the triangle.
+    ///
+    /// raymath's `Vector3Barycenter`.
+    pub fn barycenter(&self, a: Vector3, b: Vector3, c: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Barycenter(m3(self), m3(a), m3(b), m3(c)))
+    }
+
+    /// Projects a Vector3 from screen space into object space.
+    ///
+    /// Self-contained function, no other raymath functions are called.
+    ///
+    /// raymath's `Vector3Unproject`.
+    pub fn unprojected(&self, projection: Matrix, view: Matrix) -> Vector3 {
+        return v3(rmath::Vector3Unproject(m3(self), mm(projection), mm(view)))
+    }
+
+    /// Makes `a` normal and `b` normal and at right angles to it, in the plane they span.
+    ///
+    /// raymath's `Vector3OrthoNormalize`.
+    pub fn ortho_normalize(a: &mut Vector3, b: &mut Vector3) {
+        let mut ca = m3(a)
+        let mut cb = m3(b)
+        rmath::Vector3OrthoNormalize(&mut ca, &mut cb)
+        a = v3(ca)
+        b = v3(cb)
+    }
+}
+
+impl Vector4 {
+    /// `std`'s `Vec4`, for what this one does not do.
+    pub fn to_vec4(&self) -> Vec4 {
+        return Vec4{ x: x, y: y, z: z, w: w }
+    }
+
+    pub fn from_vec4(v: Vec4) -> Vector4 {
+        return Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+    }
+
+    /// ----------------------------------------------------------------------------------
+    /// Module Functions Definition - Vector4 math
+    /// ---------------------------------------------------------------------------------- Get
+    /// vector zero.
+    ///
+    /// raymath's `Vector4Zero`.
+    pub fn zero() -> Vector4 {
+        return v4(rmath::Vector4Zero())
+    }
+
+    /// Get vector one.
+    ///
+    /// raymath's `Vector4One`.
+    pub fn one() -> Vector4 {
+        return v4(rmath::Vector4One())
+    }
+
+    /// Vector length.
+    ///
+    /// raymath's `Vector4Length`.
+    pub fn length(&self) -> f32 {
+        return rmath::Vector4Length(m4(self))
+    }
+
+    /// Vector square length.
+    ///
+    /// raymath's `Vector4LengthSqr`.
+    pub fn length_squared(&self) -> f32 {
+        return rmath::Vector4LengthSqr(m4(self))
+    }
+
+    /// Vectors dot product.
+    ///
+    /// raymath's `Vector4DotProduct`.
+    pub fn dot(&self, other: Vector4) -> f32 {
+        return rmath::Vector4DotProduct(m4(self), m4(other))
+    }
+
+    /// Calculate distance between two vectors.
+    ///
+    /// raymath's `Vector4Distance`.
+    pub fn distance(&self, other: Vector4) -> f32 {
+        return rmath::Vector4Distance(m4(self), m4(other))
+    }
+
+    /// Calculate square distance between two vectors.
+    ///
+    /// raymath's `Vector4DistanceSqr`.
+    pub fn distance_squared(&self, other: Vector4) -> f32 {
+        return rmath::Vector4DistanceSqr(m4(self), m4(other))
+    }
+
+    /// Normalize provided vector.
+    ///
+    /// raymath's `Vector4Normalize`.
+    pub fn normalized(&self) -> Vector4 {
+        return v4(rmath::Vector4Normalize(m4(self)))
+    }
+
+    /// Get min value for each pair of components.
+    ///
+    /// raymath's `Vector4Min`.
+    pub fn min(&self, other: Vector4) -> Vector4 {
+        return v4(rmath::Vector4Min(m4(self), m4(other)))
+    }
+
+    /// Get max value for each pair of components.
+    ///
+    /// raymath's `Vector4Max`.
+    pub fn max(&self, other: Vector4) -> Vector4 {
+        return v4(rmath::Vector4Max(m4(self), m4(other)))
+    }
+
+    /// Calculate linear interpolation between two vectors.
+    ///
+    /// raymath's `Vector4Lerp`.
+    pub fn lerp(&self, other: Vector4, amount: f32) -> Vector4 {
+        return v4(rmath::Vector4Lerp(m4(self), m4(other), amount))
+    }
+
+    /// Move Vector towards target.
+    ///
+    /// raymath's `Vector4MoveTowards`.
+    pub fn move_towards(&self, target: Vector4, max_distance: f32) -> Vector4 {
+        return v4(rmath::Vector4MoveTowards(m4(self), m4(target), max_distance))
+    }
+
+    /// Invert the given vector.
+    ///
+    /// raymath's `Vector4Invert`.
+    pub fn inverted(&self) -> Vector4 {
+        return v4(rmath::Vector4Invert(m4(self)))
+    }
+
+    /// Check whether two given vectors are almost equal.
+    ///
+    /// raymath's `Vector4Equals`.
+    pub fn approx_eq(&self, other: Vector4) -> bool {
+        return rmath::Vector4Equals(m4(self), m4(other)) != 0
+    }
+}
+
+impl Matrix {
+    /// `std`'s `Mat4`, whose columns are this one's `m0` to `m3`, `m4` to `m7`, and so on.
+    pub fn to_mat4(&self) -> Mat4 {
+        return Mat4{
+            cols: [
+                Vec4{ x: m0, y: m1, z: m2, w: m3 },
+                Vec4{ x: m4, y: m5, z: m6, w: m7 },
+                Vec4{ x: m8, y: m9, z: m10, w: m11 },
+                Vec4{ x: m12, y: m13, z: m14, w: m15 },
+            ],
+        }
+    }
+
+    pub fn from_mat4(m: Mat4) -> Matrix {
+        return Matrix{
+            m0: m.cols[0].x,
+            m4: m.cols[1].x,
+            m8: m.cols[2].x,
+            m12: m.cols[3].x,
+            m1: m.cols[0].y,
+            m5: m.cols[1].y,
+            m9: m.cols[2].y,
+            m13: m.cols[3].y,
+            m2: m.cols[0].z,
+            m6: m.cols[1].z,
+            m10: m.cols[2].z,
+            m14: m.cols[3].z,
+            m3: m.cols[0].w,
+            m7: m.cols[1].w,
+            m11: m.cols[2].w,
+            m15: m.cols[3].w,
+        }
+    }
+
+    /// Moves by `v`.
+    ///
+    /// raymath's `MatrixTranslate`.
+    pub fn translation(v: Vector3) -> Matrix {
+        return mat(rmath::MatrixTranslate(v.x, v.y, v.z))
+    }
+
+    /// Scales by `v`.
+    ///
+    /// raymath's `MatrixScale`.
+    pub fn scaling(v: Vector3) -> Matrix {
+        return mat(rmath::MatrixScale(v.x, v.y, v.z))
+    }
+
+    /// Compute matrix determinant.
+    ///
+    /// raymath's `MatrixDeterminant`.
+    pub fn determinant(&self) -> f32 {
+        return rmath::MatrixDeterminant(mm(self))
+    }
+
+    /// Get the trace of the matrix (sum of the values along the diagonal).
+    ///
+    /// raymath's `MatrixTrace`.
+    pub fn trace(&self) -> f32 {
+        return rmath::MatrixTrace(mm(self))
+    }
+
+    /// Transposes provided matrix.
+    ///
+    /// raymath's `MatrixTranspose`.
+    pub fn transpose(&self) -> Matrix {
+        return mat(rmath::MatrixTranspose(mm(self)))
+    }
+
+    /// Invert provided matrix.
+    ///
+    /// raymath's `MatrixInvert`.
+    pub fn inverse(&self) -> Matrix {
+        return mat(rmath::MatrixInvert(mm(self)))
+    }
+
+    /// Get identity matrix.
+    ///
+    /// raymath's `MatrixIdentity`.
+    pub fn identity() -> Matrix {
+        return mat(rmath::MatrixIdentity())
+    }
+
+    /// Create rotation matrix from axis and angle.
+    ///
+    /// Angle should be provided in radians.
+    ///
+    /// raymath's `MatrixRotate`.
+    pub fn rotation(axis: Vector3, angle: f32) -> Matrix {
+        return mat(rmath::MatrixRotate(m3(axis), angle))
+    }
+
+    /// Get x-rotation matrix.
+    ///
+    /// Angle must be provided in radians.
+    ///
+    /// raymath's `MatrixRotateX`.
+    pub fn rotation_x(angle: f32) -> Matrix {
+        return mat(rmath::MatrixRotateX(angle))
+    }
+
+    /// Get y-rotation matrix.
+    ///
+    /// Angle must be provided in radians.
+    ///
+    /// raymath's `MatrixRotateY`.
+    pub fn rotation_y(angle: f32) -> Matrix {
+        return mat(rmath::MatrixRotateY(angle))
+    }
+
+    /// Get z-rotation matrix.
+    ///
+    /// Angle must be provided in radians.
+    ///
+    /// raymath's `MatrixRotateZ`.
+    pub fn rotation_z(angle: f32) -> Matrix {
+        return mat(rmath::MatrixRotateZ(angle))
+    }
+
+    /// Get xyz-rotation matrix.
+    ///
+    /// Angle must be provided in radians.
+    ///
+    /// raymath's `MatrixRotateXYZ`.
+    pub fn rotation_xyz(angle: Vector3) -> Matrix {
+        return mat(rmath::MatrixRotateXYZ(m3(angle)))
+    }
+
+    /// Get zyx-rotation matrix.
+    ///
+    /// Angle must be provided in radians.
+    ///
+    /// raymath's `MatrixRotateZYX`.
+    pub fn rotation_zyx(angle: Vector3) -> Matrix {
+        return mat(rmath::MatrixRotateZYX(m3(angle)))
+    }
+
+    /// Get perspective projection matrix.
+    ///
+    /// raymath's `MatrixFrustum`.
+    pub fn frustum(left: f32, right: f32, bottom: f32, top: f32, near: f32, far: f32) -> Matrix {
+        return mat(rmath::MatrixFrustum(left as f64, right as f64, bottom as f64, top as f64, near as f64, far as f64))
+    }
+
+    /// Get perspective projection matrix.
+    ///
+    /// Fovy angle must be provided in radians.
+    ///
+    /// raymath's `MatrixPerspective`.
+    pub fn perspective(fov_y: f32, aspect: f32, near: f32, far: f32) -> Matrix {
+        return mat(rmath::MatrixPerspective(fov_y as f64, aspect as f64, near as f64, far as f64))
+    }
+
+    /// Get orthographic projection matrix.
+    ///
+    /// raymath's `MatrixOrtho`.
+    pub fn orthographic(
+        left: f32,
+        right: f32,
+        bottom: f32,
+        top: f32,
+        near: f32,
+        far: f32
+    ) -> Matrix {
+        return mat(rmath::MatrixOrtho(left as f64, right as f64, bottom as f64, top as f64, near as f64, far as f64))
+    }
+
+    /// Get camera look-at matrix (view matrix).
+    ///
+    /// raymath's `MatrixLookAt`.
+    pub fn look_at(eye: Vector3, target: Vector3, up: Vector3) -> Matrix {
+        return mat(rmath::MatrixLookAt(m3(eye), m3(target), m3(up)))
+    }
+
+    /// Compose a transformation matrix from rotational, translational and scaling components
+    /// TODO: This function is not following raymath conventions defined in header: NOT
+    /// self-contained.
+    ///
+    /// raymath's `MatrixCompose`.
+    pub fn compose(translation: Vector3, rotation: Quaternion, scale: Vector3) -> Matrix {
+        return mat(rmath::MatrixCompose(m3(translation), mq(rotation), m3(scale)))
+    }
+
+    /// The translation, rotation and scale `compose` makes this of.
+    ///
+    /// raymath's `MatrixDecompose`.
+    pub fn decompose(&self) -> (Vector3, Quaternion, Vector3) {
+        let mut t = m3(Vector3{ x: 0, y: 0, z: 0 })
+        let mut r = mq(Quaternion::identity())
+        let mut s = m3(Vector3{ x: 0, y: 0, z: 0 })
+        rmath::MatrixDecompose(mm(self), &mut t, &mut r, &mut s)
+        return (v3(t), quat(r), v3(s))
+    }
+}
+
+impl Quaternion {
+    /// `std`'s `Quat`, for what this one does not do.
+    pub fn to_quat(&self) -> Quat {
+        return Quat{ x: x, y: y, z: z, w: w }
+    }
+
+    pub fn from_quat(v: Quat) -> Quaternion {
+        return Quaternion{ x: v.x, y: v.y, z: v.z, w: v.w }
+    }
+
+    /// Get identity quaternion.
+    ///
+    /// raymath's `QuaternionIdentity`.
+    pub fn identity() -> Quaternion {
+        return quat(rmath::QuaternionIdentity())
+    }
+
+    /// Computes the length of a quaternion.
+    ///
+    /// raymath's `QuaternionLength`.
+    pub fn length(&self) -> f32 {
+        return rmath::QuaternionLength(mq(self))
+    }
+
+    /// Normalize provided quaternion.
+    ///
+    /// raymath's `QuaternionNormalize`.
+    pub fn normalized(&self) -> Quaternion {
+        return quat(rmath::QuaternionNormalize(mq(self)))
+    }
+
+    /// Invert provided quaternion.
+    ///
+    /// raymath's `QuaternionInvert`.
+    pub fn inverse(&self) -> Quaternion {
+        return quat(rmath::QuaternionInvert(mq(self)))
+    }
+
+    /// Calculate linear interpolation between two quaternions.
+    ///
+    /// raymath's `QuaternionLerp`.
+    pub fn lerp(&self, other: Quaternion, amount: f32) -> Quaternion {
+        return quat(rmath::QuaternionLerp(mq(self), mq(other), amount))
+    }
+
+    /// Calculate slerp-optimized interpolation between two quaternions.
+    ///
+    /// raymath's `QuaternionNlerp`.
+    pub fn nlerp(&self, other: Quaternion, amount: f32) -> Quaternion {
+        return quat(rmath::QuaternionNlerp(mq(self), mq(other), amount))
+    }
+
+    /// Calculates spherical linear interpolation between two quaternions.
+    ///
+    /// raymath's `QuaternionSlerp`.
+    pub fn slerp(&self, other: Quaternion, amount: f32) -> Quaternion {
+        return quat(rmath::QuaternionSlerp(mq(self), mq(other), amount))
+    }
+
+    /// Calculate quaternion cubic spline interpolation using Cubic Hermite Spline algorithm as
+    /// described in the GLTF 2.0 specification:
+    /// https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#interpolation-cubic.
+    ///
+    /// raymath's `QuaternionCubicHermiteSpline`.
+    pub fn cubic_hermite_spline(
+        &self,
+        out_tangent1: Quaternion,
+        other: Quaternion,
+        in_tangent2: Quaternion,
+        t: f32
+    ) -> Quaternion {
+        return quat(rmath::QuaternionCubicHermiteSpline(mq(self), mq(out_tangent1), mq(other), mq(in_tangent2), t))
+    }
+
+    /// Calculate quaternion based on the rotation from one vector to another.
+    ///
+    /// raymath's `QuaternionFromVector3ToVector3`.
+    pub fn between(from: Vector3, to: Vector3) -> Quaternion {
+        return quat(rmath::QuaternionFromVector3ToVector3(m3(from), m3(to)))
+    }
+
+    /// Get a quaternion for a given rotation matrix.
+    ///
+    /// raymath's `QuaternionFromMatrix`.
+    pub fn from_matrix(mat: Matrix) -> Quaternion {
+        return quat(rmath::QuaternionFromMatrix(mm(mat)))
+    }
+
+    /// Get a matrix for a given quaternion.
+    ///
+    /// raymath's `QuaternionToMatrix`.
+    pub fn to_matrix(&self) -> Matrix {
+        return mat(rmath::QuaternionToMatrix(mq(self)))
+    }
+
+    /// Get rotation quaternion for an angle and axis.
+    ///
+    /// Angle must be provided in radians.
+    ///
+    /// raymath's `QuaternionFromAxisAngle`.
+    pub fn from_axis_angle(axis: Vector3, angle: f32) -> Quaternion {
+        return quat(rmath::QuaternionFromAxisAngle(m3(axis), angle))
+    }
+
+    /// Get the quaternion equivalent to Euler angles.
+    ///
+    /// Rotation order is ZYX.
+    ///
+    /// raymath's `QuaternionFromEuler`.
+    pub fn from_euler(pitch: f32, yaw: f32, roll: f32) -> Quaternion {
+        return quat(rmath::QuaternionFromEuler(pitch, yaw, roll))
+    }
+
+    /// Get the Euler angles equivalent to quaternion (roll, pitch, yaw).
+    ///
+    /// Angles are returned in a Vector3 struct in radians.
+    ///
+    /// raymath's `QuaternionToEuler`.
+    pub fn to_euler(&self) -> Vector3 {
+        return v3(rmath::QuaternionToEuler(mq(self)))
+    }
+
+    /// Transform a quaternion given a transformation matrix.
+    ///
+    /// raymath's `QuaternionTransform`.
+    pub fn transformed(&self, mat: Matrix) -> Quaternion {
+        return quat(rmath::QuaternionTransform(mq(self), mm(mat)))
+    }
+
+    /// Check whether two given quaternions are almost equal.
+    ///
+    /// raymath's `QuaternionEquals`.
+    pub fn approx_eq(&self, other: Quaternion) -> bool {
+        return rmath::QuaternionEquals(mq(self), mq(other)) != 0
+    }
+
+    /// The axis it turns around, and by how many radians.
+    ///
+    /// raymath's `QuaternionToAxisAngle`.
+    pub fn to_axis_angle(&self) -> (Vector3, f32) {
+        let mut axis = m3(Vector3{ x: 0, y: 0, z: 0 })
+        let mut angle: f32 = 0
+        rmath::QuaternionToAxisAngle(mq(self), &mut axis, &mut angle)
+        return (v3(axis), angle)
+    }
+}
+
+impl Eq for Vector4 {
+    fn eq(&self, rhs: &Vector4) -> bool {
+        return x == rhs.x && y == rhs.y && z == rhs.z && w == rhs.w
+    }
+}
+
+impl Eq for Quaternion {
+    fn eq(&self, rhs: &Quaternion) -> bool {
+        return x == rhs.x && y == rhs.y && z == rhs.z && w == rhs.w
+    }
+}
+
+impl Eq for Matrix {
+    fn eq(&self, rhs: &Matrix) -> bool {
+        return m0 == rhs.m0 && m4 == rhs.m4 && m8 == rhs.m8 && m12 == rhs.m12 && m1 == rhs.m1 && m5 == rhs.m5 && m9 == rhs.m9 && m13 == rhs.m13 && m2 == rhs.m2 && m6 == rhs.m6 && m10 == rhs.m10 && m14 == rhs.m14 && m3 == rhs.m3 && m7 == rhs.m7 && m11 == rhs.m11 && m15 == rhs.m15
+    }
+}
+
+/// Add vector and float value.
+///
+/// raymath's `Vector2AddValue`.
+impl Add<f32> for Vector2 {
+    type Output = Vector2
+    fn add(&self, rhs: f32) -> Vector2 {
+        return v2(rmath::Vector2AddValue(m2(self), rhs))
+    }
+}
+
+/// Subtract vector by float value.
+///
+/// raymath's `Vector2SubtractValue`.
+impl Sub<f32> for Vector2 {
+    type Output = Vector2
+    fn sub(&self, rhs: f32) -> Vector2 {
+        return v2(rmath::Vector2SubtractValue(m2(self), rhs))
+    }
+}
+
+/// Multiply vector by vector.
+///
+/// raymath's `Vector2Multiply`.
+impl Mul for Vector2 {
+    type Output = Vector2
+    fn mul(&self, rhs: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Multiply(m2(self), m2(rhs)))
+    }
+}
+
+/// Divide vector by vector.
+///
+/// raymath's `Vector2Divide`.
+impl Div for Vector2 {
+    type Output = Vector2
+    fn div(&self, rhs: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Divide(m2(self), m2(rhs)))
+    }
+}
+
+/// Transforms a Vector2 by a given Matrix.
+///
+/// `m * v` is raymath's `Vector2Transform(v, m)`.
+///
+/// raymath's `Vector2Transform`.
+impl Mul<Vector2> for Matrix {
+    type Output = Vector2
+    fn mul(&self, rhs: Vector2) -> Vector2 {
+        return v2(rmath::Vector2Transform(m2(rhs), mm(self)))
+    }
+}
+
+/// Add vector and float value.
+///
+/// raymath's `Vector3AddValue`.
+impl Add<f32> for Vector3 {
+    type Output = Vector3
+    fn add(&self, rhs: f32) -> Vector3 {
+        return v3(rmath::Vector3AddValue(m3(self), rhs))
+    }
+}
+
+/// Subtract vector by float value.
+///
+/// raymath's `Vector3SubtractValue`.
+impl Sub<f32> for Vector3 {
+    type Output = Vector3
+    fn sub(&self, rhs: f32) -> Vector3 {
+        return v3(rmath::Vector3SubtractValue(m3(self), rhs))
+    }
+}
+
+/// Multiply vector by vector.
+///
+/// raymath's `Vector3Multiply`.
+impl Mul for Vector3 {
+    type Output = Vector3
+    fn mul(&self, rhs: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Multiply(m3(self), m3(rhs)))
+    }
+}
+
+/// Divide vector by vector.
+///
+/// raymath's `Vector3Divide`.
+impl Div for Vector3 {
+    type Output = Vector3
+    fn div(&self, rhs: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Divide(m3(self), m3(rhs)))
+    }
+}
+
+/// Transforms a Vector3 by a given Matrix.
+///
+/// `m * v` is raymath's `Vector3Transform(v, m)`.
+///
+/// raymath's `Vector3Transform`.
+impl Mul<Vector3> for Matrix {
+    type Output = Vector3
+    fn mul(&self, rhs: Vector3) -> Vector3 {
+        return v3(rmath::Vector3Transform(m3(rhs), mm(self)))
+    }
+}
+
+/// Transform a vector by quaternion rotation.
+///
+/// `q * v` is raymath's `Vector3RotateByQuaternion(v, q)`.
+///
+/// raymath's `Vector3RotateByQuaternion`.
+impl Mul<Vector3> for Quaternion {
+    type Output = Vector3
+    fn mul(&self, rhs: Vector3) -> Vector3 {
+        return v3(rmath::Vector3RotateByQuaternion(m3(rhs), mq(self)))
+    }
+}
+
+/// Add two vectors.
+///
+/// raymath's `Vector4Add`.
+impl Add for Vector4 {
+    type Output = Vector4
+    fn add(&self, rhs: Vector4) -> Vector4 {
+        return v4(rmath::Vector4Add(m4(self), m4(rhs)))
+    }
+}
+
+/// Add value to vector components.
+///
+/// raymath's `Vector4AddValue`.
+impl Add<f32> for Vector4 {
+    type Output = Vector4
+    fn add(&self, rhs: f32) -> Vector4 {
+        return v4(rmath::Vector4AddValue(m4(self), rhs))
+    }
+}
+
+/// Substract vectors.
+///
+/// raymath's `Vector4Subtract`.
+impl Sub for Vector4 {
+    type Output = Vector4
+    fn sub(&self, rhs: Vector4) -> Vector4 {
+        return v4(rmath::Vector4Subtract(m4(self), m4(rhs)))
+    }
+}
+
+/// Substract value from vector components.
+///
+/// raymath's `Vector4SubtractValue`.
+impl Sub<f32> for Vector4 {
+    type Output = Vector4
+    fn sub(&self, rhs: f32) -> Vector4 {
+        return v4(rmath::Vector4SubtractValue(m4(self), rhs))
+    }
+}
+
+/// Scale vector components by value (multiply).
+///
+/// raymath's `Vector4Scale`.
+impl Mul<f32> for Vector4 {
+    type Output = Vector4
+    fn mul(&self, rhs: f32) -> Vector4 {
+        return v4(rmath::Vector4Scale(m4(self), rhs))
+    }
+}
+
+/// Multiply vector by vector.
+///
+/// raymath's `Vector4Multiply`.
+impl Mul for Vector4 {
+    type Output = Vector4
+    fn mul(&self, rhs: Vector4) -> Vector4 {
+        return v4(rmath::Vector4Multiply(m4(self), m4(rhs)))
+    }
+}
+
+/// Negate vector.
+///
+/// raymath's `Vector4Negate`.
+impl Neg for Vector4 {
+    type Output = Vector4
+    fn neg(&self) -> Vector4 {
+        return v4(rmath::Vector4Negate(m4(self)))
+    }
+}
+
+/// Divide vector by vector.
+///
+/// raymath's `Vector4Divide`.
+impl Div for Vector4 {
+    type Output = Vector4
+    fn div(&self, rhs: Vector4) -> Vector4 {
+        return v4(rmath::Vector4Divide(m4(self), m4(rhs)))
+    }
+}
+
+/// Add two matrices.
+///
+/// raymath's `MatrixAdd`.
+impl Add for Matrix {
+    type Output = Matrix
+    fn add(&self, rhs: Matrix) -> Matrix {
+        return mat(rmath::MatrixAdd(mm(self), mm(rhs)))
+    }
+}
+
+/// Subtract two matrices (left - right).
+///
+/// raymath's `MatrixSubtract`.
+impl Sub for Matrix {
+    type Output = Matrix
+    fn sub(&self, rhs: Matrix) -> Matrix {
+        return mat(rmath::MatrixSubtract(mm(self), mm(rhs)))
+    }
+}
+
+/// Get two matrix multiplication.
+///
+/// When multiplying matrices... the order matters!.
+///
+/// `a * b` applies `b`, then `a`, as `std`'s `Mat4` does: raymath's `MatrixMultiply(a, b)` is
+/// `b * a`.
+///
+/// raymath's `MatrixMultiply`.
+impl Mul for Matrix {
+    type Output = Matrix
+    fn mul(&self, rhs: Matrix) -> Matrix {
+        return mat(rmath::MatrixMultiply(mm(rhs), mm(self)))
+    }
+}
+
+/// Multiply matrix components by value.
+///
+/// raymath's `MatrixMultiplyValue`.
+impl Mul<f32> for Matrix {
+    type Output = Matrix
+    fn mul(&self, rhs: f32) -> Matrix {
+        return mat(rmath::MatrixMultiplyValue(mm(self), rhs))
+    }
+}
+
+/// Add two quaternions.
+///
+/// raymath's `QuaternionAdd`.
+impl Add for Quaternion {
+    type Output = Quaternion
+    fn add(&self, rhs: Quaternion) -> Quaternion {
+        return quat(rmath::QuaternionAdd(mq(self), mq(rhs)))
+    }
+}
+
+/// Add quaternion and float value.
+///
+/// raymath's `QuaternionAddValue`.
+impl Add<f32> for Quaternion {
+    type Output = Quaternion
+    fn add(&self, rhs: f32) -> Quaternion {
+        return quat(rmath::QuaternionAddValue(mq(self), rhs))
+    }
+}
+
+/// Subtract two quaternions.
+///
+/// raymath's `QuaternionSubtract`.
+impl Sub for Quaternion {
+    type Output = Quaternion
+    fn sub(&self, rhs: Quaternion) -> Quaternion {
+        return quat(rmath::QuaternionSubtract(mq(self), mq(rhs)))
+    }
+}
+
+/// Subtract quaternion and float value.
+///
+/// raymath's `QuaternionSubtractValue`.
+impl Sub<f32> for Quaternion {
+    type Output = Quaternion
+    fn sub(&self, rhs: f32) -> Quaternion {
+        return quat(rmath::QuaternionSubtractValue(mq(self), rhs))
+    }
+}
+
+/// Calculate two quaternion multiplication.
+///
+/// raymath's `QuaternionMultiply`.
+impl Mul for Quaternion {
+    type Output = Quaternion
+    fn mul(&self, rhs: Quaternion) -> Quaternion {
+        return quat(rmath::QuaternionMultiply(mq(self), mq(rhs)))
+    }
+}
+
+/// Scale quaternion by float value.
+///
+/// raymath's `QuaternionScale`.
+impl Mul<f32> for Quaternion {
+    type Output = Quaternion
+    fn mul(&self, rhs: f32) -> Quaternion {
+        return quat(rmath::QuaternionScale(mq(self), rhs))
+    }
+}
+
+/// Divide two quaternions.
+///
+/// raymath's `QuaternionDivide`.
+impl Div for Quaternion {
+    type Output = Quaternion
+    fn div(&self, rhs: Quaternion) -> Quaternion {
+        return quat(rmath::QuaternionDivide(mq(self), mq(rhs)))
+    }
+}

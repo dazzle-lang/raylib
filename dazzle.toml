@@ -1,11 +1,11 @@
 [module]
 name    = "raylib"
-version = "0.3.2"
+version = "0.3.3"
 sources = ["src/**/*.dz"]
 
 # raylib 6.0's binding (spec §15.2), first written by `dz bind` from the header (D-0173).
 # Programs depend on it, `rl = { git = "https://github.com/dazzle-lang/raylib", version =
-# "0.3.1" }`, and call `rl::draw_text`; raylib itself is the private dependency `native`,
+# "0.3.3" }`, and call `rl::draw_text`; raylib itself is the private dependency `native`,
 # reached only through this module, which writes each type, constant and function a program
 # uses of it. `dz check` here lists each function still awaiting review. A program's own `dazzle.lock` pins the commits this module
 # and raylib are fetched at (spec §3.2).
@@ -14,6 +14,9 @@ std    = { open = true }
 # The binding's own C: raylib hands its trace log callback a `va_list`, which this formats.
 shim   = { cpp = "dzraylib" }
 native = { cpp = "raylib" }
+# raymath, which raylib compiles into itself (`rcore.c` defines `RAYMATH_IMPLEMENTATION`):
+# its header alone, the math behind `Vector2`, `Vector3`, `Matrix` and `Quaternion`.
+rmath  = { cpp = "raymath" }
 
 [build]
 output = "static-lib"
@@ -26,7 +29,9 @@ version      = "6.0"
 root         = "src"
 sources      = ["rcore.c", "rshapes.c", "rtextures.c", "rtext.c", "rmodels.c", "raudio.c"]
 include_dirs = ["."]
-import       = ["raylib.h"]
+# `rcamera.h` is raylib's own camera, compiled into it as raymath is, and reads raylib's
+# `Camera`, so it is read after `raylib.h`.
+import       = ["raylib.h", "rcamera.h"]
 # Vouches for raylib: a call that takes a pointer is safe, except these, which keep one past
 # the call: `InitWindow` and `SetWindowTitle` the title (`CORE.Window.title`, read again by
 # some backends), `SetAutomationEventList` the list it records into, and
@@ -38,7 +43,21 @@ keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadM
 same_thread  = ["SetLoadFileDataCallback", "SetSaveFileDataCallback", "SetLoadFileTextCallback", "SetSaveFileTextCallback"]
 # raylib's allocators are `RL_CALLOC`, `RL_REALLOC` and `RL_FREE`, the C library's own,
 # which any thread may call.
-thread_safe  = ["MemAlloc", "MemRealloc", "MemFree"]
+# rcamera's functions move or turn the camera they are given, and read nothing else.
+thread_safe  = ["MemAlloc", "MemRealloc", "MemFree", "GetCameraForward", "GetCameraUp",
+                "GetCameraRight", "CameraMoveForward", "CameraMoveUp", "CameraMoveRight",
+                "CameraMoveToTarget", "CameraYaw", "CameraPitch", "CameraRoll",
+                "GetCameraViewMatrix", "GetCameraProjectionMatrix"]
+
+# raymath's header, whose functions are pure: each reads only its arguments. It defines the
+# vector and matrix types as `raylib.h` does, under the same guards, so they are one C type.
+[cpp.libs.raymath]
+import       = ["raymath.h"]
+uses         = ["raylib"]
+thread_safe  = true
+# The three that take a pointer, `Vector3OrthoNormalize`, `QuaternionToAxisAngle` and
+# `MatrixDecompose`, write their results through it and keep nothing.
+keeps        = []
 
 # The binding's own C, against raylib's header (`c/dzraylib.h`).
 [cpp.libs.dzraylib]

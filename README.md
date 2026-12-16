@@ -6,7 +6,7 @@ function's doc comment names the one it calls and its C declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.2" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
 std = { open = true }
 ```
 
@@ -101,9 +101,22 @@ past its memory with, the binding checks first and panics, saying why.
   raylib returns in an array it allocated is a `List`, copied and freed: `image.colors()`,
   `rl::load_file_data(…)`, `rl::load_directory_files(…)`. Text raylib returns is a `String`,
   copied before its next call writes over it, a byte that is not UTF-8 read as `?`.
-- **`Vector2` and `Vector3` have operators and `std`'s math**, `a + b`, `v.normalized()`,
-  `v.to_vec2()`, and `Rectangle` and `Color` a few methods, in [`src/vector.dz`](src/vector.dz),
-  written by hand and tested by `dz test`.
+- **raymath is the vectors', matrices' and quaternions' methods and operators**, in
+  [`src/math.dz`](src/math.dz): every raymath function, named as `std`'s math names the
+  same thing, each one's doc comment naming the raymath function it calls.
+  `v.normalized()`, `a.cross(b)`, `v.move_towards(target, step)`, `Matrix::look_at(…)`,
+  `m.inverse()`, `Quaternion::from_axis_angle(axis, angle)`, `q.slerp(r, t)`, and
+  `rl::remap(…)` and `rl::wrap(…)`. Matrices compose as `std`'s `Mat4` does, `a * b`
+  applying `b` first, so `translation * rotation * scaling` scales, then turns, then moves;
+  raymath's `MatrixMultiply(a, b)` is `b * a`. `m * v` transforms a point, and `q * v`
+  turns a vector. `to_mat4()`, `to_quat()`, `to_vec2()` and their `from_` give `std`'s
+  types, and `Clamp` and `Lerp` are `f32`'s own `clamp` and `lerp`. raylib compiles
+  raymath into itself, so nothing more is built, and it runs on any thread.
+- **rcamera is `Camera3D`'s methods**, in [`src/camera.dz`](src/camera.dz), for a camera
+  a program steers itself: `camera.yaw(angle, around_target)`, `pitch`, `roll`,
+  `move_forward(distance, in_world_plane)`, `forward()`, `right()`, `view_matrix()`.
+  raylib's `GetCameraUp` is `up_direction()`, since a method may not share the field `up`'s name.
+- `Rectangle` and `Color` have a few methods, in [`src/vector.dz`](src/vector.dz).
 - **A C `long` is an `i64`**, which holds it on every system: it is 32 bits on Windows and
   the web, and 64 elsewhere.
 

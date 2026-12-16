@@ -19,7 +19,7 @@ fn main() {
     let mut cube = rl::Model::from_mesh(rl::Mesh::gen_cube(2.0, 2.0, 2.0))
     cube.set_material_color(0, .ALBEDO, rl::Color::ORANGE)
     cube.set_shader(&shader)
-    let camera = rl::Camera3D{
+    let mut camera = rl::Camera3D{
         position: .{ x: 4.0, y: 3.0, z: 4.0 },
         up: .{ x: 0.0, y: 1.0, z: 0.0 },
         fovy: 45.0,
@@ -27,11 +27,15 @@ fn main() {
     }
     let mut angle: f32 = 0.0
     while !rl::window_should_close() {
-        angle += 60.0 * rl::get_frame_time()
+        let dt = rl::get_frame_time()
+        angle += dt
+        // raymath turns the cube, and rcamera orbits the camera around it.
+        cube.set_transform(rl::Quaternion::from_axis_angle(.{ x: 0.0, y: 1.0, z: 0.0 }, angle).to_matrix())
+        camera.yaw(0.2 * dt, true)
         rl::begin_drawing()
         rl::clear_background(.RAYWHITE)
         rl::begin_mode3_d(camera)
-        cube.draw_ex(.{ x: 0.0, y: 0.0, z: 0.0 }, .{ x: 0.0, y: 1.0, z: 0.0 }, angle, .{ x: 1.0, y: 1.0, z: 1.0 }, .WHITE)
+        cube.draw(.{ x: 0.0, y: 0.0, z: 0.0 }, 1.0, .WHITE)
         rl::draw_grid(10, 1.0)
         rl::end_mode3_d()
         rl::draw_fps(10, 10)

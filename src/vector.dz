@@ -1,6 +1,6 @@
 // The binding's own vectors, colour and rectangle, given what Dazzle code wants of them
 // (D-0173 point 6). Written by hand, not by `dz bind`, which keeps this file when it runs
-// again. The vectors' math is `std`'s `Vec2` and `Vec3`, under the same names.
+// again. The rest of the vectors' math is raymath's, in `math.dz`.
 
 impl Vector2 {
     /// `Vector2{ x: 0.0, y: 0.0 }`.
