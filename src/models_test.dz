@@ -1,0 +1,101 @@
+// A mesh of the program's own arrays, made and read back with no window: `dz test`. Drawing
+// it, a model's meshes, materials and skeleton need the GPU, and are run on a desktop.
+
+#[main_thread]
+fn quad() -> Mesh {
+    let corners = [
+        Vector3{ x: 0.0, y: 0.0, z: 0.0 },
+        Vector3{ x: 1.0, y: 0.0, z: 0.0 },
+        Vector3{ x: 1.0, y: 1.0, z: 0.0 },
+        Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+    ]
+    return Mesh::from_vertices(corners[..])
+}
+
+#[test]
+#[main_thread]
+fn a_mesh_of_the_programs_vertices_is_three_a_triangle() {
+    let mesh = quad()
+    assert(mesh.vertex_count() == 4 && mesh.triangle_count() == 1)
+    let back = mesh.vertices()
+    let corner: Vector3 = back[2]
+    assert(back.len() == 4 && corner == Vector3{ x: 1.0, y: 1.0, z: 0.0 })
+    // Nothing else until it is given.
+    assert(mesh.normals().len() == 0 && mesh.indices().len() == 0 && mesh.colors().len() == 0)
+    assert(mesh.vao_id() == 0 && mesh.vbo_id(0) == 0)
+}
+
+#[test]
+#[main_thread]
+fn a_meshs_arrays_read_back_as_written() {
+    let mut mesh = quad()
+    let up = Vector3{ x: 0.0, y: 0.0, z: 1.0 }
+    mesh.set_normals([up, up, up, up][..])
+    mesh.set_texcoords([
+        Vector2{ x: 0.0, y: 0.0 },
+        Vector2{ x: 1.0, y: 0.0 },
+        Vector2{ x: 1.0, y: 1.0 },
+        Vector2{ x: 0.0, y: 1.0 },
+    ][..])
+    mesh.set_colors([Color::RED, Color::GREEN, Color::BLUE, Color::WHITE][..])
+    let tangent = Vector4{ x: 1.0, y: 0.0, z: 0.0, w: 1.0 }
+    mesh.set_tangents([tangent, tangent, tangent, tangent][..])
+    let indices: [6]u16 = [0, 1, 2, 0, 2, 3]
+    mesh.set_indices(indices[..])
+    assert(mesh.triangle_count() == 2)
+    let normal: Vector3 = mesh.normals()[3]
+    let uv: Vector2 = mesh.texcoords()[2]
+    let colour: Color = mesh.colors()[1]
+    let t: Vector4 = mesh.tangents()[0]
+    assert(normal == up && uv == Vector2{ x: 1.0, y: 1.0 } && colour == Color::GREEN && t == tangent)
+    let back = mesh.indices()
+    assert(back.len() == 6 && back[5] == 3)
+    // Written again in place, and the vertices with them.
+    mesh.set_colors([Color::BLACK, Color::BLACK, Color::BLACK, Color::BLACK][..])
+    let black: Color = mesh.colors()[0]
+    assert(black == Color::BLACK)
+    let moved = [
+        Vector3{ x: 0.0, y: 0.0, z: 2.0 },
+        Vector3{ x: 1.0, y: 0.0, z: 2.0 },
+        Vector3{ x: 1.0, y: 1.0, z: 2.0 },
+        Vector3{ x: 0.0, y: 1.0, z: 2.0 },
+    ]
+    mesh.set_vertices(moved[..])
+    let last: Vector3 = mesh.vertices()[3]
+    assert(last == moved[3])
+    // A mesh not uploaded takes indices of another length.
+    let one: [3]u16 = [0, 1, 2]
+    mesh.set_indices(one[..])
+    assert(mesh.triangle_count() == 1 && mesh.indices().len() == 3)
+}
+
+#[test]
+#[main_thread]
+fn a_meshs_bones_are_four_a_vertex() {
+    let mut mesh = quad()
+    mesh.set_bone_count(2)
+    let bones: [16]u8 = [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0]
+    let weights: [16]f32 = [1, 0, 0, 0, 0.5, 0.5, 0, 0, 1, 0, 0, 0, 0.25, 0.75, 0, 0]
+    mesh.set_bone_indices(bones[..])
+    mesh.set_bone_weights(weights[..])
+    assert(mesh.bone_count() == 2)
+    assert(mesh.bone_indices().len() == 16 && mesh.bone_indices()[4] == 1)
+    assert(mesh.bone_weights().len() == 16 && mesh.bone_weights()[13] == 0.75)
+    // raylib poses only a model's meshes.
+    assert(mesh.anim_vertices().len() == 0 && mesh.anim_normals().len() == 0)
+}
+
+#[test]
+#[main_thread]
+fn raylib_measures_and_meets_a_mesh_of_the_programs() {
+    let mut mesh = quad()
+    let indices: [6]u16 = [0, 1, 2, 0, 2, 3]
+    mesh.set_indices(indices[..])
+    let b = mesh.bounding_box()
+    assert(b.min == Vector3{ x: 0.0, y: 0.0, z: 0.0 } && b.max == Vector3{ x: 1.0, y: 1.0, z: 0.0 })
+    let down = Ray{ position: Vector3{ x: 0.25, y: 0.75, z: 5.0 }, direction: Vector3{ x: 0.0, y: 0.0, z: -1.0 } }
+    let hit = mesh.ray_collision(down, Matrix::identity())
+    assert(hit.hit && hit.distance > 4.99 && hit.distance < 5.01)
+    let beside = Ray{ position: Vector3{ x: 2.0, y: 0.5, z: 5.0 }, direction: down.direction }
+    assert(!mesh.ray_collision(beside, Matrix::identity()).hit)
+}

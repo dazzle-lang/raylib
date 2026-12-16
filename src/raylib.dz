@@ -373,42 +373,51 @@ fn camera2_d_from_c(v: native::Camera2D) -> Camera2D {
     }
 }
 
-/// The library's `MaterialMap`.
+/// The library's `MaterialMap`: one map of a material, as `Model::material_map` and
+/// `Material::map` read it.
 pub struct MaterialMap {
     pub texture: Texture
     pub color:   Color
-    pub value:   f32
-}
-
-fn material_map_to_c(v: MaterialMap) -> native::MaterialMap {
-    return native::MaterialMap{ texture: texture_to_c(v.texture), color: color_to_c(v.color), value: v.value }
+    /// A number the map's shader reads: a PBR shader's metalness, roughness or occlusion
+    /// strength. raylib's own shaders read none.
+    pub value: f32
 }
 
 fn material_map_from_c(v: native::MaterialMap) -> MaterialMap {
     return MaterialMap{ texture: texture_from_c(v.texture), color: color_from_c(v.color), value: v.value }
 }
 
-/// The library's `Transform`.
+/// The library's `Transform`: a bone's pose, as `Model::bind_pose`, `Model::current_pose`
+/// and `ModelAnimations::keyframe_pose` read it.
 pub struct Transform {
     pub translation: Vector3
-    pub rotation:    Vector4
+    pub rotation:    Quaternion
     pub scale:       Vector3
 }
 
-fn transform_to_c(v: Transform) -> native::Transform {
-    return native::Transform{
-        translation: vector3_to_c(v.translation),
-        rotation: vector4_to_c(v.rotation),
-        scale: vector3_to_c(v.scale),
+fn transform_from_c(v: native::Transform) -> Transform {
+    let r = v.rotation
+    return Transform{
+        translation: vector3_from_c(v.translation),
+        rotation: Quaternion{ x: r.x, y: r.y, z: r.z, w: r.w },
+        scale: vector3_from_c(v.scale),
     }
 }
 
-fn transform_from_c(v: native::Transform) -> Transform {
-    return Transform{
-        translation: vector3_from_c(v.translation),
-        rotation: vector4_from_c(v.rotation),
-        scale: vector3_from_c(v.scale),
+/// The library's `BoneInfo`: a bone of a model's skeleton, as `Model::bone` reads it.
+pub struct BoneInfo {
+    /// Its name, as the file gives it: `"hand.R"`.
+    pub name: String
+    /// The bone it hangs from, `none` for a root.
+    pub parent: i32?
+}
+
+fn bone_info_from_c(v: native::BoneInfo) -> BoneInfo {
+    let mut parent: i32? = none
+    if v.parent >= 0 {
+        parent = v.parent
     }
+    return BoneInfo{ name: name_of(v.name.ptr), parent: parent }
 }
 
 /// The library's `Ray`.
