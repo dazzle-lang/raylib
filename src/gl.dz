@@ -10,13 +10,16 @@
 // error, not memory gone astray. What rlgl reads or writes in the program's memory is a slice
 // whose length is checked; what it allocates is copied into a `List` and freed.
 //
-// Left out, each for its reason: `rlglInit` and `rlglClose`, which `init_window` and
-// `close_window` call: a second `rlglInit` loses the default shader's table that raylib's
-// materials and shaders still free (twice, once each), and `rlglClose` with the window open
-// leaves every draw reaching a freed batch. `rlLoadExtensions`, which `init_window` calls with
-// GLFW's loader: another loader replaces every OpenGL function rlgl calls, and a wrong one is
-// a jump to anywhere. `rlEnableStatePointer` and `rlDisableStatePointer`, OpenGL 1.1's client
-// arrays, which do nothing on OpenGL 3.3 and ES 2, the binding's.
+// Left out, each for its reason, in the form `dz bind` reads back, so a rerun leaves them out:
+//
+// Not bound: `rlglInit`, `rlglClose`: `init_window` and `close_window` call them. A second
+// `rlglInit` loses the default shader's table that raylib's materials and shaders still free
+// (twice, once each), and `rlglClose` with the window open leaves every draw reaching a freed
+// batch.
+// Not bound: `rlLoadExtensions`: `init_window` calls it with GLFW's loader. Another loader
+// replaces every OpenGL function rlgl calls, and a wrong one is a jump to anywhere.
+// Not bound: `rlEnableStatePointer`, `rlDisableStatePointer`: OpenGL 1.1's client arrays,
+// which do nothing on OpenGL 3.3 and ES 2, the binding's.
 
 // --- Constants
 
@@ -1323,7 +1326,8 @@ pub fn gl_get_shader_locs_default() -> List<i32> {
 
 // --- Render batch management
 
-/// A draw call of a render batch, rlgl's `rlDrawCall`, as `GlRenderBatch::draw_call` copies it.
+/// The library's `rlDrawCall`, a draw call of a render batch, as `GlRenderBatch::draw_call`
+/// copies it.
 pub struct GlDrawCall {
     /// Drawing mode: a `GlDrawMode`'s value (`GlDrawMode::from_value`).
     pub mode: i32
