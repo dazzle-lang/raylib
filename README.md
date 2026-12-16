@@ -39,9 +39,11 @@ Xinerama, Xcursor and Xi ones).
 
 ## What is reviewed
 
-`dz bind` wrote the first draft from `raylib.h` (Dazzle's spec §15.2). Every function has
-been reviewed since, against raylib 6.0's source, and is safe to call: what raylib reaches
-past its memory with, the binding checks first and panics, saying why.
+`dz bind` wrote the first draft from `raylib.h`, `rlgl.h`, `raymath.h` and `rcamera.h`
+(Dazzle's spec §15.2), all of which raylib compiles into itself. Every function has been
+reviewed since, against raylib 6.0's source, and is safe to call: what raylib reaches past
+its memory with, the binding checks first and panics, saying why. Every field of raylib's
+structs that a C program reads or writes is reached through the binding too.
 
 - **`Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material`,
   `ModelAnimations` and `AudioStream` are types of this module**, each owning the library's
@@ -116,6 +118,46 @@ past its memory with, the binding checks first and panics, saying why.
   a program steers itself: `camera.yaw(angle, around_target)`, `pitch`, `roll`,
   `move_forward(distance, in_world_plane)`, `forward()`, `right()`, `view_matrix()`.
   raylib's `GetCameraUp` is `up_direction()`, since a method may not share the field `up`'s name.
+- **rlgl is `rl::gl_<name>`**, in [`src/gl.dz`](src/gl.dz): `rl::gl_push_matrix()`,
+  `rl::gl_begin(.TRIANGLES)`, `rl::gl_load_vertex_buffer(vertices[..], false)`. Its defines
+  and enums are the binding's own enums, `GlDrawMode`, `GlMatrixMode`, `GlBlendFactor`
+  among them, and where raylib's header has the same enum, `PixelFormat` or `BlendMode`,
+  that one is taken. Data goes in as a slice, whose length is the size rlgl is given or is
+  checked against what it reads, every mipmap level and cubemap face counted; pixels rlgl
+  allocates come back as a `List`. A program pushes the matrix stack 28 deep at most, 3D
+  modes counted, since rlgl writes past its 32 unchecked. `gl_set_shader` hands rlgl a copy
+  of the location table that lasts, and `GlRenderBatch` owns a render batch. Not bound:
+  `rlglInit`, `rlglClose` and `rlLoadExtensions`, which are the window's, and OpenGL 1.1's
+  client arrays, which do nothing on the OpenGL 3.3 and WebGL raylib draws with.
+- **A mesh's arrays are copies to read and slices to write**: `mesh.vertices()`,
+  `mesh.set_colors(colors[..])`, each as long as the mesh has vertices, and its indices
+  three to a triangle of them. `rl::Mesh::from_vertices(points[..])` makes a mesh of the
+  program's own, which `upload` sends to the GPU. A write to an uploaded mesh reaches the
+  GPU too, and an uploaded mesh keeps the arrays it was uploaded with.
+- **A model's meshes are views of it**, `model.mesh(i).bounding_box()` and
+  `model.mesh_mut(i).gen_tangents()`, and its materials and skeleton are read by index:
+  `model.material_map(i, .METALNESS).value`, `model.find_bone("Palm2.R")`,
+  `model.current_pose(bone)` for something held in a hand. `material.set_shader(&shader)`
+  keeps the locations as a model does. An animation's keyframes are
+  `anims.keyframe_pose(i, frame, bone)`.
+- **A font's texture and glyphs are reachable**: `font.texture()`, the font's, to filter or
+  draw, and `font.glyph(i)` and `font.rec(i)` by index, with `set_glyph` and `set_rec`.
+  `rl::Font::from_data(data, padding, pack_method)` builds a font from `FontData`, an SDF
+  one among them, and `Font::from_atlas` from an atlas of the program's.
+- **A program's own data makes raylib's values**: `rl::Image::from_colors(pixels[..], w,
+  h)`, `Image::from_data` in any `PixelFormat`, `image.data()`, `update_texture_colors`,
+  and `rl::Wave::from_samples(samples[..], rate, channels)` for a sound made by the
+  program. `Shader::load_fragment_from_memory(fs)` and the other one-stage loads leave the
+  other stage raylib's, C's `NULL`, and `shader.location_at(i)` reaches all 32 locations.
+- **A sound's and a music's stream is a view**, `music.stream()`, with its format and its
+  stream processors, so music can be given an effect.
+- **An `AutomationEventList` is edited** with `push`, `set_event`, `remove` and `clear`,
+  each event checked as `play_automation_event` checks it.
+- **What raylib 6.0 gets wrong is not inherited**: `model.is_valid()` is checked in Dazzle,
+  since raylib's `IsModelValid` reads two buffer ids past a skinned mesh's seven; a model's
+  drop frees the pose and bone matrices raylib's `UnloadModel` leaks; and a shader dropped
+  while it is drawn with ends shader mode, where `UnloadShader` leaves rlgl reading the
+  table it frees.
 - `Rectangle` and `Color` have a few methods, in [`src/vector.dz`](src/vector.dz).
 - **A C `long` is an `i64`**, which holds it on every system: it is 32 bits on Windows and
   the web, and 64 elsewhere.
