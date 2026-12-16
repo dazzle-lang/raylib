@@ -29,9 +29,10 @@ version      = "6.0"
 root         = "src"
 sources      = ["rcore.c", "rshapes.c", "rtextures.c", "rtext.c", "rmodels.c", "raudio.c"]
 include_dirs = ["."]
-# `rcamera.h` is raylib's own camera, compiled into it as raymath is, and reads raylib's
-# `Camera`, so it is read after `raylib.h`.
-import       = ["raylib.h", "rcamera.h"]
+# `rcamera.h` and `rlgl.h` are raylib's own camera and its layer over OpenGL, compiled into
+# it as raymath is (`rcore.c` defines `RCAMERA_IMPLEMENTATION` and `RLGL_IMPLEMENTATION`).
+# rcamera reads raylib's `Camera`, so both are read after `raylib.h`.
+import       = ["raylib.h", "rcamera.h", "rlgl.h"]
 # Vouches for raylib: a call that takes a pointer is safe, except these, which keep one past
 # the call: `InitWindow` and `SetWindowTitle` the title (`CORE.Window.title`, read again by
 # some backends), `SetAutomationEventList` the list it records into, and

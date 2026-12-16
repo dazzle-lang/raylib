@@ -1,0 +1,2351 @@
+// rlgl, raylib's layer over OpenGL, which raylib compiles into itself (`rcore.c` defines
+// `RLGL_IMPLEMENTATION`): `rl::gl_push_matrix()` is rlgl's `rlPushMatrix`. The prefix keeps
+// rlgl's names apart from the binding's own, `gl_begin` from `begin`, `gl_load_texture` from
+// `Texture`'s. Read against rlgl 6.0's source, at the commit `dazzle.lock` pins, 2026-12-16.
+//
+// rlgl works through what `init_window` makes and `close_window` frees, its render batch,
+// matrices and OpenGL's functions, and checks none of them, so a function that reaches them
+// needs the window open and panics without it, as the rest of the binding does. A GPU id, of
+// a texture, a buffer, a shader or a framebuffer, is a plain `u32`: a wrong one is an OpenGL
+// error, not memory gone astray. What rlgl reads or writes in the program's memory is a slice
+// whose length is checked; what it allocates is copied into a `List` and freed.
+//
+// Left out, each for its reason: `rlglInit` and `rlglClose`, which `init_window` and
+// `close_window` call: a second `rlglInit` loses the default shader's table that raylib's
+// materials and shaders still free (twice, once each), and `rlglClose` with the window open
+// leaves every draw reaching a freed batch. `rlLoadExtensions`, which `init_window` calls with
+// GLFW's loader: another loader replaces every OpenGL function rlgl calls, and a wrong one is
+// a jump to anywhere. `rlEnableStatePointer` and `rlDisableStatePointer`, OpenGL 1.1's client
+// arrays, which do nothing on OpenGL 3.3 and ES 2, the binding's.
+
+// --- Constants
+
+/// rlgl's version, its header's `RLGL_VERSION`.
+pub const GL_VERSION: const &str = "6.0"
+
+/// The draw calls a render batch holds, `RL_DEFAULT_BATCH_DRAWCALLS`.
+pub const GL_DEFAULT_BATCH_DRAWCALLS: i32 = 256
+
+/// The render batches raylib's own batch is made of, `RL_DEFAULT_BATCH_BUFFERS`.
+pub const GL_DEFAULT_BATCH_BUFFERS: i32 = 1
+
+/// The textures a batch binds besides its first, `RL_DEFAULT_BATCH_MAX_TEXTURE_UNITS`.
+pub const GL_DEFAULT_BATCH_MAX_TEXTURE_UNITS: i32 = 4
+
+/// The matrices rlgl's stack holds, `RL_MAX_MATRIX_STACK_SIZE`.
+pub const GL_MAX_MATRIX_STACK_SIZE: i32 = 32
+
+/// The locations a shader's table holds, `RL_MAX_SHADER_LOCATIONS`.
+pub const GL_MAX_SHADER_LOCATIONS: i32 = 32
+
+/// The near plane rlgl starts with, `RL_CULL_DISTANCE_NEAR`.
+pub const GL_CULL_DISTANCE_NEAR: f64 = 0.05
+
+/// The far plane rlgl starts with, `RL_CULL_DISTANCE_FAR`.
+pub const GL_CULL_DISTANCE_FAR: f64 = 4000.0
+
+/// Where rlgl's default shader takes a vertex's position,
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION: u32 = 0
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD: u32 = 1
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL: u32 = 2
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR: u32 = 3
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_TANGENT`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_TANGENT: u32 = 4
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD2`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD2: u32 = 5
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_INDICES`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_INDICES: u32 = 6
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEINDICES`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEINDICES: u32 = 7
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEWEIGHTS`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEWEIGHTS: u32 = 8
+
+/// `RL_DEFAULT_SHADER_ATTRIB_LOCATION_INSTANCETRANSFORM`.
+pub const GL_DEFAULT_SHADER_ATTRIB_LOCATION_INSTANCETRANSFORM: u32 = 9
+
+/// The names a shader's attributes and uniforms are found by when it loads,
+/// `RL_DEFAULT_SHADER_ATTRIB_NAME_POSITION` and the rest.
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_POSITION: const &str = "vertexPosition"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_TEXCOORD: const &str = "vertexTexCoord"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_NORMAL: const &str = "vertexNormal"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_COLOR: const &str = "vertexColor"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_TANGENT: const &str = "vertexTangent"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_TEXCOORD2: const &str = "vertexTexCoord2"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_BONEINDICES: const &str = "vertexBoneIndices"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_BONEWEIGHTS: const &str = "vertexBoneWeights"
+
+pub const GL_DEFAULT_SHADER_ATTRIB_NAME_INSTANCETRANSFORM: const &str = "instanceTransform"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_MVP: const &str = "mvp"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_VIEW: const &str = "matView"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_PROJECTION: const &str = "matProjection"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_MODEL: const &str = "matModel"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_NORMAL: const &str = "matNormal"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_COLOR: const &str = "colDiffuse"
+
+pub const GL_DEFAULT_SHADER_UNIFORM_NAME_BONEMATRICES: const &str = "boneMatrices"
+
+pub const GL_DEFAULT_SHADER_SAMPLER2D_NAME_TEXTURE0: const &str = "texture0"
+
+pub const GL_DEFAULT_SHADER_SAMPLER2D_NAME_TEXTURE1: const &str = "texture1"
+
+pub const GL_DEFAULT_SHADER_SAMPLER2D_NAME_TEXTURE2: const &str = "texture2"
+
+// --- Enums: rlgl's own, and its `#define`s that are a choice among values. raylib's
+// `PixelFormat`, `BlendMode`, `ShaderLocationIndex`, `ShaderUniformDataType` and
+// `ShaderAttributeDataType` are rlgl's `rlPixelFormat` and the rest, value for value, so they
+// serve rlgl too; `gl_test.dz` holds every value here to rlgl's.
+
+/// OpenGL version
+pub enum GlVersion : i32 {
+    /// Software rendering
+    SOFTWARE = 0
+    /// OpenGL 1.1
+    OPENGL_11 = 1
+    /// OpenGL 2.1 (GLSL 120)
+    OPENGL_21 = 2
+    /// OpenGL 3.3 (GLSL 330)
+    OPENGL_33 = 3
+    /// OpenGL 4.3 (using GLSL 330)
+    OPENGL_43 = 4
+    /// OpenGL ES 2.0 (GLSL 100)
+    OPENGL_ES_20 = 5
+    /// OpenGL ES 3.0 (GLSL 300 es)
+    OPENGL_ES_30 = 6
+}
+
+/// Framebuffer attachment type
+/// NOTE: By default up to 8 color channels defined, but it can be more
+pub enum GlFramebufferAttachType : i32 {
+    COLOR_CHANNEL0 = 0
+    COLOR_CHANNEL1 = 1
+    COLOR_CHANNEL2 = 2
+    COLOR_CHANNEL3 = 3
+    COLOR_CHANNEL4 = 4
+    COLOR_CHANNEL5 = 5
+    COLOR_CHANNEL6 = 6
+    COLOR_CHANNEL7 = 7
+    DEPTH = 100
+    STENCIL = 200
+}
+
+/// Framebuffer texture attachment type
+pub enum GlFramebufferAttachTextureType : i32 {
+    CUBEMAP_POSITIVE_X = 0
+    CUBEMAP_NEGATIVE_X = 1
+    CUBEMAP_POSITIVE_Y = 2
+    CUBEMAP_NEGATIVE_Y = 3
+    CUBEMAP_POSITIVE_Z = 4
+    CUBEMAP_NEGATIVE_Z = 5
+    TEXTURE2D = 100
+    RENDERBUFFER = 200
+}
+
+/// Face culling mode
+pub enum GlCullMode : i32 {
+    FRONT = 0
+    BACK = 1
+}
+
+/// How `gl_begin` joins the vertices that follow, `RL_LINES`, `RL_TRIANGLES` and `RL_QUADS`.
+pub enum GlDrawMode : i32 {
+    LINES = 0x0001
+    TRIANGLES = 0x0004
+    QUADS = 0x0007
+}
+
+/// The matrix `gl_matrix_mode` chooses, `RL_MODELVIEW` and the rest.
+pub enum GlMatrixMode : i32 {
+    MODELVIEW = 0x1700
+    PROJECTION = 0x1701
+    TEXTURE = 0x1702
+}
+
+/// A texture's wrap mode, `RL_TEXTURE_WRAP_REPEAT` and the rest, OpenGL's.
+pub enum GlTextureWrap : i32 {
+    REPEAT = 0x2901
+    CLAMP = 0x812F
+    MIRROR_REPEAT = 0x8370
+    MIRROR_CLAMP = 0x8742
+}
+
+/// A texture's filter, `RL_TEXTURE_FILTER_NEAREST` and the rest, OpenGL's: raylib's
+/// `TextureFilter` is rlgl's `rlTextureFilter`, which none of rlgl's functions take.
+pub enum GlTextureFilter : i32 {
+    NEAREST = 0x2600
+    LINEAR = 0x2601
+    MIP_NEAREST = 0x2700
+    NEAREST_MIP_LINEAR = 0x2702
+    LINEAR_MIP_NEAREST = 0x2701
+    MIP_LINEAR = 0x2703
+}
+
+/// What `gl_texture_parameters` sets, and to what: rlgl's `param` and `value`, the name
+/// (`RL_TEXTURE_WRAP_S`, `RL_TEXTURE_MAG_FILTER`, …) being the variant.
+pub union GlTextureParameter {
+    WRAP_S { wrap: GlTextureWrap }
+    WRAP_T { wrap: GlTextureWrap }
+    MAG_FILTER { filter: GlTextureFilter }
+    MIN_FILTER { filter: GlTextureFilter }
+    /// The anisotropy, 1 to the most the GPU has (`RL_TEXTURE_FILTER_ANISOTROPIC`).
+    FILTER_ANISOTROPIC { level: i32 }
+    /// The mipmap bias, in hundredths (`RL_TEXTURE_MIPMAP_BIAS_RATIO`).
+    MIPMAP_BIAS_RATIO { percent: i32 }
+}
+
+/// rlgl's `param`, the name of what is set.
+fn parameter_name(p: GlTextureParameter) -> i32 {
+    return switch p {
+        case WRAP_S { 0x2802 }
+        case WRAP_T { 0x2803 }
+        case MAG_FILTER { 0x2800 }
+        case MIN_FILTER { 0x2801 }
+        case FILTER_ANISOTROPIC { 0x3000 }
+        case MIPMAP_BIAS_RATIO { 0x4000 }
+    }
+}
+
+/// rlgl's `value`, what it is set to.
+fn parameter_value(p: GlTextureParameter) -> i32 {
+    return switch p {
+        case WRAP_S(w) { w.wrap as i32 }
+        case WRAP_T(w) { w.wrap as i32 }
+        case MAG_FILTER(f) { f.filter as i32 }
+        case MIN_FILTER(f) { f.filter as i32 }
+        case FILTER_ANISOTROPIC(a) { a.level }
+        case MIPMAP_BIAS_RATIO(b) { b.percent }
+    }
+}
+
+/// The type of each number of a vertex attribute, `RL_UNSIGNED_BYTE` and `RL_FLOAT`, and the
+/// rest OpenGL takes, which rlgl's header names in a comment: OpenGL's values.
+pub enum GlDataType : i32 {
+    BYTE = 0x1400
+    UNSIGNED_BYTE = 0x1401
+    SHORT = 0x1402
+    UNSIGNED_SHORT = 0x1403
+    INT = 0x1404
+    UNSIGNED_INT = 0x1405
+    FLOAT = 0x1406
+    DOUBLE = 0x140A
+    HALF_FLOAT = 0x140B
+    FIXED = 0x140C
+    UNSIGNED_INT_2_10_10_10_REV = 0x8368
+    UNSIGNED_INT_10F_11F_11F_REV = 0x8C3B
+    INT_2_10_10_10_REV = 0x8D9F
+}
+
+/// How a buffer's data is used, `RL_STREAM_DRAW` and the rest, OpenGL's.
+pub enum GlBufferUsage : i32 {
+    STREAM_DRAW = 0x88E0
+    STREAM_READ = 0x88E1
+    STREAM_COPY = 0x88E2
+    STATIC_DRAW = 0x88E4
+    STATIC_READ = 0x88E5
+    STATIC_COPY = 0x88E6
+    DYNAMIC_DRAW = 0x88E8
+    DYNAMIC_READ = 0x88E9
+    DYNAMIC_COPY = 0x88EA
+}
+
+/// A shader's stage, `RL_FRAGMENT_SHADER` and the rest, OpenGL's.
+pub enum GlShaderType : i32 {
+    FRAGMENT = 0x8B30
+    VERTEX = 0x8B31
+    COMPUTE = 0x91B9
+}
+
+/// A blending factor, `RL_ZERO` to `RL_ONE_MINUS_CONSTANT_ALPHA`, OpenGL's.
+pub enum GlBlendFactor : i32 {
+    ZERO = 0
+    ONE = 1
+    SRC_COLOR = 0x0300
+    ONE_MINUS_SRC_COLOR = 0x0301
+    SRC_ALPHA = 0x0302
+    ONE_MINUS_SRC_ALPHA = 0x0303
+    DST_ALPHA = 0x0304
+    ONE_MINUS_DST_ALPHA = 0x0305
+    DST_COLOR = 0x0306
+    ONE_MINUS_DST_COLOR = 0x0307
+    SRC_ALPHA_SATURATE = 0x0308
+    CONSTANT_COLOR = 0x8001
+    ONE_MINUS_CONSTANT_COLOR = 0x8002
+    CONSTANT_ALPHA = 0x8003
+    ONE_MINUS_CONSTANT_ALPHA = 0x8004
+}
+
+/// A blending equation, `RL_FUNC_ADD` and the rest, OpenGL's. rlgl's `RL_BLEND_EQUATION`,
+/// `RL_BLEND_SRC_RGB` and the like are the names OpenGL is asked its blending by, which no
+/// function of rlgl takes.
+pub enum GlBlendEquation : i32 {
+    FUNC_ADD = 0x8006
+    MIN = 0x8007
+    MAX = 0x8008
+    FUNC_SUBTRACT = 0x800A
+    FUNC_REVERSE_SUBTRACT = 0x800B
+}
+
+/// What `gl_bind_framebuffer` binds to, `RL_READ_FRAMEBUFFER` and `RL_DRAW_FRAMEBUFFER`, and
+/// OpenGL's `GL_FRAMEBUFFER`, both at once.
+pub enum GlFramebufferTarget : i32 {
+    READ_FRAMEBUFFER = 0x8CA8
+    DRAW_FRAMEBUFFER = 0x8CA9
+    FRAMEBUFFER = 0x8D40
+}
+
+/// The buffers `gl_blit_framebuffer` copies, OpenGL's `GL_COLOR_BUFFER_BIT` and the rest.
+#[flags]
+pub enum GlBufferMask : i32 {
+    DEPTH = 0x0100
+    STENCIL = 0x0400
+    COLOR = 0x4000
+}
+
+// --- What rlgl reads unchecked
+
+/// rlgl's matrix stack, `RL_MAX_MATRIX_STACK_SIZE` matrices, which `rlPushMatrix` writes past
+/// unchecked. rlgl keeps its count to itself, so the binding counts the program's own pushes
+/// and leaves 4 for raylib's: 3D mode keeps one, and a draw that moves what it draws one more.
+static GL_PUSHED: i32 = 0
+
+const GL_PUSH_LIMIT: i32 = 28
+
+/// The render batch the program made active, whose memory rlgl keeps the address of.
+static GL_ACTIVE_BATCH: ^mut native::rlRenderBatch = null
+
+/// The bytes rlgl's `rlGetPixelDataSize` gives `width` by `height` pixels of `format`: a
+/// compressed format in whole 4x4 blocks, where raylib's `GetPixelDataSize` rounds down.
+fn gl_pixel_bytes(width: i32, height: i32, format: i32) -> i64 {
+    let w = width as i64
+    let h = height as i64
+    let blocks = (w + 3) / 4 * ((h + 3) / 4)
+    return switch format {
+        case 1 { w * h }
+        case 2, 3, 5, 6, 11 { w * h * 2 }
+        case 4 { w * h * 3 }
+        case 7, 8 { w * h * 4 }
+        case 12 { w * h * 6 }
+        case 13 { w * h * 8 }
+        case 9 { w * h * 12 }
+        case 10 { w * h * 16 }
+        case 14, 15, 18, 19, 21, 22 { blocks * 8 }
+        case 16, 17, 20, 23 { blocks * 16 }
+        case 24 { blocks * 4 }
+        default { 0 }
+    }
+}
+
+/// The bytes rlgl reads for `mipmaps` levels of `faces` faces each, the first `width` by
+/// `height`, each next one half as wide and high, 1 at least: `rlLoadTexture`'s loop, and
+/// `rlLoadTextureCubemap`'s.
+fn gl_mipmap_bytes(width: i32, height: i32, format: i32, mipmaps: i32, faces: i64) -> i64 {
+    let mut w = width
+    let mut h = height
+    let mut total: i64 = 0
+    for _ in 0..mipmaps {
+        total += faces * gl_pixel_bytes(w, h, format)
+        w = if w / 2 < 1 {
+            1
+        } else {
+            w / 2
+        }
+        h = if h / 2 < 1 {
+            1
+        } else {
+            h / 2
+        }
+    }
+    return total
+}
+
+/// A level count rlgl loops over: each level is read, and OpenGL has 32 at most.
+fn mipmap_count(mipmaps: i32) {
+    if mipmaps < 1 || mipmaps > 32 {
+        panic!("a texture has 1 to 32 mipmap levels")
+    }
+}
+
+/// `data` holds the `need` bytes rlgl reads, or is empty, which is rlgl's null: nothing read.
+fn bytes_or_null(data: &[]u8, need: i64) -> ^void in data@* {
+    if data.len == 0 {
+        return null
+    }
+    if (data.len as i64) < need {
+        panic!("too few bytes for what rlgl reads")
+    }
+    return unsafe {
+        data.ptr as ^void
+    }
+}
+
+/// The bytes of `data`, which rlgl takes as an `int`.
+fn byte_count<T>(data: &[]T) -> i32 {
+    return count(data.len * T::size)
+}
+
+/// `data`'s first byte, or null, rlgl's nothing, where it is empty.
+fn data_ptr<T>(data: &[]T) -> ^void in data@* {
+    if data.len == 0 {
+        return null
+    }
+    return unsafe {
+        data.ptr as ^void
+    }
+}
+
+/// The two eyes of rlgl's stereo matrices, which it indexes unchecked.
+fn eye_at(eye: i32) {
+    if eye < 0 || eye > 1 {
+        panic!("rlgl renders two eyes, 0 and 1")
+    }
+}
+
+/// The version rlgl was built for, as `rlGetVersion` gives it.
+fn version_of(v: i32) -> GlVersion {
+    return GlVersion::from_value(v as i64) or GlVersion::SOFTWARE
+}
+
+// --- Matrix operations
+
+/// Choose the current matrix to be transformed
+///
+/// The library's `rlMatrixMode`: `void rlMatrixMode(int mode)`.
+#[main_thread]
+pub fn gl_matrix_mode(mode: GlMatrixMode) {
+    native::rlMatrixMode(mode as i32)
+}
+
+/// Push the current matrix to stack
+///
+/// The library's `rlPushMatrix`: `void rlPushMatrix(void)`.
+/// A panic past 28 pushes not yet popped: rlgl's stack holds 32 and checks none, and raylib's
+/// 3D mode and its own draws take the rest.
+#[main_thread]
+pub fn gl_push_matrix() {
+    window()
+    if GL_PUSHED >= GL_PUSH_LIMIT {
+        panic!("rlgl's matrix stack is full: a program pushes 28 deep at most")
+    }
+    GL_PUSHED += 1
+    native::rlPushMatrix()
+}
+
+/// Pop latest inserted matrix from stack
+///
+/// The library's `rlPopMatrix`: `void rlPopMatrix(void)`.
+#[main_thread]
+pub fn gl_pop_matrix() {
+    window()
+    if GL_PUSHED > 0 {
+        GL_PUSHED -= 1
+    }
+    native::rlPopMatrix()
+}
+
+/// Reset current matrix to identity matrix
+///
+/// The library's `rlLoadIdentity`: `void rlLoadIdentity(void)`.
+#[main_thread]
+pub fn gl_load_identity() {
+    window()
+    native::rlLoadIdentity()
+}
+
+/// Multiply the current matrix by a translation matrix
+///
+/// The library's `rlTranslatef`: `void rlTranslatef(float x, float y, float z)`.
+#[main_thread]
+pub fn gl_translatef(x: f32, y: f32, z: f32) {
+    window()
+    native::rlTranslatef(x, y, z)
+}
+
+/// Multiply the current matrix by a rotation matrix
+///
+/// The library's `rlRotatef`: `void rlRotatef(float angle, float x, float y, float z)`.
+/// `angle` is in degrees.
+#[main_thread]
+pub fn gl_rotatef(angle: f32, x: f32, y: f32, z: f32) {
+    window()
+    native::rlRotatef(angle, x, y, z)
+}
+
+/// Multiply the current matrix by a scaling matrix
+///
+/// The library's `rlScalef`: `void rlScalef(float x, float y, float z)`.
+#[main_thread]
+pub fn gl_scalef(x: f32, y: f32, z: f32) {
+    window()
+    native::rlScalef(x, y, z)
+}
+
+/// Multiply the current matrix by another matrix
+///
+/// The library's `rlMultMatrixf`: `void rlMultMatrixf(const float *matf)`.
+/// rlgl's 16 floats are the matrix's `m0` to `m15`.
+#[main_thread]
+pub fn gl_mult_matrixf(mat: Matrix) {
+    window()
+    let m = mat
+    let floats: [16]f32 = [
+        m.m0,
+        m.m1,
+        m.m2,
+        m.m3,
+        m.m4,
+        m.m5,
+        m.m6,
+        m.m7,
+        m.m8,
+        m.m9,
+        m.m10,
+        m.m11,
+        m.m12,
+        m.m13,
+        m.m14,
+        m.m15,
+    ]
+    native::rlMultMatrixf(floats[..].ptr)
+}
+
+/// The library's `rlFrustum`: `void rlFrustum(double left, double right, double bottom, double top, double znear, double zfar)`.
+/// Multiply the current matrix by a perspective matrix.
+#[main_thread]
+pub fn gl_frustum(left: f64, right: f64, bottom: f64, top: f64, znear: f64, zfar: f64) {
+    window()
+    native::rlFrustum(left, right, bottom, top, znear, zfar)
+}
+
+/// The library's `rlOrtho`: `void rlOrtho(double left, double right, double bottom, double top, double znear, double zfar)`.
+/// Multiply the current matrix by an orthographic matrix.
+#[main_thread]
+pub fn gl_ortho(left: f64, right: f64, bottom: f64, top: f64, znear: f64, zfar: f64) {
+    window()
+    native::rlOrtho(left, right, bottom, top, znear, zfar)
+}
+
+/// Set the viewport area
+///
+/// The library's `rlViewport`: `void rlViewport(int x, int y, int width, int height)`.
+#[main_thread]
+pub fn gl_viewport(x: i32, y: i32, width: i32, height: i32) {
+    window()
+    native::rlViewport(x, y, width, height)
+}
+
+/// Set clip planes distances
+///
+/// The library's `rlSetClipPlanes`: `void rlSetClipPlanes(double nearPlane, double farPlane)`.
+#[main_thread]
+pub fn gl_set_clip_planes(near_plane: f64, far_plane: f64) {
+    native::rlSetClipPlanes(near_plane, far_plane)
+}
+
+/// Get cull plane distance near
+///
+/// The library's `rlGetCullDistanceNear`: `double rlGetCullDistanceNear(void)`.
+#[main_thread]
+pub fn gl_get_cull_distance_near() -> f64 {
+    return native::rlGetCullDistanceNear()
+}
+
+/// Get cull plane distance far
+///
+/// The library's `rlGetCullDistanceFar`: `double rlGetCullDistanceFar(void)`.
+#[main_thread]
+pub fn gl_get_cull_distance_far() -> f64 {
+    return native::rlGetCullDistanceFar()
+}
+
+// --- Vertex level operations
+
+/// Initialize drawing mode (how to organize vertex)
+///
+/// The library's `rlBegin`: `void rlBegin(int mode)`.
+#[main_thread]
+pub fn gl_begin(mode: GlDrawMode) {
+    window()
+    native::rlBegin(mode as i32)
+}
+
+/// Finish vertex providing
+///
+/// The library's `rlEnd`: `void rlEnd(void)`.
+#[main_thread]
+pub fn gl_end() {
+    window()
+    native::rlEnd()
+}
+
+/// Define one vertex (position) - 2 int
+///
+/// The library's `rlVertex2i`: `void rlVertex2i(int x, int y)`.
+#[main_thread]
+pub fn gl_vertex2i(x: i32, y: i32) {
+    window()
+    native::rlVertex2i(x, y)
+}
+
+/// Define one vertex (position) - 2 float
+///
+/// The library's `rlVertex2f`: `void rlVertex2f(float x, float y)`.
+#[main_thread]
+pub fn gl_vertex2f(x: f32, y: f32) {
+    window()
+    native::rlVertex2f(x, y)
+}
+
+/// Define one vertex (position) - 3 float
+///
+/// The library's `rlVertex3f`: `void rlVertex3f(float x, float y, float z)`.
+#[main_thread]
+pub fn gl_vertex3f(x: f32, y: f32, z: f32) {
+    window()
+    native::rlVertex3f(x, y, z)
+}
+
+/// Define one vertex (texture coordinate) - 2 float
+///
+/// The library's `rlTexCoord2f`: `void rlTexCoord2f(float x, float y)`.
+#[main_thread]
+pub fn gl_tex_coord2f(x: f32, y: f32) {
+    native::rlTexCoord2f(x, y)
+}
+
+/// Define one vertex (normal) - 3 float
+///
+/// The library's `rlNormal3f`: `void rlNormal3f(float x, float y, float z)`.
+#[main_thread]
+pub fn gl_normal3f(x: f32, y: f32, z: f32) {
+    native::rlNormal3f(x, y, z)
+}
+
+/// Define one vertex (color) - 4 byte
+///
+/// The library's `rlColor4ub`: `void rlColor4ub(unsigned char r, unsigned char g, unsigned char b, unsigned char a)`.
+#[main_thread]
+pub fn gl_color4ub(r: u8, g: u8, b: u8, a: u8) {
+    native::rlColor4ub(r, g, b, a)
+}
+
+/// Define one vertex (color) - 3 float
+///
+/// The library's `rlColor3f`: `void rlColor3f(float x, float y, float z)`.
+#[main_thread]
+pub fn gl_color3f(x: f32, y: f32, z: f32) {
+    native::rlColor3f(x, y, z)
+}
+
+/// Define one vertex (color) - 4 float
+///
+/// The library's `rlColor4f`: `void rlColor4f(float x, float y, float z, float w)`.
+#[main_thread]
+pub fn gl_color4f(x: f32, y: f32, z: f32, w: f32) {
+    native::rlColor4f(x, y, z, w)
+}
+
+// --- Vertex buffers state
+
+/// Enable vertex array (VAO, if supported)
+///
+/// The library's `rlEnableVertexArray`: `bool rlEnableVertexArray(unsigned int vaoId)`.
+#[main_thread]
+pub fn gl_enable_vertex_array(vao_id: u32) -> bool {
+    window()
+    return native::rlEnableVertexArray(vao_id)
+}
+
+/// Disable vertex array (VAO, if supported)
+///
+/// The library's `rlDisableVertexArray`: `void rlDisableVertexArray(void)`.
+#[main_thread]
+pub fn gl_disable_vertex_array() {
+    window()
+    native::rlDisableVertexArray()
+}
+
+/// Enable vertex buffer (VBO)
+///
+/// The library's `rlEnableVertexBuffer`: `void rlEnableVertexBuffer(unsigned int id)`.
+#[main_thread]
+pub fn gl_enable_vertex_buffer(id: u32) {
+    window()
+    native::rlEnableVertexBuffer(id)
+}
+
+/// Disable vertex buffer (VBO)
+///
+/// The library's `rlDisableVertexBuffer`: `void rlDisableVertexBuffer(void)`.
+#[main_thread]
+pub fn gl_disable_vertex_buffer() {
+    window()
+    native::rlDisableVertexBuffer()
+}
+
+/// Enable vertex buffer element (VBO element)
+///
+/// The library's `rlEnableVertexBufferElement`: `void rlEnableVertexBufferElement(unsigned int id)`.
+#[main_thread]
+pub fn gl_enable_vertex_buffer_element(id: u32) {
+    window()
+    native::rlEnableVertexBufferElement(id)
+}
+
+/// Disable vertex buffer element (VBO element)
+///
+/// The library's `rlDisableVertexBufferElement`: `void rlDisableVertexBufferElement(void)`.
+#[main_thread]
+pub fn gl_disable_vertex_buffer_element() {
+    window()
+    native::rlDisableVertexBufferElement()
+}
+
+/// Enable vertex attribute index
+///
+/// The library's `rlEnableVertexAttribute`: `void rlEnableVertexAttribute(unsigned int index)`.
+#[main_thread]
+pub fn gl_enable_vertex_attribute(index: u32) {
+    window()
+    native::rlEnableVertexAttribute(index)
+}
+
+/// Disable vertex attribute index
+///
+/// The library's `rlDisableVertexAttribute`: `void rlDisableVertexAttribute(unsigned int index)`.
+#[main_thread]
+pub fn gl_disable_vertex_attribute(index: u32) {
+    window()
+    native::rlDisableVertexAttribute(index)
+}
+
+// --- Textures state
+
+/// Select and active a texture slot
+///
+/// The library's `rlActiveTextureSlot`: `void rlActiveTextureSlot(int slot)`.
+#[main_thread]
+pub fn gl_active_texture_slot(slot: i32) {
+    window()
+    native::rlActiveTextureSlot(slot)
+}
+
+/// Enable texture
+///
+/// The library's `rlEnableTexture`: `void rlEnableTexture(unsigned int id)`.
+#[main_thread]
+pub fn gl_enable_texture(id: u32) {
+    window()
+    native::rlEnableTexture(id)
+}
+
+/// Disable texture
+///
+/// The library's `rlDisableTexture`: `void rlDisableTexture(void)`.
+#[main_thread]
+pub fn gl_disable_texture() {
+    window()
+    native::rlDisableTexture()
+}
+
+/// Enable texture cubemap
+///
+/// The library's `rlEnableTextureCubemap`: `void rlEnableTextureCubemap(unsigned int id)`.
+#[main_thread]
+pub fn gl_enable_texture_cubemap(id: u32) {
+    window()
+    native::rlEnableTextureCubemap(id)
+}
+
+/// Disable texture cubemap
+///
+/// The library's `rlDisableTextureCubemap`: `void rlDisableTextureCubemap(void)`.
+#[main_thread]
+pub fn gl_disable_texture_cubemap() {
+    window()
+    native::rlDisableTextureCubemap()
+}
+
+/// Set texture parameters (filter, wrap)
+///
+/// The library's `rlTextureParameters`: `void rlTextureParameters(unsigned int id, int param, int value)`.
+/// `rl::gl_texture_parameters(id, .WRAP_S{ wrap: .CLAMP })`.
+#[main_thread]
+pub fn gl_texture_parameters(id: u32, param: GlTextureParameter) {
+    window()
+    native::rlTextureParameters(id, parameter_name(param), parameter_value(param))
+}
+
+/// Set cubemap parameters (filter, wrap)
+///
+/// The library's `rlCubemapParameters`: `void rlCubemapParameters(unsigned int id, int param, int value)`.
+#[main_thread]
+pub fn gl_cubemap_parameters(id: u32, param: GlTextureParameter) {
+    window()
+    native::rlCubemapParameters(id, parameter_name(param), parameter_value(param))
+}
+
+// --- Shader state
+
+/// Enable shader program
+///
+/// The library's `rlEnableShader`: `void rlEnableShader(unsigned int id)`.
+#[main_thread]
+pub fn gl_enable_shader(id: u32) {
+    window()
+    native::rlEnableShader(id)
+}
+
+/// Disable shader program
+///
+/// The library's `rlDisableShader`: `void rlDisableShader(void)`.
+#[main_thread]
+pub fn gl_disable_shader() {
+    window()
+    native::rlDisableShader()
+}
+
+// --- Framebuffer state
+
+/// Enable render texture (fbo)
+///
+/// The library's `rlEnableFramebuffer`: `void rlEnableFramebuffer(unsigned int id)`.
+#[main_thread]
+pub fn gl_enable_framebuffer(id: u32) {
+    window()
+    native::rlEnableFramebuffer(id)
+}
+
+/// Disable render texture (fbo), return to default framebuffer
+///
+/// The library's `rlDisableFramebuffer`: `void rlDisableFramebuffer(void)`.
+#[main_thread]
+pub fn gl_disable_framebuffer() {
+    window()
+    native::rlDisableFramebuffer()
+}
+
+/// Get the currently active render texture (fbo), 0 for default framebuffer
+///
+/// The library's `rlGetActiveFramebuffer`: `unsigned int rlGetActiveFramebuffer(void)`.
+#[main_thread]
+pub fn gl_get_active_framebuffer() -> u32 {
+    window()
+    return native::rlGetActiveFramebuffer()
+}
+
+/// Activate multiple draw color buffers
+///
+/// The library's `rlActiveDrawBuffers`: `void rlActiveDrawBuffers(int count)`.
+/// rlgl takes 1 to 8, and logs a warning for another count.
+#[main_thread]
+pub fn gl_active_draw_buffers(count: i32) {
+    window()
+    native::rlActiveDrawBuffers(count)
+}
+
+/// Blit active framebuffer to main framebuffer
+///
+/// The library's `rlBlitFramebuffer`: `void rlBlitFramebuffer(int srcX, int srcY, int srcWidth, int srcHeight, int dstX, int dstY, int dstWidth, int dstHeight, int bufferMask)`.
+#[main_thread]
+pub fn gl_blit_framebuffer(
+    src_x: i32,
+    src_y: i32,
+    src_width: i32,
+    src_height: i32,
+    dst_x: i32,
+    dst_y: i32,
+    dst_width: i32,
+    dst_height: i32,
+    buffer_mask: GlBufferMask
+) {
+    window()
+    native::rlBlitFramebuffer(src_x, src_y, src_width, src_height, dst_x, dst_y, dst_width, dst_height, buffer_mask as i32)
+}
+
+/// Bind framebuffer (FBO)
+///
+/// The library's `rlBindFramebuffer`: `void rlBindFramebuffer(unsigned int target, unsigned int framebuffer)`.
+#[main_thread]
+pub fn gl_bind_framebuffer(target: GlFramebufferTarget, framebuffer: u32) {
+    window()
+    native::rlBindFramebuffer(target as u32, framebuffer)
+}
+
+// --- General render state
+
+/// Enable color blending
+///
+/// The library's `rlEnableColorBlend`: `void rlEnableColorBlend(void)`.
+#[main_thread]
+pub fn gl_enable_color_blend() {
+    window()
+    native::rlEnableColorBlend()
+}
+
+/// Disable color blending
+///
+/// The library's `rlDisableColorBlend`: `void rlDisableColorBlend(void)`.
+#[main_thread]
+pub fn gl_disable_color_blend() {
+    window()
+    native::rlDisableColorBlend()
+}
+
+/// Enable depth test
+///
+/// The library's `rlEnableDepthTest`: `void rlEnableDepthTest(void)`.
+#[main_thread]
+pub fn gl_enable_depth_test() {
+    window()
+    native::rlEnableDepthTest()
+}
+
+/// Disable depth test
+///
+/// The library's `rlDisableDepthTest`: `void rlDisableDepthTest(void)`.
+#[main_thread]
+pub fn gl_disable_depth_test() {
+    window()
+    native::rlDisableDepthTest()
+}
+
+/// Enable depth write
+///
+/// The library's `rlEnableDepthMask`: `void rlEnableDepthMask(void)`.
+#[main_thread]
+pub fn gl_enable_depth_mask() {
+    window()
+    native::rlEnableDepthMask()
+}
+
+/// Disable depth write
+///
+/// The library's `rlDisableDepthMask`: `void rlDisableDepthMask(void)`.
+#[main_thread]
+pub fn gl_disable_depth_mask() {
+    window()
+    native::rlDisableDepthMask()
+}
+
+/// Enable backface culling
+///
+/// The library's `rlEnableBackfaceCulling`: `void rlEnableBackfaceCulling(void)`.
+#[main_thread]
+pub fn gl_enable_backface_culling() {
+    window()
+    native::rlEnableBackfaceCulling()
+}
+
+/// Disable backface culling
+///
+/// The library's `rlDisableBackfaceCulling`: `void rlDisableBackfaceCulling(void)`.
+#[main_thread]
+pub fn gl_disable_backface_culling() {
+    window()
+    native::rlDisableBackfaceCulling()
+}
+
+/// Color mask control
+///
+/// The library's `rlColorMask`: `void rlColorMask(bool r, bool g, bool b, bool a)`.
+#[main_thread]
+pub fn gl_color_mask(r: bool, g: bool, b: bool, a: bool) {
+    window()
+    native::rlColorMask(r, g, b, a)
+}
+
+/// Set face culling mode
+///
+/// The library's `rlSetCullFace`: `void rlSetCullFace(int mode)`.
+#[main_thread]
+pub fn gl_set_cull_face(mode: GlCullMode) {
+    window()
+    native::rlSetCullFace(mode as i32)
+}
+
+/// Enable scissor test
+///
+/// The library's `rlEnableScissorTest`: `void rlEnableScissorTest(void)`.
+#[main_thread]
+pub fn gl_enable_scissor_test() {
+    window()
+    native::rlEnableScissorTest()
+}
+
+/// Disable scissor test
+///
+/// The library's `rlDisableScissorTest`: `void rlDisableScissorTest(void)`.
+#[main_thread]
+pub fn gl_disable_scissor_test() {
+    window()
+    native::rlDisableScissorTest()
+}
+
+/// Scissor test
+///
+/// The library's `rlScissor`: `void rlScissor(int x, int y, int width, int height)`.
+#[main_thread]
+pub fn gl_scissor(x: i32, y: i32, width: i32, height: i32) {
+    window()
+    native::rlScissor(x, y, width, height)
+}
+
+/// Enable point mode
+///
+/// The library's `rlEnablePointMode`: `void rlEnablePointMode(void)`.
+#[main_thread]
+pub fn gl_enable_point_mode() {
+    window()
+    native::rlEnablePointMode()
+}
+
+/// Disable point mode
+///
+/// The library's `rlDisablePointMode`: `void rlDisablePointMode(void)`.
+#[main_thread]
+pub fn gl_disable_point_mode() {
+    window()
+    native::rlDisablePointMode()
+}
+
+/// Set the point drawing size
+///
+/// The library's `rlSetPointSize`: `void rlSetPointSize(float size)`.
+#[main_thread]
+pub fn gl_set_point_size(size: f32) {
+    window()
+    native::rlSetPointSize(size)
+}
+
+/// Get the point drawing size
+///
+/// The library's `rlGetPointSize`: `float rlGetPointSize(void)`.
+#[main_thread]
+pub fn gl_get_point_size() -> f32 {
+    window()
+    return native::rlGetPointSize()
+}
+
+/// Enable wire mode
+///
+/// The library's `rlEnableWireMode`: `void rlEnableWireMode(void)`.
+#[main_thread]
+pub fn gl_enable_wire_mode() {
+    window()
+    native::rlEnableWireMode()
+}
+
+/// Disable wire mode
+///
+/// The library's `rlDisableWireMode`: `void rlDisableWireMode(void)`.
+#[main_thread]
+pub fn gl_disable_wire_mode() {
+    window()
+    native::rlDisableWireMode()
+}
+
+/// Set the line drawing width
+///
+/// The library's `rlSetLineWidth`: `void rlSetLineWidth(float width)`.
+#[main_thread]
+pub fn gl_set_line_width(width: f32) {
+    window()
+    native::rlSetLineWidth(width)
+}
+
+/// Get the line drawing width
+///
+/// The library's `rlGetLineWidth`: `float rlGetLineWidth(void)`.
+#[main_thread]
+pub fn gl_get_line_width() -> f32 {
+    window()
+    return native::rlGetLineWidth()
+}
+
+/// Enable line aliasing
+///
+/// The library's `rlEnableSmoothLines`: `void rlEnableSmoothLines(void)`.
+#[main_thread]
+pub fn gl_enable_smooth_lines() {
+    window()
+    native::rlEnableSmoothLines()
+}
+
+/// Disable line aliasing
+///
+/// The library's `rlDisableSmoothLines`: `void rlDisableSmoothLines(void)`.
+#[main_thread]
+pub fn gl_disable_smooth_lines() {
+    window()
+    native::rlDisableSmoothLines()
+}
+
+/// Enable stereo rendering
+///
+/// The library's `rlEnableStereoRender`: `void rlEnableStereoRender(void)`.
+#[main_thread]
+pub fn gl_enable_stereo_render() {
+    native::rlEnableStereoRender()
+}
+
+/// Disable stereo rendering
+///
+/// The library's `rlDisableStereoRender`: `void rlDisableStereoRender(void)`.
+#[main_thread]
+pub fn gl_disable_stereo_render() {
+    native::rlDisableStereoRender()
+}
+
+/// Check if stereo render is enabled
+///
+/// The library's `rlIsStereoRenderEnabled`: `bool rlIsStereoRenderEnabled(void)`.
+#[main_thread]
+pub fn gl_is_stereo_render_enabled() -> bool {
+    return native::rlIsStereoRenderEnabled()
+}
+
+/// Clear color buffer with color
+///
+/// The library's `rlClearColor`: `void rlClearColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a)`.
+#[main_thread]
+pub fn gl_clear_color(r: u8, g: u8, b: u8, a: u8) {
+    window()
+    native::rlClearColor(r, g, b, a)
+}
+
+/// Clear used screen buffers (color and depth)
+///
+/// The library's `rlClearScreenBuffers`: `void rlClearScreenBuffers(void)`.
+#[main_thread]
+pub fn gl_clear_screen_buffers() {
+    window()
+    native::rlClearScreenBuffers()
+}
+
+/// Check and log OpenGL error codes
+///
+/// The library's `rlCheckErrors`: `void rlCheckErrors(void)`.
+#[main_thread]
+pub fn gl_check_errors() {
+    window()
+    native::rlCheckErrors()
+}
+
+/// Set blending mode
+///
+/// The library's `rlSetBlendMode`: `void rlSetBlendMode(int mode)`.
+#[main_thread]
+pub fn gl_set_blend_mode(mode: BlendMode) {
+    window()
+    native::rlSetBlendMode(mode as i32)
+}
+
+/// Set blending mode factor and equation (using OpenGL factors)
+///
+/// The library's `rlSetBlendFactors`: `void rlSetBlendFactors(int glSrcFactor, int glDstFactor, int glEquation)`.
+/// What `.CUSTOM` blends with, from the next `gl_set_blend_mode(.CUSTOM)`.
+#[main_thread]
+pub fn gl_set_blend_factors(
+    gl_src_factor: GlBlendFactor,
+    gl_dst_factor: GlBlendFactor,
+    gl_equation: GlBlendEquation
+) {
+    native::rlSetBlendFactors(gl_src_factor as i32, gl_dst_factor as i32, gl_equation as i32)
+}
+
+/// Set blending mode factors and equations separately (using OpenGL factors)
+///
+/// The library's `rlSetBlendFactorsSeparate`: `void rlSetBlendFactorsSeparate(int glSrcRGB, int glDstRGB, int glSrcAlpha, int glDstAlpha, int glEqRGB, int glEqAlpha)`.
+/// What `.CUSTOM_SEPARATE` blends with, from the next `gl_set_blend_mode(.CUSTOM_SEPARATE)`.
+#[main_thread]
+pub fn gl_set_blend_factors_separate(
+    gl_src_rgb: GlBlendFactor,
+    gl_dst_rgb: GlBlendFactor,
+    gl_src_alpha: GlBlendFactor,
+    gl_dst_alpha: GlBlendFactor,
+    gl_eq_rgb: GlBlendEquation,
+    gl_eq_alpha: GlBlendEquation
+) {
+    native::rlSetBlendFactorsSeparate(gl_src_rgb as i32, gl_dst_rgb as i32, gl_src_alpha as i32, gl_dst_alpha as i32, gl_eq_rgb as i32, gl_eq_alpha as i32)
+}
+
+// --- rlgl functionality
+
+/// Get OpenGL procedure address
+///
+/// The library's `rlGetProcAddress`: `void *rlGetProcAddress(const char *procName)`.
+/// An OpenGL function's address, as the window's loader (GLFW's) has it, for a program's own
+/// C or for a cast to a function type and a call in `unsafe`: null for a name it does not
+/// know, and with no window open.
+#[main_thread]
+pub fn gl_get_proc_address(proc_name: &cstr) -> ^mut void in proc_name@* {
+    if !native::IsWindowReady() {
+        return null
+    }
+    // The address is the loader's, and lives as long as the window: the tie to the name is the
+    // one a signature with a view input must say.
+    return unsafe {
+        native::rlGetProcAddress(proc_name)
+    }
+}
+
+/// Get current OpenGL version
+///
+/// The library's `rlGetVersion`: `int rlGetVersion(void)`.
+/// The version rlgl was built for, which is always one of `GlVersion`'s.
+#[main_thread]
+pub fn gl_get_version() -> GlVersion {
+    return version_of(native::rlGetVersion())
+}
+
+/// Set current framebuffer width
+///
+/// The library's `rlSetFramebufferWidth`: `void rlSetFramebufferWidth(int width)`.
+#[main_thread]
+pub fn gl_set_framebuffer_width(width: i32) {
+    native::rlSetFramebufferWidth(width)
+}
+
+/// Get default framebuffer width
+///
+/// The library's `rlGetFramebufferWidth`: `int rlGetFramebufferWidth(void)`.
+#[main_thread]
+pub fn gl_get_framebuffer_width() -> i32 {
+    return native::rlGetFramebufferWidth()
+}
+
+/// Set current framebuffer height
+///
+/// The library's `rlSetFramebufferHeight`: `void rlSetFramebufferHeight(int height)`.
+#[main_thread]
+pub fn gl_set_framebuffer_height(height: i32) {
+    native::rlSetFramebufferHeight(height)
+}
+
+/// Get default framebuffer height
+///
+/// The library's `rlGetFramebufferHeight`: `int rlGetFramebufferHeight(void)`.
+#[main_thread]
+pub fn gl_get_framebuffer_height() -> i32 {
+    return native::rlGetFramebufferHeight()
+}
+
+/// Get default texture id
+///
+/// The library's `rlGetTextureIdDefault`: `unsigned int rlGetTextureIdDefault(void)`.
+#[main_thread]
+pub fn gl_get_texture_id_default() -> u32 {
+    return native::rlGetTextureIdDefault()
+}
+
+/// Get default shader id
+///
+/// The library's `rlGetShaderIdDefault`: `unsigned int rlGetShaderIdDefault(void)`.
+#[main_thread]
+pub fn gl_get_shader_id_default() -> u32 {
+    return native::rlGetShaderIdDefault()
+}
+
+/// Get default shader locations
+///
+/// The library's `rlGetShaderLocsDefault`: `int *rlGetShaderLocsDefault(void)`.
+/// A copy of the default shader's location table, `GL_MAX_SHADER_LOCATIONS` of them, indexed
+/// by `ShaderLocationIndex`: empty with no window open. The table is raylib's, which every
+/// default draw reads, so the binding changes it nowhere.
+#[main_thread]
+pub fn gl_get_shader_locs_default() -> List<i32> {
+    let mut out = List<i32>()
+    if !native::IsWindowReady() {
+        return out
+    }
+    let p = native::rlGetShaderLocsDefault()
+    if p == null {
+        return out
+    }
+    unsafe {
+        for loc in p[0..GL_MAX_SHADER_LOCATIONS as usize] {
+            out.push(loc)
+        }
+    }
+    return out
+}
+
+// --- Render batch management
+
+/// A draw call of a render batch, rlgl's `rlDrawCall`, as `GlRenderBatch::draw_call` copies it.
+pub struct GlDrawCall {
+    /// Drawing mode: a `GlDrawMode`'s value (`GlDrawMode::from_value`).
+    pub mode: i32
+    /// Number of vertex of the draw
+    pub vertex_count: i32
+    /// Number of vertex required for index alignment (LINES, TRIANGLES)
+    pub vertex_alignment: i32
+    /// Texture id to be used on the draw
+    pub texture_id: u32
+}
+
+/// A render batch of rlgl's, its vertex buffers in memory and on the GPU, freed when it goes out
+/// of scope (`rlUnloadRenderBatch`). rlgl draws into raylib's own batch unless the program
+/// makes one of these active, and keeps where it is while it is: one freed while active hands
+/// rlgl raylib's back first.
+///
+/// Once `close_window` has run it is not freed: the window's context, which held it, is gone.
+pub struct GlRenderBatch {
+    m: ^mut native::rlRenderBatch
+}
+
+impl GlRenderBatch {
+    /// Load a render batch system
+    ///
+    /// The library's `rlLoadRenderBatch`: `rlRenderBatch rlLoadRenderBatch(int numBuffers, int bufferElements)`.
+    /// `num_buffers` vertex buffers, 1 to 8, drawn in turn, each of `buffer_elements` quads,
+    /// 1 to 2^20, which rlgl allocates in `int` and checks neither. raylib's own batch is
+    /// `GL_DEFAULT_BATCH_BUFFERS` of 8192 (2048 on the web).
+    #[main_thread]
+    pub fn load(num_buffers: i32, buffer_elements: i32) -> GlRenderBatch {
+        window()
+        if num_buffers < 1 || num_buffers > 8 || buffer_elements < 1 || buffer_elements > 1048576 {
+            panic!("a render batch is 1 to 8 buffers of 1 to 2^20 quads")
+        }
+        // rlgl counts the active batch's vertices in one place, which loading a batch sets to
+        // 0: the active one is drawn first, so none of its vertices are lost to the count.
+        native::rlDrawRenderBatchActive()
+        let p = shim::dzrl_load_render_batch(num_buffers, buffer_elements)
+        if p == null {
+            panic!("no memory for the render batch")
+        }
+        return GlRenderBatch{
+            m: unsafe {
+                p as ^mut native::rlRenderBatch
+            },
+        }
+    }
+
+    /// Draw render batch data (Update->Draw->Reset)
+    ///
+    /// The library's `rlDrawRenderBatch`: `void rlDrawRenderBatch(rlRenderBatch *batch)`.
+    /// rlgl counts the vertices of the active batch alone, so another is drawn after the
+    /// active one, which leaves it nothing to draw: it moves on to its next buffer.
+    #[main_thread]
+    pub fn draw(&self) {
+        window()
+        if GL_ACTIVE_BATCH != m {
+            native::rlDrawRenderBatchActive()
+        }
+        native::rlDrawRenderBatch(m)
+    }
+
+    /// Set the active render batch for rlgl (NULL for default internal)
+    ///
+    /// The library's `rlSetRenderBatchActive`: `void rlSetRenderBatchActive(rlRenderBatch *batch)`.
+    /// Draw what rlgl has, then draw into this batch, raylib's own draws too, until another is
+    /// made active or this one is freed. `gl_set_render_batch_default` gives raylib's back.
+    #[main_thread]
+    pub fn set_active(&self) {
+        window()
+        native::rlSetRenderBatchActive(m)
+        GL_ACTIVE_BATCH = m
+    }
+
+    /// raylib's `rlRenderBatch.bufferCount`: its vertex buffers.
+    pub fn buffer_count(&self) -> i32 {
+        return unsafe {
+            m.bufferCount
+        }
+    }
+
+    /// raylib's `rlRenderBatch.currentBuffer`: the vertex buffer it draws into now.
+    pub fn current_buffer(&self) -> i32 {
+        return unsafe {
+            m.currentBuffer
+        }
+    }
+
+    /// raylib's `rlRenderBatch.drawCounter`: its draw calls, 1 to `GL_DEFAULT_BATCH_DRAWCALLS`.
+    pub fn draw_counter(&self) -> i32 {
+        return unsafe {
+            m.drawCounter
+        }
+    }
+
+    /// raylib's `rlRenderBatch.currentDepth`: the depth of the next 2D vertex, which `gl_end`
+    /// moves on.
+    pub fn current_depth(&self) -> f32 {
+        return unsafe {
+            m.currentDepth
+        }
+    }
+
+    /// Set raylib's `rlRenderBatch.currentDepth`.
+    pub fn set_current_depth(&mut self, depth: f32) {
+        unsafe {
+            m.currentDepth = depth
+        }
+    }
+
+    /// raylib's `rlRenderBatch.draws[i]`, of `GL_DEFAULT_BATCH_DRAWCALLS`, a copy: those from
+    /// `draw_counter` on are empty.
+    pub fn draw_call(&self, i: i32) -> GlDrawCall {
+        if i < 0 || i >= GL_DEFAULT_BATCH_DRAWCALLS {
+            panic!("a render batch has 256 draw calls")
+        }
+        let d = unsafe {
+            m.draws[i as usize]
+        }
+        return GlDrawCall{
+            mode: d.mode,
+            vertex_count: d.vertexCount,
+            vertex_alignment: d.vertexAlignment,
+            texture_id: d.textureId,
+        }
+    }
+
+    /// The vertex buffer `buffer`, of `buffer_count`, which rlgl indexes unchecked.
+    fn buffer_at(&self, buffer: i32) -> native::rlVertexBuffer {
+        if buffer < 0 || buffer >= self.buffer_count() {
+            panic!("the render batch has no such vertex buffer")
+        }
+        return unsafe {
+            m.vertexBuffer[buffer as usize]
+        }
+    }
+
+    /// raylib's `rlVertexBuffer.elementCount` of vertex buffer `buffer`: the quads it holds.
+    pub fn element_count(&self, buffer: i32) -> i32 {
+        return self.buffer_at(buffer).elementCount
+    }
+
+    /// raylib's `rlVertexBuffer.vaoId` of vertex buffer `buffer`.
+    pub fn vao_id(&self, buffer: i32) -> u32 {
+        return self.buffer_at(buffer).vaoId
+    }
+
+    /// raylib's `rlVertexBuffer.vboId[index]` of vertex buffer `buffer`: positions, texture
+    /// coordinates, normals, colours and indices, 0 to 4.
+    pub fn vbo_id(&self, buffer: i32, index: i32) -> u32 {
+        let b = self.buffer_at(buffer)
+        if index < 0 || index > 4 {
+            panic!("a vertex buffer has 5 buffer objects, 0 to 4")
+        }
+        return b.vboId[index as usize]
+    }
+
+    /// raylib's `rlVertexBuffer.vertices` of vertex buffer `buffer`, a copy: 3 for each of
+    /// 4 vertices of each quad. The indices, `rlVertexBuffer.indices`, are rlgl's own and never
+    /// change: 6 to each quad `k`, `4k`, `4k+1`, `4k+2`, `4k`, `4k+2`, `4k+3`.
+    pub fn vertices(&self, buffer: i32) -> List<f32> {
+        let b = self.buffer_at(buffer)
+        return floats_of(b.vertices, b.elementCount * 12)
+    }
+
+    /// raylib's `rlVertexBuffer.texcoords` of vertex buffer `buffer`, a copy: 2 for each vertex.
+    pub fn texcoords(&self, buffer: i32) -> List<f32> {
+        let b = self.buffer_at(buffer)
+        return floats_of(b.texcoords, b.elementCount * 8)
+    }
+
+    /// raylib's `rlVertexBuffer.normals` of vertex buffer `buffer`, a copy: 3 for each vertex.
+    pub fn normals(&self, buffer: i32) -> List<f32> {
+        let b = self.buffer_at(buffer)
+        return floats_of(b.normals, b.elementCount * 12)
+    }
+
+    /// raylib's `rlVertexBuffer.colors` of vertex buffer `buffer`, a copy: 4 for each vertex.
+    pub fn colors(&self, buffer: i32) -> List<u8> {
+        let b = self.buffer_at(buffer)
+        let mut out = List<u8>()
+        unsafe {
+            for c in b.colors[0..(b.elementCount * 16) as usize] {
+                out.push(c)
+            }
+        }
+        return out
+    }
+}
+
+/// `n` floats of a batch's, copied.
+fn floats_of(p: ^mut f32, n: i32) -> List<f32> {
+    let mut out = List<f32>()
+    unsafe {
+        for v in p[0..n as usize] {
+            out.push(v)
+        }
+    }
+    return out
+}
+
+impl Drop for GlRenderBatch {
+    /// Unload render batch system
+    ///
+    /// The library's `rlUnloadRenderBatch`: `void rlUnloadRenderBatch(rlRenderBatch batch)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        let active = GL_ACTIVE_BATCH == m
+        if active {
+            GL_ACTIVE_BATCH = null
+        }
+        if native::IsWindowReady() {
+            if active {
+                native::rlSetRenderBatchActive(null)
+            }
+            unsafe {
+                shim::dzrl_unload_render_batch(m as ^mut void)
+            }
+        }
+    }
+}
+
+/// The library's `rlSetRenderBatchActive`: `void rlSetRenderBatchActive(rlRenderBatch *batch)`.
+/// Draw what rlgl has, then draw into raylib's own batch again, rlgl's `NULL`.
+#[main_thread]
+pub fn gl_set_render_batch_default() {
+    window()
+    native::rlSetRenderBatchActive(null)
+    GL_ACTIVE_BATCH = null
+}
+
+/// Update and draw internal render batch
+///
+/// The library's `rlDrawRenderBatchActive`: `void rlDrawRenderBatchActive(void)`.
+#[main_thread]
+pub fn gl_draw_render_batch_active() {
+    window()
+    native::rlDrawRenderBatchActive()
+}
+
+/// Check internal buffer overflow for a given number of vertex
+///
+/// The library's `rlCheckRenderBatchLimit`: `bool rlCheckRenderBatchLimit(int vCount)`.
+/// Whether `v_count` more vertices would not fit, in which case rlgl draws what it has first.
+#[main_thread]
+pub fn gl_check_render_batch_limit(v_count: i32) -> bool {
+    window()
+    return native::rlCheckRenderBatchLimit(v_count)
+}
+
+/// Set current texture for render batch and check buffers limits
+///
+/// The library's `rlSetTexture`: `void rlSetTexture(unsigned int id)`.
+#[main_thread]
+pub fn gl_set_texture(id: u32) {
+    window()
+    native::rlSetTexture(id)
+}
+
+// --- Vertex buffers management
+
+/// Load vertex array (vao) if supported
+///
+/// The library's `rlLoadVertexArray`: `unsigned int rlLoadVertexArray(void)`.
+#[main_thread]
+pub fn gl_load_vertex_array() -> u32 {
+    window()
+    return native::rlLoadVertexArray()
+}
+
+/// Load a vertex buffer object
+///
+/// The library's `rlLoadVertexBuffer`: `unsigned int rlLoadVertexBuffer(const void *buffer, int size, bool dynamic)`.
+/// A buffer on the GPU holding `buffer`'s bytes, as many as it holds, its id: `&[]f32` of
+/// positions, say, or `&[]u8` of anything.
+#[main_thread]
+pub fn gl_load_vertex_buffer<T>(buffer: &[]T, dynamic: bool) -> u32 {
+    window()
+    return native::rlLoadVertexBuffer(data_ptr(buffer), byte_count(buffer), dynamic)
+}
+
+/// Load vertex buffer elements object
+///
+/// The library's `rlLoadVertexBufferElement`: `unsigned int rlLoadVertexBufferElement(const void *buffer, int size, bool dynamic)`.
+/// An index buffer on the GPU holding `buffer`'s bytes, its id: `&[]u16` of indices, say.
+#[main_thread]
+pub fn gl_load_vertex_buffer_element<T>(buffer: &[]T, dynamic: bool) -> u32 {
+    window()
+    return native::rlLoadVertexBufferElement(data_ptr(buffer), byte_count(buffer), dynamic)
+}
+
+/// Update vertex buffer object data on GPU buffer
+///
+/// The library's `rlUpdateVertexBuffer`: `void rlUpdateVertexBuffer(unsigned int bufferId, const void *data, int dataSize, int offset)`.
+/// Write `data`'s bytes into the buffer, `offset` bytes in: OpenGL refuses a write past its end.
+#[main_thread]
+pub fn gl_update_vertex_buffer<T>(buffer_id: u32, data: &[]T, offset: i32) {
+    window()
+    native::rlUpdateVertexBuffer(buffer_id, data_ptr(data), byte_count(data), offset)
+}
+
+/// Update vertex buffer elements data on GPU buffer
+///
+/// The library's `rlUpdateVertexBufferElements`: `void rlUpdateVertexBufferElements(unsigned int id, const void *data, int dataSize, int offset)`.
+/// Write `data`'s bytes into the index buffer, `offset` bytes in: OpenGL refuses a write past
+/// its end.
+#[main_thread]
+pub fn gl_update_vertex_buffer_elements<T>(id: u32, data: &[]T, offset: i32) {
+    window()
+    native::rlUpdateVertexBufferElements(id, data_ptr(data), byte_count(data), offset)
+}
+
+/// Unload vertex array (vao)
+///
+/// The library's `rlUnloadVertexArray`: `void rlUnloadVertexArray(unsigned int vaoId)`.
+#[main_thread]
+pub fn gl_unload_vertex_array(vao_id: u32) {
+    window()
+    native::rlUnloadVertexArray(vao_id)
+}
+
+/// Unload vertex buffer object
+///
+/// The library's `rlUnloadVertexBuffer`: `void rlUnloadVertexBuffer(unsigned int vboId)`.
+#[main_thread]
+pub fn gl_unload_vertex_buffer(vbo_id: u32) {
+    window()
+    native::rlUnloadVertexBuffer(vbo_id)
+}
+
+/// Set vertex attribute data configuration
+///
+/// The library's `rlSetVertexAttribute`: `void rlSetVertexAttribute(unsigned int index, int compSize, int type, bool normalized, int stride, int offset)`.
+/// The attribute reads the bound vertex buffer from `offset` bytes in, `stride` bytes apart.
+#[main_thread]
+pub fn gl_set_vertex_attribute(
+    index: u32,
+    comp_size: i32,
+    type_: GlDataType,
+    normalized: bool,
+    stride: i32,
+    offset: i32
+) {
+    window()
+    native::rlSetVertexAttribute(index, comp_size, type_ as i32, normalized, stride, offset)
+}
+
+/// Set vertex attribute data divisor
+///
+/// The library's `rlSetVertexAttributeDivisor`: `void rlSetVertexAttributeDivisor(unsigned int index, int divisor)`.
+#[main_thread]
+pub fn gl_set_vertex_attribute_divisor(index: u32, divisor: i32) {
+    window()
+    native::rlSetVertexAttributeDivisor(index, divisor)
+}
+
+/// Set vertex attribute default value, when attribute to provided
+///
+/// The library's `rlSetVertexAttributeDefault`: `void rlSetVertexAttributeDefault(int locIndex, const void *value, int attribType, int count)`.
+/// `value` is the attribute's numbers, 1 for `.FLOAT` to 4 for `.VEC4`: a panic for another
+/// count, where rlgl does nothing.
+#[main_thread]
+pub fn gl_set_vertex_attribute_default(
+    loc_index: i32,
+    value: &[]f32,
+    attrib_type: ShaderAttributeDataType
+) {
+    window()
+    let n = attrib_type as i32 + 1
+    if value.len != n as usize {
+        panic!("a vertex attribute of this type is 1 to 4 numbers, `.FLOAT` to `.VEC4`")
+    }
+    let p = unsafe {
+        value.ptr as ^void
+    }
+    native::rlSetVertexAttributeDefault(loc_index, p, attrib_type as i32, n)
+}
+
+/// Draw vertex array (currently active vao)
+///
+/// The library's `rlDrawVertexArray`: `void rlDrawVertexArray(int offset, int count)`.
+#[main_thread]
+pub fn gl_draw_vertex_array(offset: i32, count: i32) {
+    window()
+    native::rlDrawVertexArray(offset, count)
+}
+
+/// Draw vertex array elements
+///
+/// The library's `rlDrawVertexArrayElements`: `void rlDrawVertexArrayElements(int offset, int count, const void *buffer)`.
+/// `count` 16-bit indices of the bound index buffer, from `offset` indices and `byte_offset`
+/// bytes in: rlgl's `buffer`, which OpenGL 3.3's core profile and WebGL read as an offset
+/// into the bound buffer, never as memory of the program's.
+#[main_thread]
+pub fn gl_draw_vertex_array_elements(offset: i32, count: i32, byte_offset: usize) {
+    window()
+    let at = unsafe {
+        byte_offset as ^void
+    }
+    native::rlDrawVertexArrayElements(offset, count, at)
+}
+
+/// Draw vertex array (currently active vao) with instancing
+///
+/// The library's `rlDrawVertexArrayInstanced`: `void rlDrawVertexArrayInstanced(int offset, int count, int instances)`.
+#[main_thread]
+pub fn gl_draw_vertex_array_instanced(offset: i32, count: i32, instances: i32) {
+    window()
+    native::rlDrawVertexArrayInstanced(offset, count, instances)
+}
+
+/// Draw vertex array elements with instancing
+///
+/// The library's `rlDrawVertexArrayElementsInstanced`: `void rlDrawVertexArrayElementsInstanced(int offset, int count, const void *buffer, int instances)`.
+/// As `gl_draw_vertex_array_elements`, `instances` times.
+#[main_thread]
+pub fn gl_draw_vertex_array_elements_instanced(
+    offset: i32,
+    count: i32,
+    byte_offset: usize,
+    instances: i32
+) {
+    window()
+    let at = unsafe {
+        byte_offset as ^void
+    }
+    native::rlDrawVertexArrayElementsInstanced(offset, count, at, instances)
+}
+
+// --- Textures management
+
+/// Load texture data
+///
+/// The library's `rlLoadTexture`: `unsigned int rlLoadTexture(const void *data, int width, int height, int format, int mipmapCount)`.
+/// A texture on the GPU, its id, 0 where it did not load: `width` by `height` pixels of
+/// `format` and `mipmap_count` levels of them, each half the last, all in `data`, or none,
+/// left as the GPU has them, where `data` is empty.
+#[main_thread]
+pub fn gl_load_texture(
+    data: &[]u8,
+    width: i32,
+    height: i32,
+    format: PixelFormat,
+    mipmap_count: i32
+) -> u32 {
+    window()
+    pixels(width, height)
+    mipmap_count(mipmap_count)
+    let need = gl_mipmap_bytes(width, height, format as i32, mipmap_count, 1)
+    return native::rlLoadTexture(bytes_or_null(data, need), width, height, format as i32, mipmap_count)
+}
+
+/// Load depth texture/renderbuffer (to be attached to fbo)
+///
+/// The library's `rlLoadTextureDepth`: `unsigned int rlLoadTextureDepth(int width, int height, bool useRenderBuffer)`.
+#[main_thread]
+pub fn gl_load_texture_depth(width: i32, height: i32, use_render_buffer: bool) -> u32 {
+    window()
+    return native::rlLoadTextureDepth(width, height, use_render_buffer)
+}
+
+/// Load texture cubemap data
+///
+/// The library's `rlLoadTextureCubemap`: `unsigned int rlLoadTextureCubemap(const void *data, int size, int format, int mipmapCount)`.
+/// A cubemap on the GPU, its id: 6 faces of `size` by `size` pixels of `format`, for each of
+/// `mipmap_count` levels, all in `data`, or none where `data` is empty.
+#[main_thread]
+pub fn gl_load_texture_cubemap(
+    data: &[]u8,
+    size: i32,
+    format: PixelFormat,
+    mipmap_count: i32
+) -> u32 {
+    window()
+    pixels(size, size)
+    mipmap_count(mipmap_count)
+    let need = gl_mipmap_bytes(size, size, format as i32, mipmap_count, 6)
+    return native::rlLoadTextureCubemap(bytes_or_null(data, need), size, format as i32, mipmap_count)
+}
+
+/// Update texture with new data on GPU
+///
+/// The library's `rlUpdateTexture`: `void rlUpdateTexture(unsigned int id, int offsetX, int offsetY, int width, int height, int format, const void *data)`.
+/// Write `width` by `height` pixels of `format`, from `data`, at `offset_x`, `offset_y` in
+/// the texture: OpenGL refuses a rectangle past its edge, and rlgl a compressed format.
+#[main_thread]
+pub fn gl_update_texture(
+    id: u32,
+    offset_x: i32,
+    offset_y: i32,
+    width: i32,
+    height: i32,
+    format: PixelFormat,
+    data: &[]u8
+) {
+    window()
+    pixels(width, height)
+    let need = gl_pixel_bytes(width, height, format as i32)
+    if (data.len as i64) < need {
+        panic!("too few bytes for the pixels rlgl reads")
+    }
+    let p = unsafe {
+        data.ptr as ^void
+    }
+    native::rlUpdateTexture(id, offset_x, offset_y, width, height, format as i32, p)
+}
+
+/// The formats OpenGL keeps and takes a pixel format in, as `gl_get_gl_texture_formats` gives them.
+pub struct GlTextureFormats {
+    /// The format the GPU keeps it in, 0 for one this OpenGL does not have.
+    pub internal_format: u32
+    /// The format of the pixels given to it.
+    pub format: u32
+    /// The type of each of their numbers.
+    pub data_type: u32
+}
+
+/// Get OpenGL internal formats
+///
+/// The library's `rlGetGlTextureFormats`: `void rlGetGlTextureFormats(int format, unsigned int *glInternalFormat, unsigned int *glFormat, unsigned int *glType)`.
+#[main_thread]
+pub fn gl_get_gl_texture_formats(format: PixelFormat) -> GlTextureFormats {
+    let mut internal: u32 = 0
+    let mut gl_format: u32 = 0
+    let mut gl_type: u32 = 0
+    native::rlGetGlTextureFormats(format as i32, &mut internal, &mut gl_format, &mut gl_type)
+    return GlTextureFormats{ internal_format: internal, format: gl_format, data_type: gl_type }
+}
+
+/// Get name string for pixel format
+///
+/// The library's `rlGetPixelFormatName`: `const char *rlGetPixelFormatName(unsigned int format)`.
+/// rlgl's short name, `"R8G8B8A8"`; `format.name()` is the variant's.
+#[main_thread]
+pub fn gl_get_pixel_format_name(format: PixelFormat) -> String {
+    return copied(native::rlGetPixelFormatName(format as u32))
+}
+
+/// Unload texture from GPU memory
+///
+/// The library's `rlUnloadTexture`: `void rlUnloadTexture(unsigned int id)`.
+#[main_thread]
+pub fn gl_unload_texture(id: u32) {
+    window()
+    native::rlUnloadTexture(id)
+}
+
+/// Generate mipmap data for selected texture
+///
+/// The library's `rlGenTextureMipmaps`: `void rlGenTextureMipmaps(unsigned int id, int width, int height, int format, int *mipmaps)`.
+/// `mipmaps` is set to the levels the texture now has, and left as it was where the GPU could
+/// not make them.
+#[main_thread]
+pub fn gl_gen_texture_mipmaps(
+    id: u32,
+    width: i32,
+    height: i32,
+    format: PixelFormat,
+    mipmaps: &mut i32
+) {
+    window()
+    native::rlGenTextureMipmaps(id, width, height, format as i32, mipmaps)
+}
+
+/// Read texture pixel data
+///
+/// The library's `rlReadTexturePixels`: `void *rlReadTexturePixels(unsigned int id, int width, int height, int format)`.
+/// The texture's pixels in `format`, its first level, copied: empty for a compressed format,
+/// or one this OpenGL cannot give. On the web, where OpenGL ES reads them through a
+/// framebuffer, they are `.UNCOMPRESSED_R8G8B8A8`, `width` by `height` of them, whatever
+/// `format` is. Elsewhere OpenGL writes the whole texture, into a buffer rlgl sizes from
+/// `width` and `height`: a panic where the texture is not that size.
+#[main_thread]
+pub fn gl_read_texture_pixels(id: u32, width: i32, height: i32, format: PixelFormat) -> List<u8> {
+    window()
+    pixels(width, height)
+    let v = native::rlGetVersion()
+    let es = v == GlVersion::OPENGL_ES_20 as i32 || v == GlVersion::OPENGL_ES_30 as i32
+    let mut size = width as i64 * height as i64 * 4
+    if !es {
+        let w = shim::dzrl_texture_width(id)
+        let h = shim::dzrl_texture_height(id)
+        if w != width || h != height {
+            panic!("the texture is not the size given: OpenGL writes all of it")
+        }
+        size = gl_pixel_bytes(width, height, format as i32)
+    }
+    let p = native::rlReadTexturePixels(id, width, height, format as i32)
+    return bytes_of(unsafe {
+        p as ^mut u8
+    }, size as i32)
+}
+
+/// Read screen pixel data (color buffer)
+///
+/// The library's `rlReadScreenPixels`: `unsigned char *rlReadScreenPixels(int width, int height)`.
+/// The bottom-left `width` by `height` pixels of what is drawn, top row first, 4 bytes each,
+/// red, green, blue and an alpha of 255, copied.
+#[main_thread]
+pub fn gl_read_screen_pixels(width: i32, height: i32) -> List<u8> {
+    window()
+    pixels(width, height)
+    return bytes_of(native::rlReadScreenPixels(width, height), width * height * 4)
+}
+
+// --- Framebuffer management (fbo)
+
+/// Load an empty framebuffer
+///
+/// The library's `rlLoadFramebuffer`: `unsigned int rlLoadFramebuffer(void)`.
+#[main_thread]
+pub fn gl_load_framebuffer() -> u32 {
+    window()
+    return native::rlLoadFramebuffer()
+}
+
+/// Attach texture/renderbuffer to a framebuffer
+///
+/// The library's `rlFramebufferAttach`: `void rlFramebufferAttach(unsigned int id, unsigned int texId, int attachType, int texType, int mipLevel)`.
+#[main_thread]
+pub fn gl_framebuffer_attach(
+    id: u32,
+    tex_id: u32,
+    attach_type: GlFramebufferAttachType,
+    tex_type: GlFramebufferAttachTextureType,
+    mip_level: i32
+) {
+    window()
+    native::rlFramebufferAttach(id, tex_id, attach_type as i32, tex_type as i32, mip_level)
+}
+
+/// Verify framebuffer is complete
+///
+/// The library's `rlFramebufferComplete`: `bool rlFramebufferComplete(unsigned int id)`.
+#[main_thread]
+pub fn gl_framebuffer_complete(id: u32) -> bool {
+    window()
+    return native::rlFramebufferComplete(id)
+}
+
+/// Delete framebuffer from GPU
+///
+/// The library's `rlUnloadFramebuffer`: `void rlUnloadFramebuffer(unsigned int id)`.
+/// The depth texture or renderbuffer attached to it goes with it.
+#[main_thread]
+pub fn gl_unload_framebuffer(id: u32) {
+    window()
+    native::rlUnloadFramebuffer(id)
+}
+
+/// Copy framebuffer pixel data to internal buffer
+///
+/// The library's `rlCopyFramebuffer`: `void rlCopyFramebuffer(int x, int y, int width, int height, int format, void *pixels)`.
+/// Read `width` by `height` pixels at `x`, `y` into `dest`, in `format`: rlgl's software
+/// renderer alone does, and OpenGL 3.3 and ES 2 leave `dest` as it was.
+#[main_thread]
+pub fn gl_copy_framebuffer(
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    format: PixelFormat,
+    dest: &mut []u8
+) {
+    window()
+    pixels(width, height)
+    if (dest.len as i64) < gl_pixel_bytes(width, height, format as i32) {
+        panic!("too few bytes for the pixels rlgl writes")
+    }
+    let p = unsafe {
+        dest.ptr as ^mut void
+    }
+    native::rlCopyFramebuffer(x, y, width, height, format as i32, p)
+}
+
+/// Resize internal framebuffer
+///
+/// The library's `rlResizeFramebuffer`: `void rlResizeFramebuffer(int width, int height)`.
+/// rlgl's software renderer's alone: nothing on OpenGL 3.3 and ES 2.
+#[main_thread]
+pub fn gl_resize_framebuffer(width: i32, height: i32) {
+    window()
+    native::rlResizeFramebuffer(width, height)
+}
+
+// --- Shaders management
+
+/// Load (compile) shader and return shader id
+///
+/// The library's `rlLoadShader`: `unsigned int rlLoadShader(const char *code, int type)`.
+#[main_thread]
+pub fn gl_load_shader(code: &cstr, type_: GlShaderType) -> u32 {
+    window()
+    return native::rlLoadShader(code, type_ as i32)
+}
+
+/// Load shader from code strings
+///
+/// The library's `rlLoadShaderProgram`: `unsigned int rlLoadShaderProgram(const char *vsCode, const char *fsCode)`.
+#[main_thread]
+pub fn gl_load_shader_program(vs_code: &cstr, fs_code: &cstr) -> u32 {
+    window()
+    return native::rlLoadShaderProgram(vs_code, fs_code)
+}
+
+/// Load shader program, using already loaded shader ids
+///
+/// The library's `rlLoadShaderProgramEx`: `unsigned int rlLoadShaderProgramEx(unsigned int vsId, unsigned int fsId)`.
+#[main_thread]
+pub fn gl_load_shader_program_ex(vs_id: u32, fs_id: u32) -> u32 {
+    window()
+    return native::rlLoadShaderProgramEx(vs_id, fs_id)
+}
+
+/// Load compute shader program
+///
+/// The library's `rlLoadShaderProgramCompute`: `unsigned int rlLoadShaderProgramCompute(unsigned int csId)`.
+#[main_thread]
+pub fn gl_load_shader_program_compute(cs_id: u32) -> u32 {
+    window()
+    return native::rlLoadShaderProgramCompute(cs_id)
+}
+
+/// Unload shader, loaded with rlLoadShader()
+///
+/// The library's `rlUnloadShader`: `void rlUnloadShader(unsigned int id)`.
+#[main_thread]
+pub fn gl_unload_shader(id: u32) {
+    window()
+    native::rlUnloadShader(id)
+}
+
+/// Unload shader program
+///
+/// The library's `rlUnloadShaderProgram`: `void rlUnloadShaderProgram(unsigned int id)`.
+#[main_thread]
+pub fn gl_unload_shader_program(id: u32) {
+    window()
+    native::rlUnloadShaderProgram(id)
+}
+
+/// Get shader location uniform, requires shader program id
+///
+/// The library's `rlGetLocationUniform`: `int rlGetLocationUniform(unsigned int id, const char *uniformName)`.
+#[main_thread]
+pub fn gl_get_location_uniform(id: u32, uniform_name: &cstr) -> i32 {
+    window()
+    return native::rlGetLocationUniform(id, uniform_name)
+}
+
+/// Get shader location attribute, requires shader program id
+///
+/// The library's `rlGetLocationAttrib`: `int rlGetLocationAttrib(unsigned int id, const char *attribName)`.
+#[main_thread]
+pub fn gl_get_location_attrib(id: u32, attrib_name: &cstr) -> i32 {
+    window()
+    return native::rlGetLocationAttrib(id, attrib_name)
+}
+
+/// Set shader value uniform
+///
+/// The library's `rlSetUniform`: `void rlSetUniform(int locIndex, const void *value, int uniformType, int count)`.
+/// Set a uniform of floats, `.FLOAT` to `.VEC4`, of the shader in use: as many of them as
+/// `values` holds, an array uniform where it holds more than one.
+#[main_thread]
+pub fn gl_set_uniform(loc_index: i32, values: &[]f32, uniform_type: ShaderUniformDataType) {
+    window()
+    let n = uniform_count(values.len, uniform_type as i32, 0)
+    let p = unsafe {
+        values.ptr as ^void
+    }
+    native::rlSetUniform(loc_index, p, uniform_type as i32, n)
+}
+
+/// The library's `rlSetUniform`: `void rlSetUniform(int locIndex, const void *value, int uniformType, int count)`.
+/// Set a uniform of integers, `.INT` to `.IVEC4`, or a `.SAMPLER2D`, as `gl_set_uniform`.
+#[main_thread]
+pub fn gl_set_uniform_i32(loc_index: i32, values: &[]i32, uniform_type: ShaderUniformDataType) {
+    window()
+    let n = uniform_count(values.len, uniform_type as i32, 4)
+    let p = unsafe {
+        values.ptr as ^void
+    }
+    native::rlSetUniform(loc_index, p, uniform_type as i32, n)
+}
+
+/// The library's `rlSetUniform`: `void rlSetUniform(int locIndex, const void *value, int uniformType, int count)`.
+/// Set a uniform of unsigned integers, `.UINT` to `.UIVEC4`, as `gl_set_uniform`: OpenGL ES 2,
+/// the web's, has none.
+#[main_thread]
+pub fn gl_set_uniform_u32(loc_index: i32, values: &[]u32, uniform_type: ShaderUniformDataType) {
+    window()
+    let n = uniform_count(values.len, uniform_type as i32, 8)
+    let p = unsafe {
+        values.ptr as ^void
+    }
+    native::rlSetUniform(loc_index, p, uniform_type as i32, n)
+}
+
+/// Set shader value matrix
+///
+/// The library's `rlSetUniformMatrix`: `void rlSetUniformMatrix(int locIndex, Matrix mat)`.
+#[main_thread]
+pub fn gl_set_uniform_matrix(loc_index: i32, mat: Matrix) {
+    window()
+    native::rlSetUniformMatrix(loc_index, matrix_to_c(mat))
+}
+
+/// Set shader value matrices
+///
+/// The library's `rlSetUniformMatrices`: `void rlSetUniformMatrices(int locIndex, const Matrix *mat, int count)`.
+/// An array uniform of as many matrices as `mats` holds.
+#[main_thread]
+pub fn gl_set_uniform_matrices(loc_index: i32, mats: &[]Matrix) {
+    window()
+    // A `Matrix` is laid out as raylib's (spec §7.3).
+    let all = unsafe {
+        mats.ptr as ^native::Matrix
+    }
+    native::rlSetUniformMatrices(loc_index, all, count(mats.len))
+}
+
+/// Set shader value sampler
+///
+/// The library's `rlSetUniformSampler`: `void rlSetUniformSampler(int locIndex, unsigned int textureId)`.
+#[main_thread]
+pub fn gl_set_uniform_sampler(loc_index: i32, texture_id: u32) {
+    window()
+    native::rlSetUniformSampler(loc_index, texture_id)
+}
+
+/// Set shader currently active (id and locations)
+///
+/// The library's `rlSetShader`: `void rlSetShader(unsigned int id, int *locs)`.
+/// Draw with shader `id`, finding the values raylib sets on every draw at `locs`, indexed by
+/// `ShaderLocationIndex`, up to `GL_MAX_SHADER_LOCATIONS` of them and -1 for the rest. rlgl
+/// keeps the table until another shader is set, so it is given a copy that lasts: a program
+/// gives 64 different tables at most, and a panic past them.
+#[main_thread]
+pub fn gl_set_shader(id: u32, locs: &[]i32) {
+    window()
+    if locs.len > GL_MAX_SHADER_LOCATIONS as usize {
+        panic!("a shader's location table is 32 locations at most")
+    }
+    let p = unsafe {
+        locs.ptr as ^i32
+    }
+    let kept = unsafe {
+        shim::dzrl_set_shader(id, p, locs.len as i32)
+    }
+    if kept == 0 {
+        panic!("rlgl keeps every location table it is given: 64 different ones at most")
+    }
+}
+
+// --- Compute shader and shader buffer storage objects (ssbo): OpenGL 4.3's alone, which
+// the binding does not build, so on 3.3 and ES 2 each does nothing, or gives 0, and logs so.
+
+/// Dispatch compute shader (equivalent to *draw* for graphics pipeline)
+///
+/// The library's `rlComputeShaderDispatch`: `void rlComputeShaderDispatch(unsigned int groupX, unsigned int groupY, unsigned int groupZ)`.
+#[main_thread]
+pub fn gl_compute_shader_dispatch(group_x: u32, group_y: u32, group_z: u32) {
+    window()
+    native::rlComputeShaderDispatch(group_x, group_y, group_z)
+}
+
+/// Load shader storage buffer object (SSBO)
+///
+/// The library's `rlLoadShaderBuffer`: `unsigned int rlLoadShaderBuffer(unsigned int size, const void *data, int usageHint)`.
+/// A buffer on the GPU holding `data`'s bytes, as many as it holds, its id.
+#[main_thread]
+pub fn gl_load_shader_buffer<T>(data: &[]T, usage_hint: GlBufferUsage) -> u32 {
+    window()
+    return native::rlLoadShaderBuffer(byte_count(data) as u32, data_ptr(data), usage_hint as i32)
+}
+
+/// Unload shader storage buffer object (SSBO)
+///
+/// The library's `rlUnloadShaderBuffer`: `void rlUnloadShaderBuffer(unsigned int ssboId)`.
+#[main_thread]
+pub fn gl_unload_shader_buffer(ssbo_id: u32) {
+    window()
+    native::rlUnloadShaderBuffer(ssbo_id)
+}
+
+/// Update SSBO buffer data
+///
+/// The library's `rlUpdateShaderBuffer`: `void rlUpdateShaderBuffer(unsigned int id, const void *data, unsigned int dataSize, unsigned int offset)`.
+/// Write `data`'s bytes into the buffer, `offset` bytes in: OpenGL refuses a write past its end.
+#[main_thread]
+pub fn gl_update_shader_buffer<T>(id: u32, data: &[]T, offset: u32) {
+    window()
+    native::rlUpdateShaderBuffer(id, data_ptr(data), byte_count(data) as u32, offset)
+}
+
+/// Bind SSBO buffer
+///
+/// The library's `rlBindShaderBuffer`: `void rlBindShaderBuffer(unsigned int id, unsigned int index)`.
+#[main_thread]
+pub fn gl_bind_shader_buffer(id: u32, index: u32) {
+    window()
+    native::rlBindShaderBuffer(id, index)
+}
+
+/// Read SSBO buffer data (GPU->CPU)
+///
+/// The library's `rlReadShaderBuffer`: `void rlReadShaderBuffer(unsigned int id, void *dest, unsigned int count, unsigned int offset)`.
+/// Fill `dest` from the buffer, `offset` bytes in: OpenGL refuses a read past its end.
+#[main_thread]
+pub fn gl_read_shader_buffer(id: u32, dest: &mut []u8, offset: u32) {
+    window()
+    let n = count(dest.len)
+    if n == 0 {
+        return
+    }
+    let p = unsafe {
+        dest.ptr as ^mut void
+    }
+    native::rlReadShaderBuffer(id, p, n as u32, offset)
+}
+
+/// Copy SSBO data between buffers
+///
+/// The library's `rlCopyShaderBuffer`: `void rlCopyShaderBuffer(unsigned int destId, unsigned int srcId, unsigned int destOffset, unsigned int srcOffset, unsigned int count)`.
+#[main_thread]
+pub fn gl_copy_shader_buffer(
+    dest_id: u32,
+    src_id: u32,
+    dest_offset: u32,
+    src_offset: u32,
+    count: u32
+) {
+    window()
+    native::rlCopyShaderBuffer(dest_id, src_id, dest_offset, src_offset, count)
+}
+
+/// Get SSBO buffer size
+///
+/// The library's `rlGetShaderBufferSize`: `unsigned int rlGetShaderBufferSize(unsigned int id)`.
+#[main_thread]
+pub fn gl_get_shader_buffer_size(id: u32) -> u32 {
+    window()
+    return native::rlGetShaderBufferSize(id)
+}
+
+/// Bind image texture
+///
+/// The library's `rlBindImageTexture`: `void rlBindImageTexture(unsigned int id, unsigned int index, int format, bool readonly)`.
+#[main_thread]
+pub fn gl_bind_image_texture(id: u32, index: u32, format: PixelFormat, readonly: bool) {
+    window()
+    native::rlBindImageTexture(id, index, format as i32, readonly)
+}
+
+// --- Matrix state management
+
+/// Get internal modelview matrix
+///
+/// The library's `rlGetMatrixModelview`: `Matrix rlGetMatrixModelview(void)`.
+#[main_thread]
+pub fn gl_get_matrix_modelview() -> Matrix {
+    return matrix_from_c(native::rlGetMatrixModelview())
+}
+
+/// Get internal projection matrix
+///
+/// The library's `rlGetMatrixProjection`: `Matrix rlGetMatrixProjection(void)`.
+#[main_thread]
+pub fn gl_get_matrix_projection() -> Matrix {
+    return matrix_from_c(native::rlGetMatrixProjection())
+}
+
+/// Get internal accumulated transform matrix
+///
+/// The library's `rlGetMatrixTransform`: `Matrix rlGetMatrixTransform(void)`.
+#[main_thread]
+pub fn gl_get_matrix_transform() -> Matrix {
+    return matrix_from_c(native::rlGetMatrixTransform())
+}
+
+/// Get internal projection matrix for stereo render (selected eye)
+///
+/// The library's `rlGetMatrixProjectionStereo`: `Matrix rlGetMatrixProjectionStereo(int eye)`.
+/// `eye` is 0, the right, or 1, the left.
+#[main_thread]
+pub fn gl_get_matrix_projection_stereo(eye: i32) -> Matrix {
+    eye_at(eye)
+    return matrix_from_c(native::rlGetMatrixProjectionStereo(eye))
+}
+
+/// Get internal view offset matrix for stereo render (selected eye)
+///
+/// The library's `rlGetMatrixViewOffsetStereo`: `Matrix rlGetMatrixViewOffsetStereo(int eye)`.
+/// `eye` is 0, the right, or 1, the left.
+#[main_thread]
+pub fn gl_get_matrix_view_offset_stereo(eye: i32) -> Matrix {
+    eye_at(eye)
+    return matrix_from_c(native::rlGetMatrixViewOffsetStereo(eye))
+}
+
+/// Set a custom projection matrix (replaces internal projection matrix)
+///
+/// The library's `rlSetMatrixProjection`: `void rlSetMatrixProjection(Matrix proj)`.
+#[main_thread]
+pub fn gl_set_matrix_projection(proj: Matrix) {
+    native::rlSetMatrixProjection(matrix_to_c(proj))
+}
+
+/// Set a custom modelview matrix (replaces internal modelview matrix)
+///
+/// The library's `rlSetMatrixModelview`: `void rlSetMatrixModelview(Matrix view)`.
+#[main_thread]
+pub fn gl_set_matrix_modelview(view_: Matrix) {
+    native::rlSetMatrixModelview(matrix_to_c(view_))
+}
+
+/// Set eyes projection matrices for stereo rendering
+///
+/// The library's `rlSetMatrixProjectionStereo`: `void rlSetMatrixProjectionStereo(Matrix right, Matrix left)`.
+#[main_thread]
+pub fn gl_set_matrix_projection_stereo(right: Matrix, left: Matrix) {
+    native::rlSetMatrixProjectionStereo(matrix_to_c(right), matrix_to_c(left))
+}
+
+/// Set eyes view offsets matrices for stereo rendering
+///
+/// The library's `rlSetMatrixViewOffsetStereo`: `void rlSetMatrixViewOffsetStereo(Matrix right, Matrix left)`.
+#[main_thread]
+pub fn gl_set_matrix_view_offset_stereo(right: Matrix, left: Matrix) {
+    native::rlSetMatrixViewOffsetStereo(matrix_to_c(right), matrix_to_c(left))
+}
+
+// --- Quick and dirty cube/quad buffers load->draw->unload
+
+/// Load and draw a cube
+///
+/// The library's `rlLoadDrawCube`: `void rlLoadDrawCube(void)`.
+#[main_thread]
+pub fn gl_load_draw_cube() {
+    window()
+    native::rlLoadDrawCube()
+}
+
+/// Load and draw a quad
+///
+/// The library's `rlLoadDrawQuad`: `void rlLoadDrawQuad(void)`.
+#[main_thread]
+pub fn gl_load_draw_quad() {
+    window()
+    native::rlLoadDrawQuad()
+}

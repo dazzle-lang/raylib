@@ -1,0 +1,338 @@
+// Every value of `gl.dz` is the one rlgl's header gives it, and raylib's enums that rlgl
+// takes are rlgl's own, value for value; with what rlgl answers without a window.
+
+#[test]
+fn gl_version_is_rlgl_s() {
+    assert(GlVersion::SOFTWARE as i32 == native::RL_OPENGL_SOFTWARE as i32)
+    assert(GlVersion::OPENGL_11 as i32 == native::RL_OPENGL_11 as i32)
+    assert(GlVersion::OPENGL_21 as i32 == native::RL_OPENGL_21 as i32)
+    assert(GlVersion::OPENGL_33 as i32 == native::RL_OPENGL_33 as i32)
+    assert(GlVersion::OPENGL_43 as i32 == native::RL_OPENGL_43 as i32)
+    assert(GlVersion::OPENGL_ES_20 as i32 == native::RL_OPENGL_ES_20 as i32)
+    assert(GlVersion::OPENGL_ES_30 as i32 == native::RL_OPENGL_ES_30 as i32)
+}
+
+#[test]
+fn gl_framebuffer_attach_type_is_rlgl_s() {
+    assert(GlFramebufferAttachType::COLOR_CHANNEL0 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL0 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL1 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL1 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL2 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL2 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL3 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL3 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL4 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL4 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL5 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL5 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL6 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL6 as i32)
+    assert(GlFramebufferAttachType::COLOR_CHANNEL7 as i32 == native::RL_ATTACHMENT_COLOR_CHANNEL7 as i32)
+    assert(GlFramebufferAttachType::DEPTH as i32 == native::RL_ATTACHMENT_DEPTH as i32)
+    assert(GlFramebufferAttachType::STENCIL as i32 == native::RL_ATTACHMENT_STENCIL as i32)
+}
+
+#[test]
+fn gl_framebuffer_attach_texture_type_is_rlgl_s() {
+    assert(GlFramebufferAttachTextureType::CUBEMAP_POSITIVE_X as i32 == native::RL_ATTACHMENT_CUBEMAP_POSITIVE_X as i32)
+    assert(GlFramebufferAttachTextureType::CUBEMAP_NEGATIVE_X as i32 == native::RL_ATTACHMENT_CUBEMAP_NEGATIVE_X as i32)
+    assert(GlFramebufferAttachTextureType::CUBEMAP_POSITIVE_Y as i32 == native::RL_ATTACHMENT_CUBEMAP_POSITIVE_Y as i32)
+    assert(GlFramebufferAttachTextureType::CUBEMAP_NEGATIVE_Y as i32 == native::RL_ATTACHMENT_CUBEMAP_NEGATIVE_Y as i32)
+    assert(GlFramebufferAttachTextureType::CUBEMAP_POSITIVE_Z as i32 == native::RL_ATTACHMENT_CUBEMAP_POSITIVE_Z as i32)
+    assert(GlFramebufferAttachTextureType::CUBEMAP_NEGATIVE_Z as i32 == native::RL_ATTACHMENT_CUBEMAP_NEGATIVE_Z as i32)
+    assert(GlFramebufferAttachTextureType::TEXTURE2D as i32 == native::RL_ATTACHMENT_TEXTURE2D as i32)
+    assert(GlFramebufferAttachTextureType::RENDERBUFFER as i32 == native::RL_ATTACHMENT_RENDERBUFFER as i32)
+}
+
+#[test]
+fn gl_cull_mode_is_rlgl_s() {
+    assert(GlCullMode::FRONT as i32 == native::RL_CULL_FACE_FRONT as i32)
+    assert(GlCullMode::BACK as i32 == native::RL_CULL_FACE_BACK as i32)
+}
+
+#[test]
+fn gl_draw_mode_is_rlgl_s() {
+    assert(GlDrawMode::LINES as i32 == native::RL_LINES as i32)
+    assert(GlDrawMode::TRIANGLES as i32 == native::RL_TRIANGLES as i32)
+    assert(GlDrawMode::QUADS as i32 == native::RL_QUADS as i32)
+}
+
+#[test]
+fn gl_matrix_mode_is_rlgl_s() {
+    assert(GlMatrixMode::MODELVIEW as i32 == native::RL_MODELVIEW as i32)
+    assert(GlMatrixMode::PROJECTION as i32 == native::RL_PROJECTION as i32)
+    assert(GlMatrixMode::TEXTURE as i32 == native::RL_TEXTURE as i32)
+}
+
+#[test]
+fn gl_texture_wrap_is_rlgl_s() {
+    assert(GlTextureWrap::REPEAT as i32 == native::RL_TEXTURE_WRAP_REPEAT as i32)
+    assert(GlTextureWrap::CLAMP as i32 == native::RL_TEXTURE_WRAP_CLAMP as i32)
+    assert(GlTextureWrap::MIRROR_REPEAT as i32 == native::RL_TEXTURE_WRAP_MIRROR_REPEAT as i32)
+    assert(GlTextureWrap::MIRROR_CLAMP as i32 == native::RL_TEXTURE_WRAP_MIRROR_CLAMP as i32)
+}
+
+#[test]
+fn gl_texture_filter_is_rlgl_s() {
+    assert(GlTextureFilter::NEAREST as i32 == native::RL_TEXTURE_FILTER_NEAREST as i32)
+    assert(GlTextureFilter::LINEAR as i32 == native::RL_TEXTURE_FILTER_LINEAR as i32)
+    assert(GlTextureFilter::MIP_NEAREST as i32 == native::RL_TEXTURE_FILTER_MIP_NEAREST as i32)
+    assert(GlTextureFilter::NEAREST_MIP_LINEAR as i32 == native::RL_TEXTURE_FILTER_NEAREST_MIP_LINEAR as i32)
+    assert(GlTextureFilter::LINEAR_MIP_NEAREST as i32 == native::RL_TEXTURE_FILTER_LINEAR_MIP_NEAREST as i32)
+    assert(GlTextureFilter::MIP_LINEAR as i32 == native::RL_TEXTURE_FILTER_MIP_LINEAR as i32)
+}
+
+#[test]
+fn gl_data_type_is_rlgl_s() {
+    assert(GlDataType::UNSIGNED_BYTE as i32 == native::RL_UNSIGNED_BYTE as i32)
+    assert(GlDataType::FLOAT as i32 == native::RL_FLOAT as i32)
+}
+
+#[test]
+fn gl_buffer_usage_is_rlgl_s() {
+    assert(GlBufferUsage::STREAM_DRAW as i32 == native::RL_STREAM_DRAW as i32)
+    assert(GlBufferUsage::STREAM_READ as i32 == native::RL_STREAM_READ as i32)
+    assert(GlBufferUsage::STREAM_COPY as i32 == native::RL_STREAM_COPY as i32)
+    assert(GlBufferUsage::STATIC_DRAW as i32 == native::RL_STATIC_DRAW as i32)
+    assert(GlBufferUsage::STATIC_READ as i32 == native::RL_STATIC_READ as i32)
+    assert(GlBufferUsage::STATIC_COPY as i32 == native::RL_STATIC_COPY as i32)
+    assert(GlBufferUsage::DYNAMIC_DRAW as i32 == native::RL_DYNAMIC_DRAW as i32)
+    assert(GlBufferUsage::DYNAMIC_READ as i32 == native::RL_DYNAMIC_READ as i32)
+    assert(GlBufferUsage::DYNAMIC_COPY as i32 == native::RL_DYNAMIC_COPY as i32)
+}
+
+#[test]
+fn gl_shader_type_is_rlgl_s() {
+    assert(GlShaderType::FRAGMENT as i32 == native::RL_FRAGMENT_SHADER as i32)
+    assert(GlShaderType::VERTEX as i32 == native::RL_VERTEX_SHADER as i32)
+    assert(GlShaderType::COMPUTE as i32 == native::RL_COMPUTE_SHADER as i32)
+}
+
+#[test]
+fn gl_blend_factor_is_rlgl_s() {
+    assert(GlBlendFactor::ZERO as i32 == native::RL_ZERO as i32)
+    assert(GlBlendFactor::ONE as i32 == native::RL_ONE as i32)
+    assert(GlBlendFactor::SRC_COLOR as i32 == native::RL_SRC_COLOR as i32)
+    assert(GlBlendFactor::ONE_MINUS_SRC_COLOR as i32 == native::RL_ONE_MINUS_SRC_COLOR as i32)
+    assert(GlBlendFactor::SRC_ALPHA as i32 == native::RL_SRC_ALPHA as i32)
+    assert(GlBlendFactor::ONE_MINUS_SRC_ALPHA as i32 == native::RL_ONE_MINUS_SRC_ALPHA as i32)
+    assert(GlBlendFactor::DST_ALPHA as i32 == native::RL_DST_ALPHA as i32)
+    assert(GlBlendFactor::ONE_MINUS_DST_ALPHA as i32 == native::RL_ONE_MINUS_DST_ALPHA as i32)
+    assert(GlBlendFactor::DST_COLOR as i32 == native::RL_DST_COLOR as i32)
+    assert(GlBlendFactor::ONE_MINUS_DST_COLOR as i32 == native::RL_ONE_MINUS_DST_COLOR as i32)
+    assert(GlBlendFactor::SRC_ALPHA_SATURATE as i32 == native::RL_SRC_ALPHA_SATURATE as i32)
+    assert(GlBlendFactor::CONSTANT_COLOR as i32 == native::RL_CONSTANT_COLOR as i32)
+    assert(GlBlendFactor::ONE_MINUS_CONSTANT_COLOR as i32 == native::RL_ONE_MINUS_CONSTANT_COLOR as i32)
+    assert(GlBlendFactor::CONSTANT_ALPHA as i32 == native::RL_CONSTANT_ALPHA as i32)
+    assert(GlBlendFactor::ONE_MINUS_CONSTANT_ALPHA as i32 == native::RL_ONE_MINUS_CONSTANT_ALPHA as i32)
+}
+
+#[test]
+fn gl_blend_equation_is_rlgl_s() {
+    assert(GlBlendEquation::FUNC_ADD as i32 == native::RL_FUNC_ADD as i32)
+    assert(GlBlendEquation::MIN as i32 == native::RL_MIN as i32)
+    assert(GlBlendEquation::MAX as i32 == native::RL_MAX as i32)
+    assert(GlBlendEquation::FUNC_SUBTRACT as i32 == native::RL_FUNC_SUBTRACT as i32)
+    assert(GlBlendEquation::FUNC_REVERSE_SUBTRACT as i32 == native::RL_FUNC_REVERSE_SUBTRACT as i32)
+}
+
+#[test]
+fn gl_framebuffer_target_is_rlgl_s() {
+    assert(GlFramebufferTarget::READ_FRAMEBUFFER as i32 == native::RL_READ_FRAMEBUFFER as i32)
+    assert(GlFramebufferTarget::DRAW_FRAMEBUFFER as i32 == native::RL_DRAW_FRAMEBUFFER as i32)
+}
+
+#[test]
+fn raylib_s_pixel_format_is_rlgl_s() {
+    assert(PixelFormat::UNCOMPRESSED_GRAYSCALE as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_GRAYSCALE as i32)
+    assert(PixelFormat::UNCOMPRESSED_GRAY_ALPHA as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA as i32)
+    assert(PixelFormat::UNCOMPRESSED_R5G6B5 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R5G6B5 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R8G8B8 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R5G5B5A1 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R5G5B5A1 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R4G4B4A4 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R4G4B4A4 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R8G8B8A8 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R32 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R32 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R32G32B32 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R32G32B32 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R32G32B32A32 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R32G32B32A32 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R16 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R16 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R16G16B16 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R16G16B16 as i32)
+    assert(PixelFormat::UNCOMPRESSED_R16G16B16A16 as i32 == native::RL_PIXELFORMAT_UNCOMPRESSED_R16G16B16A16 as i32)
+    assert(PixelFormat::COMPRESSED_DXT1_RGB as i32 == native::RL_PIXELFORMAT_COMPRESSED_DXT1_RGB as i32)
+    assert(PixelFormat::COMPRESSED_DXT1_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_DXT1_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_DXT3_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_DXT3_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_DXT5_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_DXT5_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_ETC1_RGB as i32 == native::RL_PIXELFORMAT_COMPRESSED_ETC1_RGB as i32)
+    assert(PixelFormat::COMPRESSED_ETC2_RGB as i32 == native::RL_PIXELFORMAT_COMPRESSED_ETC2_RGB as i32)
+    assert(PixelFormat::COMPRESSED_ETC2_EAC_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_ETC2_EAC_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_PVRT_RGB as i32 == native::RL_PIXELFORMAT_COMPRESSED_PVRT_RGB as i32)
+    assert(PixelFormat::COMPRESSED_PVRT_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_PVRT_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_ASTC_4x4_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA as i32)
+    assert(PixelFormat::COMPRESSED_ASTC_8x8_RGBA as i32 == native::RL_PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA as i32)
+}
+
+#[test]
+fn raylib_s_blend_mode_is_rlgl_s() {
+    assert(BlendMode::ALPHA as i32 == native::RL_BLEND_ALPHA as i32)
+    assert(BlendMode::ADDITIVE as i32 == native::RL_BLEND_ADDITIVE as i32)
+    assert(BlendMode::MULTIPLIED as i32 == native::RL_BLEND_MULTIPLIED as i32)
+    assert(BlendMode::ADD_COLORS as i32 == native::RL_BLEND_ADD_COLORS as i32)
+    assert(BlendMode::SUBTRACT_COLORS as i32 == native::RL_BLEND_SUBTRACT_COLORS as i32)
+    assert(BlendMode::ALPHA_PREMULTIPLY as i32 == native::RL_BLEND_ALPHA_PREMULTIPLY as i32)
+    assert(BlendMode::CUSTOM as i32 == native::RL_BLEND_CUSTOM as i32)
+    assert(BlendMode::CUSTOM_SEPARATE as i32 == native::RL_BLEND_CUSTOM_SEPARATE as i32)
+}
+
+#[test]
+fn raylib_s_shader_uniform_data_type_is_rlgl_s() {
+    assert(ShaderUniformDataType::FLOAT as i32 == native::RL_SHADER_UNIFORM_FLOAT as i32)
+    assert(ShaderUniformDataType::VEC2 as i32 == native::RL_SHADER_UNIFORM_VEC2 as i32)
+    assert(ShaderUniformDataType::VEC3 as i32 == native::RL_SHADER_UNIFORM_VEC3 as i32)
+    assert(ShaderUniformDataType::VEC4 as i32 == native::RL_SHADER_UNIFORM_VEC4 as i32)
+    assert(ShaderUniformDataType::INT as i32 == native::RL_SHADER_UNIFORM_INT as i32)
+    assert(ShaderUniformDataType::IVEC2 as i32 == native::RL_SHADER_UNIFORM_IVEC2 as i32)
+    assert(ShaderUniformDataType::IVEC3 as i32 == native::RL_SHADER_UNIFORM_IVEC3 as i32)
+    assert(ShaderUniformDataType::IVEC4 as i32 == native::RL_SHADER_UNIFORM_IVEC4 as i32)
+    assert(ShaderUniformDataType::UINT as i32 == native::RL_SHADER_UNIFORM_UINT as i32)
+    assert(ShaderUniformDataType::UIVEC2 as i32 == native::RL_SHADER_UNIFORM_UIVEC2 as i32)
+    assert(ShaderUniformDataType::UIVEC3 as i32 == native::RL_SHADER_UNIFORM_UIVEC3 as i32)
+    assert(ShaderUniformDataType::UIVEC4 as i32 == native::RL_SHADER_UNIFORM_UIVEC4 as i32)
+    assert(ShaderUniformDataType::SAMPLER2D as i32 == native::RL_SHADER_UNIFORM_SAMPLER2D as i32)
+}
+
+#[test]
+fn raylib_s_shader_attribute_data_type_is_rlgl_s() {
+    assert(ShaderAttributeDataType::FLOAT as i32 == native::RL_SHADER_ATTRIB_FLOAT as i32)
+    assert(ShaderAttributeDataType::VEC2 as i32 == native::RL_SHADER_ATTRIB_VEC2 as i32)
+    assert(ShaderAttributeDataType::VEC3 as i32 == native::RL_SHADER_ATTRIB_VEC3 as i32)
+    assert(ShaderAttributeDataType::VEC4 as i32 == native::RL_SHADER_ATTRIB_VEC4 as i32)
+}
+
+#[test]
+fn raylib_s_texture_filter_is_rlgl_s() {
+    assert(TextureFilter::POINT as i32 == native::RL_TEXTURE_FILTER_POINT as i32)
+    assert(TextureFilter::BILINEAR as i32 == native::RL_TEXTURE_FILTER_BILINEAR as i32)
+    assert(TextureFilter::TRILINEAR as i32 == native::RL_TEXTURE_FILTER_TRILINEAR as i32)
+    assert(TextureFilter::ANISOTROPIC_4X as i32 == native::RL_TEXTURE_FILTER_ANISOTROPIC_4X as i32)
+    assert(TextureFilter::ANISOTROPIC_8X as i32 == native::RL_TEXTURE_FILTER_ANISOTROPIC_8X as i32)
+    assert(TextureFilter::ANISOTROPIC_16X as i32 == native::RL_TEXTURE_FILTER_ANISOTROPIC_16X as i32)
+}
+
+#[test]
+fn raylib_s_trace_log_level_is_rlgl_s() {
+    assert(TraceLogLevel::ALL as i32 == native::RL_LOG_ALL as i32)
+    assert(TraceLogLevel::TRACE as i32 == native::RL_LOG_TRACE as i32)
+    assert(TraceLogLevel::DEBUG as i32 == native::RL_LOG_DEBUG as i32)
+    assert(TraceLogLevel::INFO as i32 == native::RL_LOG_INFO as i32)
+    assert(TraceLogLevel::WARNING as i32 == native::RL_LOG_WARNING as i32)
+    assert(TraceLogLevel::ERROR as i32 == native::RL_LOG_ERROR as i32)
+    assert(TraceLogLevel::FATAL as i32 == native::RL_LOG_FATAL as i32)
+    assert(TraceLogLevel::NONE as i32 == native::RL_LOG_NONE as i32)
+}
+
+#[test]
+fn raylib_s_shader_location_index_is_rlgl_s() {
+    assert(ShaderLocationIndex::VERTEX_POSITION as i32 == native::RL_SHADER_LOC_VERTEX_POSITION as i32)
+    assert(ShaderLocationIndex::VERTEX_TEXCOORD01 as i32 == native::RL_SHADER_LOC_VERTEX_TEXCOORD01 as i32)
+    assert(ShaderLocationIndex::VERTEX_TEXCOORD02 as i32 == native::RL_SHADER_LOC_VERTEX_TEXCOORD02 as i32)
+    assert(ShaderLocationIndex::VERTEX_NORMAL as i32 == native::RL_SHADER_LOC_VERTEX_NORMAL as i32)
+    assert(ShaderLocationIndex::VERTEX_TANGENT as i32 == native::RL_SHADER_LOC_VERTEX_TANGENT as i32)
+    assert(ShaderLocationIndex::VERTEX_COLOR as i32 == native::RL_SHADER_LOC_VERTEX_COLOR as i32)
+    assert(ShaderLocationIndex::MATRIX_MVP as i32 == native::RL_SHADER_LOC_MATRIX_MVP as i32)
+    assert(ShaderLocationIndex::MATRIX_VIEW as i32 == native::RL_SHADER_LOC_MATRIX_VIEW as i32)
+    assert(ShaderLocationIndex::MATRIX_PROJECTION as i32 == native::RL_SHADER_LOC_MATRIX_PROJECTION as i32)
+    assert(ShaderLocationIndex::MATRIX_MODEL as i32 == native::RL_SHADER_LOC_MATRIX_MODEL as i32)
+    assert(ShaderLocationIndex::MATRIX_NORMAL as i32 == native::RL_SHADER_LOC_MATRIX_NORMAL as i32)
+    assert(ShaderLocationIndex::VECTOR_VIEW as i32 == native::RL_SHADER_LOC_VECTOR_VIEW as i32)
+    assert(ShaderLocationIndex::COLOR_DIFFUSE as i32 == native::RL_SHADER_LOC_COLOR_DIFFUSE as i32)
+    assert(ShaderLocationIndex::COLOR_SPECULAR as i32 == native::RL_SHADER_LOC_COLOR_SPECULAR as i32)
+    assert(ShaderLocationIndex::COLOR_AMBIENT as i32 == native::RL_SHADER_LOC_COLOR_AMBIENT as i32)
+    assert(ShaderLocationIndex::MAP_ALBEDO as i32 == native::RL_SHADER_LOC_MAP_ALBEDO as i32)
+    assert(ShaderLocationIndex::MAP_METALNESS as i32 == native::RL_SHADER_LOC_MAP_METALNESS as i32)
+    assert(ShaderLocationIndex::MAP_NORMAL as i32 == native::RL_SHADER_LOC_MAP_NORMAL as i32)
+    assert(ShaderLocationIndex::MAP_ROUGHNESS as i32 == native::RL_SHADER_LOC_MAP_ROUGHNESS as i32)
+    assert(ShaderLocationIndex::MAP_OCCLUSION as i32 == native::RL_SHADER_LOC_MAP_OCCLUSION as i32)
+    assert(ShaderLocationIndex::MAP_EMISSION as i32 == native::RL_SHADER_LOC_MAP_EMISSION as i32)
+    assert(ShaderLocationIndex::MAP_HEIGHT as i32 == native::RL_SHADER_LOC_MAP_HEIGHT as i32)
+    assert(ShaderLocationIndex::MAP_CUBEMAP as i32 == native::RL_SHADER_LOC_MAP_CUBEMAP as i32)
+    assert(ShaderLocationIndex::MAP_IRRADIANCE as i32 == native::RL_SHADER_LOC_MAP_IRRADIANCE as i32)
+    assert(ShaderLocationIndex::MAP_PREFILTER as i32 == native::RL_SHADER_LOC_MAP_PREFILTER as i32)
+    assert(ShaderLocationIndex::MAP_BRDF as i32 == native::RL_SHADER_LOC_MAP_BRDF as i32)
+    assert(ShaderLocationIndex::MAP_DIFFUSE as i32 == native::RL_SHADER_LOC_MAP_DIFFUSE as i32)
+    assert(ShaderLocationIndex::MAP_SPECULAR as i32 == native::RL_SHADER_LOC_MAP_SPECULAR as i32)
+}
+
+#[test]
+fn texture_parameters_are_rlgl_s() {
+    let wrap_s: GlTextureParameter = .WRAP_S{ wrap: .CLAMP }
+    assert(parameter_name(wrap_s) == native::RL_TEXTURE_WRAP_S as i32)
+    assert(parameter_value(wrap_s) == native::RL_TEXTURE_WRAP_CLAMP as i32)
+    let wrap_t: GlTextureParameter = .WRAP_T{ wrap: .MIRROR_REPEAT }
+    assert(parameter_name(wrap_t) == native::RL_TEXTURE_WRAP_T as i32)
+    assert(parameter_value(wrap_t) == native::RL_TEXTURE_WRAP_MIRROR_REPEAT as i32)
+    let mag: GlTextureParameter = .MAG_FILTER{ filter: .LINEAR }
+    assert(parameter_name(mag) == native::RL_TEXTURE_MAG_FILTER as i32)
+    assert(parameter_value(mag) == native::RL_TEXTURE_FILTER_LINEAR as i32)
+    let min: GlTextureParameter = .MIN_FILTER{ filter: .MIP_LINEAR }
+    assert(parameter_name(min) == native::RL_TEXTURE_MIN_FILTER as i32)
+    assert(parameter_value(min) == native::RL_TEXTURE_FILTER_MIP_LINEAR as i32)
+    let aniso: GlTextureParameter = .FILTER_ANISOTROPIC{ level: 8 }
+    assert(parameter_name(aniso) == native::RL_TEXTURE_FILTER_ANISOTROPIC as i32)
+    assert(parameter_value(aniso) == 8)
+    let bias: GlTextureParameter = .MIPMAP_BIAS_RATIO{ percent: -50 }
+    assert(parameter_name(bias) == native::RL_TEXTURE_MIPMAP_BIAS_RATIO as i32)
+    assert(parameter_value(bias) == -50)
+}
+
+#[test]
+fn constants_are_rlgl_s() {
+    assert(GL_VERSION == "6.0")
+    assert(GL_DEFAULT_BATCH_DRAWCALLS == native::RL_DEFAULT_BATCH_DRAWCALLS as i32)
+    assert(GL_DEFAULT_BATCH_BUFFERS == native::RL_DEFAULT_BATCH_BUFFERS as i32)
+    assert(GL_DEFAULT_BATCH_MAX_TEXTURE_UNITS == native::RL_DEFAULT_BATCH_MAX_TEXTURE_UNITS as i32)
+    assert(GL_MAX_MATRIX_STACK_SIZE == native::RL_MAX_MATRIX_STACK_SIZE as i32)
+    assert(GL_MAX_SHADER_LOCATIONS == native::RL_MAX_SHADER_LOCATIONS as i32)
+    assert(GL_CULL_DISTANCE_NEAR == native::RL_CULL_DISTANCE_NEAR as f64)
+    assert(GL_CULL_DISTANCE_FAR == native::RL_CULL_DISTANCE_FAR as f64)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_TANGENT == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_TANGENT as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD2 == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD2 as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_INDICES == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_INDICES as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEINDICES == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEINDICES as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEWEIGHTS == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEWEIGHTS as u32)
+    assert(GL_DEFAULT_SHADER_ATTRIB_LOCATION_INSTANCETRANSFORM == native::RL_DEFAULT_SHADER_ATTRIB_LOCATION_INSTANCETRANSFORM as u32)
+}
+
+#[test]
+fn pixel_bytes_are_rlgl_s() {
+    // Uncompressed, whole bytes a pixel; compressed, whole 4x4 blocks, where raylib's
+    // `GetPixelDataSize` gives 5x5 DXT1 12 bytes of the 32 rlgl reads.
+    assert(gl_pixel_bytes(3, 2, PixelFormat::UNCOMPRESSED_R8G8B8 as i32) == 18)
+    assert(gl_pixel_bytes(4, 4, PixelFormat::UNCOMPRESSED_R32G32B32A32 as i32) == 256)
+    assert(gl_pixel_bytes(2, 2, PixelFormat::UNCOMPRESSED_R16G16B16 as i32) == 24)
+    assert(gl_pixel_bytes(5, 5, PixelFormat::COMPRESSED_DXT1_RGB as i32) == 32)
+    assert(gl_pixel_bytes(5, 5, PixelFormat::COMPRESSED_DXT5_RGBA as i32) == 64)
+    assert(gl_pixel_bytes(8, 8, PixelFormat::COMPRESSED_ASTC_8x8_RGBA as i32) == 16)
+    for &f in PixelFormat::variants() {
+        assert(gl_pixel_bytes(16, 16, f as i32) == native::GetPixelDataSize(16, 16, f as i32) as i64)
+    }
+    // 4x2, then 2x1, then 1x1: 32 + 8 + 4 bytes of RGBA.
+    assert(gl_mipmap_bytes(4, 2, PixelFormat::UNCOMPRESSED_R8G8B8A8 as i32, 3, 1) == 44)
+    assert(gl_mipmap_bytes(4, 4, PixelFormat::UNCOMPRESSED_GRAYSCALE as i32, 2, 6) == 120)
+}
+
+#[test]
+fn rlgl_answers_without_a_window() {
+    assert(gl_get_version() == .OPENGL_33)
+    assert(gl_get_pixel_format_name(.UNCOMPRESSED_R8G8B8A8).as_str() == "R8G8B8A8")
+    assert(gl_get_pixel_format_name(.COMPRESSED_ASTC_8x8_RGBA).as_str() == "ASTC_8x8_RGBA")
+    let formats = gl_get_gl_texture_formats(.UNCOMPRESSED_R8G8B8A8)
+    // `GL_RGBA8`, `GL_RGBA`, `GL_UNSIGNED_BYTE`, OpenGL 3.3's.
+    assert(formats.internal_format == 0x8058 && formats.format == 0x1908)
+    assert(formats.data_type == GlDataType::UNSIGNED_BYTE as u32)
+    gl_set_clip_planes(0.5, 100.0)
+    assert(gl_get_cull_distance_near() == 0.5 && gl_get_cull_distance_far() == 100.0)
+    gl_set_clip_planes(GL_CULL_DISTANCE_NEAR, GL_CULL_DISTANCE_FAR)
+    assert(!gl_is_stereo_render_enabled())
+    assert(gl_get_shader_locs_default().len() == 0)
+    assert(gl_get_proc_address("glClear") == null)
+    let m = Matrix::identity()
+    gl_set_matrix_projection_stereo(m, m)
+    assert(gl_get_matrix_projection_stereo(1).m0 == 1.0)
+}
