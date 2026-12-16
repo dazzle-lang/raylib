@@ -18,6 +18,7 @@ impl Shader {
     pub fn begin(&self) {
         window()
         native::BeginShaderMode(m)
+        SHADER_IN_USE = m.locs
     }
 
     /// Load shader from files and bind default locations
@@ -206,6 +207,11 @@ impl Shader {
     }
 }
 
+/// The location table of the shader `begin` gave rlgl, which reads it on every draw until
+/// another is set: a shader dropped while it is drawn with ends shader mode first, where
+/// raylib's `UnloadShader` would leave rlgl reading what it frees.
+static SHADER_IN_USE: ^mut i32 = null
+
 impl Drop for Shader {
     /// Unload shader from GPU memory (VRAM)
     ///
@@ -213,6 +219,10 @@ impl Drop for Shader {
     #[main_thread]
     fn drop(&mut self) {
         if native::IsWindowReady() {
+            if m.locs != null && m.locs == SHADER_IN_USE {
+                native::EndShaderMode()
+                SHADER_IN_USE = null
+            }
             native::UnloadShader(m)
         }
     }

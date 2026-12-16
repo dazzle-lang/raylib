@@ -337,6 +337,20 @@ const GL_PUSH_LIMIT: i32 = 28
 /// The render batch the program made active, whose memory rlgl keeps the address of.
 static GL_ACTIVE_BATCH: ^mut native::rlRenderBatch = null
 
+/// Where OpenGL writes a whole texture into a buffer rlgl sizes from the width and height it
+/// is given (`glGetTexImage`, desktop OpenGL), a panic unless they are the texture's.
+/// `Texture`'s are the program's to set, so `Image::load_from_texture` asks too.
+#[main_thread]
+fn texture_sized(id: u32, width: i32, height: i32) {
+    let v = native::rlGetVersion()
+    if v == GlVersion::OPENGL_ES_20 as i32 || v == GlVersion::OPENGL_ES_30 as i32 {
+        return
+    }
+    if shim::dzrl_texture_width(id) != width || shim::dzrl_texture_height(id) != height {
+        panic!("the texture is not the size given: OpenGL writes all of it")
+    }
+}
+
 /// The bytes rlgl's `rlGetPixelDataSize` gives `width` by `height` pixels of `format`: a
 /// compressed format in whole 4x4 blocks, where raylib's `GetPixelDataSize` rounds down.
 fn gl_pixel_bytes(width: i32, height: i32, format: i32) -> i64 {
@@ -447,11 +461,26 @@ pub fn gl_matrix_mode(mode: GlMatrixMode) {
 #[main_thread]
 pub fn gl_push_matrix() {
     window()
+    gl_pushing()
+    native::rlPushMatrix()
+}
+
+/// One push more of rlgl's matrix stack, by the program or by its 3D mode, which pushes one
+/// until it ends: a panic past 28.
+#[main_thread]
+fn gl_pushing() {
     if GL_PUSHED >= GL_PUSH_LIMIT {
-        panic!("rlgl's matrix stack is full: a program pushes 28 deep at most")
+        panic!("rlgl's matrix stack is full: a program pushes 28 deep at most, 3D modes counted")
     }
     GL_PUSHED += 1
-    native::rlPushMatrix()
+}
+
+/// One push fewer, as rlgl pops none past the first.
+#[main_thread]
+fn gl_popping() {
+    if GL_PUSHED > 0 {
+        GL_PUSHED -= 1
+    }
 }
 
 /// Pop latest inserted matrix from stack
@@ -460,9 +489,7 @@ pub fn gl_push_matrix() {
 #[main_thread]
 pub fn gl_pop_matrix() {
     window()
-    if GL_PUSHED > 0 {
-        GL_PUSHED -= 1
-    }
+    gl_popping()
     native::rlPopMatrix()
 }
 
@@ -1876,12 +1903,8 @@ pub fn gl_read_texture_pixels(id: u32, width: i32, height: i32, format: PixelFor
     let v = native::rlGetVersion()
     let es = v == GlVersion::OPENGL_ES_20 as i32 || v == GlVersion::OPENGL_ES_30 as i32
     let mut size = width as i64 * height as i64 * 4
+    texture_sized(id, width, height)
     if !es {
-        let w = shim::dzrl_texture_width(id)
-        let h = shim::dzrl_texture_height(id)
-        if w != width || h != height {
-            panic!("the texture is not the size given: OpenGL writes all of it")
-        }
         size = gl_pixel_bytes(width, height, format as i32)
     }
     let p = native::rlReadTexturePixels(id, width, height, format as i32)
@@ -2145,6 +2168,7 @@ pub fn gl_set_shader(id: u32, locs: &[]i32) {
         locs.ptr as ^i32
     }
     let kept = unsafe {
+        SHADER_IN_USE = null
         shim::dzrl_set_shader(id, p, locs.len as i32)
     }
     if kept == 0 {

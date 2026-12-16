@@ -1004,6 +1004,7 @@ pub fn end_mode2_d() {
 #[main_thread]
 pub fn begin_mode3_d(camera: Camera3D) {
     window()
+    gl_pushing()
     native::BeginMode3D(camera3_d_to_c(camera))
 }
 
@@ -1013,6 +1014,7 @@ pub fn begin_mode3_d(camera: Camera3D) {
 #[main_thread]
 pub fn end_mode3_d() {
     window()
+    gl_popping()
     native::EndMode3D()
 }
 
@@ -1041,6 +1043,7 @@ pub fn end_texture_mode() {
 pub fn end_shader_mode() {
     window()
     native::EndShaderMode()
+    SHADER_IN_USE = null
 }
 
 /// Begin blending mode (alpha, additive, multiplied, subtract, custom)

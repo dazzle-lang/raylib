@@ -67,6 +67,7 @@ impl Image {
     #[main_thread]
     pub fn load_from_texture(texture: Texture) -> Image {
         window()
+        texture_sized(texture.id, texture.width, texture.height)
         return Image{ m: native::LoadImageFromTexture(texture_to_c(texture)) }
     }
 

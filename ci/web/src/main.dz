@@ -1,5 +1,5 @@
 // What CI builds for the web: a lit, spinning cube drawn with a shader of the program's own,
-// in GLSL 100 for WebGL and 330 elsewhere, and text over it. A web build changes how raylib
+// in GLSL 100 for WebGL and 330 elsewhere, a triangle drawn through rlgl, and text over it. A web build changes how raylib
 // is compiled and linked (Emscripten's GLFW, WebGL, its file system), so this is the
 // binding's part that `dz test` on the desktop does not reach.
 
@@ -15,6 +15,7 @@ fn lit_shader() -> rl::Shader {
 fn main() {
     rl::init_window(640, 360, "raylib for Dazzle, on the web")
     rl::set_target_fps(60)
+    println!("{}", rl::gl_get_version().name())
     let shader = lit_shader()
     let mut cube = rl::Model::from_mesh(rl::Mesh::gen_cube(2.0, 2.0, 2.0))
     cube.set_material_color(0, .ALBEDO, rl::Color::ORANGE)
@@ -38,6 +39,16 @@ fn main() {
         cube.draw(.{ x: 0.0, y: 0.0, z: 0.0 }, 1.0, .WHITE)
         rl::draw_grid(10, 1.0)
         rl::end_mode3_d()
+        // rlgl draws a triangle in a corner, pushed and moved there, as WebGL has it.
+        rl::gl_push_matrix()
+        rl::gl_translatef(560.0, 280.0, 0.0)
+        rl::gl_begin(.TRIANGLES)
+        rl::gl_color4ub(230, 41, 55, 255)
+        rl::gl_vertex2f(0.0, 0.0)
+        rl::gl_vertex2f(30.0, 60.0)
+        rl::gl_vertex2f(60.0, 0.0)
+        rl::gl_end()
+        rl::gl_pop_matrix()
         rl::draw_fps(10, 10)
         rl::end_drawing()
     }
