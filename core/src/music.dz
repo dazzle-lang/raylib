@@ -1,0 +1,206 @@
+/// A music stream from a file, freed when it goes out of scope (`UnloadMusicStream`).
+///
+/// It is not freed once the audio device it was made for has closed: the device, which held
+/// it, is gone.
+pub struct Music {
+    pub(module) m: native::Music
+    /// What a music loaded from memory streams from, which raylib keeps: the music owns it,
+    /// so it lives as long as the stream. Empty for one loaded from a file.
+    data: List<u8>
+    /// The audio device it was made for (`audio_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl Music {
+    pub fn frame_count(&self) -> u32 {
+        return m.frameCount
+    }
+
+    pub fn looping(&self) -> bool {
+        return m.looping
+    }
+
+    /// Whether it starts again when it ends, which it does unless told not to.
+    pub fn set_looping(&mut self, looping: bool) {
+        m.looping = looping
+    }
+
+    /// raylib's `Music.ctxType`: the format it is decoded from, a number of raylib's own
+    /// `MusicContextType`, which `raylib.h` does not name: 1 WAV, 2 OGG, 3 FLAC, 4 MP3, 5 QOA,
+    /// 6 XM, 7 MOD, and 0 for none. Its `ctxData` is the decoder's own state, which no type of
+    /// `raylib.h` describes, and is not given.
+    pub fn ctx_type(&self) -> i32 {
+        return m.ctxType
+    }
+
+    /// raylib's `Music.stream`: what it plays through, its format and its processors, for an
+    /// effect, `music.stream().attach_processor(echo)`. A view of the music, so it cannot
+    /// outlive it.
+    pub fn stream(&self) -> StreamView in self {
+        return StreamView(&m.stream)
+    }
+
+    /// Load music stream from file
+    ///
+    /// The library's `LoadMusicStream`: `Music LoadMusicStream(const char *fileName)`.
+    /// An error where the file is not there or is not music raylib reads, or the audio device
+    /// is not open.
+    #[main_thread]
+    pub fn load(file_name: &str) !-> Music {
+        let file_name = String(file_name)
+        audio_open("music") or return
+        existing(file_name) or return
+        return streamed(Music{ m: native::LoadMusicStream(file_name), data: List<u8>(), generation: audio_generation() }, file_name)
+    }
+
+    /// Checks if a music stream is valid (context and buffers initialized)
+    ///
+    /// The library's `IsMusicValid`: `bool IsMusicValid(Music music)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsMusicValid(m)
+    }
+
+    /// Start music playing
+    ///
+    /// The library's `PlayMusicStream`: `void PlayMusicStream(Music music)`.
+    #[main_thread]
+    pub fn play(&self) {
+        native::PlayMusicStream(m)
+    }
+
+    /// Check if music is playing
+    ///
+    /// The library's `IsMusicStreamPlaying`: `bool IsMusicStreamPlaying(Music music)`.
+    #[main_thread]
+    pub fn is_playing(&self) -> bool {
+        return native::IsMusicStreamPlaying(m)
+    }
+
+    /// Updates buffers for music streaming
+    ///
+    /// The library's `UpdateMusicStream`: `void UpdateMusicStream(Music music)`.
+    #[main_thread]
+    pub fn update(&self) {
+        native::UpdateMusicStream(m)
+    }
+
+    /// Stop music playing
+    ///
+    /// The library's `StopMusicStream`: `void StopMusicStream(Music music)`.
+    #[main_thread]
+    pub fn stop(&self) {
+        native::StopMusicStream(m)
+    }
+
+    /// Pause music playing
+    ///
+    /// The library's `PauseMusicStream`: `void PauseMusicStream(Music music)`.
+    #[main_thread]
+    pub fn pause(&self) {
+        native::PauseMusicStream(m)
+    }
+
+    /// Resume playing paused music
+    ///
+    /// The library's `ResumeMusicStream`: `void ResumeMusicStream(Music music)`.
+    #[main_thread]
+    pub fn resume(&self) {
+        native::ResumeMusicStream(m)
+    }
+
+    /// Seek music to a position (in seconds)
+    ///
+    /// The library's `SeekMusicStream`: `void SeekMusicStream(Music music, float position)`.
+    #[main_thread]
+    pub fn seek(&self, position: f32) {
+        // raylib writes the position through the stream's buffer, which a load that failed, or
+        // one with no audio device, leaves null.
+        if m.stream.buffer == null {
+            panic!("the music did not load: it has no stream to seek")
+        }
+        native::SeekMusicStream(m, position)
+    }
+
+    /// Set volume for music (1.0 is max level)
+    ///
+    /// The library's `SetMusicVolume`: `void SetMusicVolume(Music music, float volume)`.
+    #[main_thread]
+    pub fn set_volume(&self, volume: f32) {
+        native::SetMusicVolume(m, volume)
+    }
+
+    /// Set pitch for a music (1.0 is base level)
+    ///
+    /// The library's `SetMusicPitch`: `void SetMusicPitch(Music music, float pitch)`.
+    #[main_thread]
+    pub fn set_pitch(&self, pitch: f32) {
+        native::SetMusicPitch(m, pitch)
+    }
+
+    /// Set pan for a music (-1.0 left, 0.0 center, 1.0 right)
+    ///
+    /// The library's `SetMusicPan`: `void SetMusicPan(Music music, float pan)`.
+    #[main_thread]
+    pub fn set_pan(&self, pan: f32) {
+        native::SetMusicPan(m, pan)
+    }
+
+    /// Get music time length (in seconds)
+    ///
+    /// The library's `GetMusicTimeLength`: `float GetMusicTimeLength(Music music)`.
+    #[main_thread]
+    pub fn get_time_length(&self) -> f32 {
+        return native::GetMusicTimeLength(m)
+    }
+
+    /// Get current music time played (in seconds)
+    ///
+    /// The library's `GetMusicTimePlayed`: `float GetMusicTimePlayed(Music music)`.
+    #[main_thread]
+    pub fn get_time_played(&self) -> f32 {
+        return native::GetMusicTimePlayed(m)
+    }
+
+    /// Load music stream from data
+    ///
+    /// The library's `LoadMusicStreamFromMemory`: `Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data, int dataSize)`.
+    /// A music stream from a file in memory, of `file_type`, `".ogg"`: the music keeps a copy of
+    /// `data`, which raylib streams from while it plays. An error as `load` gives one.
+    #[main_thread]
+    pub fn load_from_memory(file_type: &str, data: &[]u8) !-> Music {
+        let file_type = String(file_type)
+        audio_open("music") or return
+        let mut held = List<u8>()
+        for b in data {
+            held.push(b)
+        }
+        // The copy's bytes stay where they are while the list is not changed, which nothing does.
+        let at = held.as_slice().ptr
+        let m = unsafe {
+            native::LoadMusicStreamFromMemory(file_type, at, count(held.len()))
+        }
+        return streamed(Music{ m: m, data: held, generation: audio_generation() }, file_type)
+    }
+}
+
+/// The music raylib read from `source`, a file or a file type, or an error where it read none.
+#[main_thread]
+fn streamed(music: Music, source: &cstr) !-> Music in music@home {
+    if !native::IsMusicValid(music.m) {
+        return error(RaylibError::Unreadable, "{}: raylib could not read it as music", source as &str)
+    }
+    return music
+}
+
+impl Drop for Music {
+    /// Unload music stream
+    ///
+    /// The library's `UnloadMusicStream`: `void UnloadMusicStream(Music music)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if audio_alive(generation) {
+            native::UnloadMusicStream(m)
+        }
+    }
+}

@@ -1,0 +1,99 @@
+// Images made in memory, edited, and sent to the GPU as textures, and a render texture drawn
+// into each frame and then drawn, scaled and turning, to the screen. Nothing is read from a
+// file, so the example runs from any folder.
+//
+//   dz run examples/textures
+//   dz run examples/textures -- --frames 120
+//
+// An `rl::Image` is in memory and an `rl::Texture` on the GPU; each is freed when it goes out
+// of scope, as an `rl::RenderTexture` is with the texture it draws into, which it lends.
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+const CANVAS: i32 = 160
+
+/// A checkerboard with a label written into its pixels, its corners rounded off by a radial
+/// gradient laid over it.
+#[main_thread]
+fn checker_image() -> rl::Image {
+    let mut image = rl::Image::gen_checked(192, 192, 8, 8, .LIGHTGRAY, .GRAY)
+    let shade = rl::Image::gen_gradient_radial(192, 192, 0.5, rl::Color::BLANK, .DARKBLUE)
+    let all = rl::Rectangle{ x: 0.0, y: 0.0, width: 192.0, height: 192.0 }
+    image.draw(&shade, all, all, .WHITE)
+    image.draw_text("Image", 56, 84, 24, .RAYWHITE)
+    return image
+}
+
+/// Draws into `target` what it shows this frame, outside the frame: circles round its middle.
+#[main_thread]
+fn draw_canvas(window: &mut rl::Window, target: &rl::RenderTexture, time: f32) {
+    let t = window.begin_texture_mode(target)
+    t.clear_background(.DARKGRAY)
+    for i in 0..6 {
+        let a = time + i as f32 * rl::PI / 3.0
+        let at = rl::Vector2{ x: 80.0 + a.cos() * 50.0, y: 80.0 + a.sin() * 50.0 }
+        t.draw_circle_v(at, 14.0, rl::color_from_hsv(i as f32 * 60.0, 0.8, 0.9))
+    }
+    t.draw_text("render", 50, 72, 20, .RAYWHITE)
+}
+
+/// The example, whose loads and window pass on their errors for `main` to say.
+#[main_thread]
+fn run(limit: i64) !-> void {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: textures") or return
+    window.set_target_fps(60)
+
+    // The image stays in memory; each texture is a copy of an image on the GPU.
+    let image = checker_image()
+    let checker = rl::Texture::from_image(&image) or return
+    let mut flipped_image = image.copy()
+    flipped_image.flip_horizontal()
+    flipped_image.color_tint(.SKYBLUE)
+    let flipped = rl::Texture::from_image(&flipped_image) or return
+    let noise = rl::Texture::from_image(&rl::Image::gen_perlin_noise(192, 192, 0, 0, 4.0)) or return
+    let canvas = rl::RenderTexture::load(CANVAS, CANVAS) or return
+
+    let mut time: f32 = 0.0
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        time += window.frame_time()
+        draw_canvas(&mut window, &canvas, time)
+
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        d.draw_texture(&checker, 20, 40, .WHITE)
+        d.draw_texture(&flipped, 230, 40, .WHITE)
+        d.draw_texture_ex(&noise, rl::Vector2{ x: 440.0, y: 40.0 }, 0.0, 1.0, .WHITE)
+        d.draw_text("generated", 20, 245, 20, .DARKGRAY)
+        d.draw_text("flipped, tinted", 230, 245, 20, .DARKGRAY)
+        d.draw_text("perlin noise", 440, 245, 20, .DARKGRAY)
+
+        // A render texture is upside down to raylib: its source is drawn with a negative height.
+        let size = CANVAS as f32
+        let source = rl::Rectangle{ x: 0.0, y: 0.0, width: size, height: -size }
+        let scale = 1.0 + 0.25 * (time * 2.0).sin()
+        let dest = rl::Rectangle{ x: 700.0, y: 340.0, width: size * scale * 0.6, height: size * scale * 0.6 }
+        let origin = rl::Vector2{ x: dest.width / 2.0, y: dest.height / 2.0 }
+        d.draw_texture_pro(canvas.texture(), source, dest, origin, time * 30.0, .WHITE)
+        d.draw_texture(canvas.texture(), 20, 280, .WHITE)
+        d.draw_text("a render texture: as stored, upside down; flipped back, turning", 190, 420, 20, .DARKGRAY)
+        frame += 1
+    }
+}
+
+fn main() {
+    run(frames_to_run()) or { e ->
+        eprintln!("{}", e.message)
+    }
+}

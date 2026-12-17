@@ -1,0 +1,10 @@
+[module]
+name    = "basic_window"
+sources = ["src/**/*.dz"]
+
+[dependencies]
+std = { open = true }
+rl  = { path = "../.." }
+
+[build]
+output = "executable"

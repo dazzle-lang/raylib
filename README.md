@@ -1,32 +1,35 @@
 # raylib for Dazzle
 
-[raylib](https://www.raylib.com) 6.0 for [Dazzle](https://github.com/dazzle-lang/Dazzle),
-spelt as Dazzle spells it: `rl::draw_text` calls the header's `DrawText`, and each
-function's doc comment names the one it calls and its C declaration.
+[raylib](https://www.raylib.com) 6.0 for [Dazzle](https://github.com/dazzle-lang/Dazzle), as
+a module that owns what raylib hands out: the window, the audio device, and every texture,
+shader, model, font and sound are values of the program's, freed when they go out of scope;
+drawing happens in a frame the window begins, and its modes end as their scopes do; a load
+that fails says so. Each function's doc comment names the raylib function it calls and its C
+declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.3.3" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.4.0" }
 std = { open = true }
 ```
 
-0.3.0 and later need `dz` built from Dazzle's `master` of 2026-12-15 or later: their
-parameters are raylib's enums, `.LEFT` and `.{ .VSYNC_HINT, .WINDOW_RESIZABLE }`,
-which 0.4.1 does not have, and 0.4.1 writes C that compilers refuse for a callback with a
-`char *` in its signature and for a `none` handed to one. On 0.4.1, use 0.2.0.
+0.4.0 needs `dz` built from Dazzle's `master` at commit `649c64de` (2026-12-16) or later. A
+`dz` from before `4d85d108` (2026-12-15, 21:55 UTC) cannot compile the module at all, and
+`dz --version` says `0.4.1` for both: `git log -1` in your Dazzle checkout tells them apart.
 
 ```dz
 fn main() {
-    rl::init_window(800, 450, "Dazzle + raylib")
-    defer rl::close_window()
-    rl::set_target_fps(60)
+    let mut window = rl::Window::open(800, 450, "Dazzle + raylib") or { e ->
+        eprintln!("{}", e.message)
+        return
+    }
+    window.set_target_fps(60)
 
-    while !rl::window_should_close() {
-        rl::begin_drawing()
-        rl::clear_background(.RAYWHITE)
-        rl::draw_text("Hello from Dazzle", 190, 200, 40, .DARKGRAY)
-        rl::draw_circle_v(rl::get_mouse_position(), 8, .MAROON)
-        rl::end_drawing()
+    while !window.should_close() {
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        d.draw_text("Hello from Dazzle", 190, 200, 40, .DARKGRAY)
+        d.draw_circle_v(rl::get_mouse_position(), 8, .MAROON)
     }
 }
 ```
@@ -37,174 +40,306 @@ Windows, Linux, macOS and the web (`dz build --target web`). On Linux raylib nee
 and OpenGL development packages (`libx11-dev`, `libgl1-mesa-dev`, and the Xrandr,
 Xinerama, Xcursor and Xi ones).
 
-## What is reviewed
+## Examples
 
-`dz bind` wrote the first draft from `raylib.h`, `rlgl.h`, `raymath.h` and `rcamera.h`
-(Dazzle's spec §15.2), all of which raylib compiles into itself. Every function has been
-reviewed since, against raylib 6.0's source, and is safe to call: what raylib reaches past
-its memory with, the binding checks first and panics, saying why. Every field of raylib's
-structs that a C program reads or writes is reached through the binding too.
+Each folder of [`examples/`](examples) is a program of its own over this module, `rl = {
+path = "../.." }`, which reads no file, so it runs from anywhere: `dz run examples/shapes`.
+Each takes `--frames N`, to draw that many frames and stop, `dz run examples/shapes --
+--frames 120`; CI builds every one on each system.
 
-- **`Image`, `Font`, `Sound`, `Music`, `Wave`, `Shader`, `Mesh`, `Model`, `Material`,
-  `ModelAnimations` and `AudioStream` are types of this module**, each owning the library's
-  value and freeing it in `drop`, with their functions as methods: `rl::Image::load("hero.png")`,
-  `image.flip_horizontal()`, `font.draw_text_ex(…)`, `rl::Model::from_mesh(rl::Mesh::gen_cube(1.0,
-  1.0, 1.0))`. What the GPU holds is freed through the window's context, and a sound or a
-  stream through the audio device, so one still in scope after `close_window` or
-  `close_audio_device` is left to the process's end rather than freed through what is gone.
-  A `Music` loaded from memory keeps its own copy of the data raylib streams from.
-- **A model draws with a shader of the program's**: `model.set_shader(&shader)` for every
-  material, `set_material_shader(i, &shader)` for one, raylib's `model.materials[i].shader =
-  shader`. raylib frees neither with the model, so the model keeps its own copy of the
-  shader's location table, which raylib reads on every draw: a shader freed first leaves the
-  model drawing with a program that is gone, never reading freed memory. The program keeps
-  its `Shader` and sets its uniforms each frame, `shader.set_value(…)`, which reach the
-  model's draws. `shader.set_location(.VECTOR_VIEW, loc)` is raylib's `shader.locs[…] =
-  loc`, for a uniform of another name than raylib's.
-- **An animation is found by its name**: `anims.find("Run")`, and `anims.name(i)` is the
-  name the file gives it.
-- **The default font is read from raylib each time.** raylib loads it with the window and
-  frees it with it, and falls back to it when a font does not load, so a `Font` that is the
-  default keeps none of its pointers.
-- **A TrueType font is built by the binding**, as raylib builds it, with two checks raylib
-  lacks: a font none of whose codepoints it holds falls back to the default font, where
-  raylib's atlas read 95 glyphs of none, and a file whose table directory is not a font's,
-  or runs past its end, does too, where stb_truetype read it unchecked.
-- **Drawing, and changing the window, need an open window**: before `init_window`, or after
-  `close_window`, raylib reaches through a null batch or a null GLFW window, and the binding
-  panics instead.
-- **What raylib indexes, divides by or allocates with unchecked is checked**, in
-  [`src/checks.dz`](src/checks.dz) and at each call: the gamepads and touch points, which
-  raylib checks against the top alone; an image's size, its rectangles, its
-  formats, a canvas, a blur and a dither; a wave's format; the counts of the meshes and
-  shapes raylib makes; a material's maps, a model's meshes and an animation's frames; a
-  random range; a path of more than 250 bytes, which raylib copies into 256 on Windows;
-  a shader uniform's numbers; and a texture's pixels, which raylib reads without a length.
+| Example | What it shows |
+|---|---|
+| [`basic_window`](examples/basic_window/src/main.dz) | a window, the frame loop and text |
+| [`input`](examples/input/src/main.dz) | the keyboard, the mouse and its wheel, a key's name, and text typed into a box |
+| [`shapes`](examples/shapes/src/main.dz) | the 2D shapes, drawn by a function the frame is given, and rectangles and circles colliding |
+| [`textures`](examples/textures/src/main.dz) | images made and edited in memory, textures of them, and a render texture drawn into outside the frame |
+| [`camera_3d`](examples/camera_3d/src/main.dz) | a camera orbiting a 3D scene drawn by a function generic over `rl::Draw`, and a cube picked with a ray from the mouse |
+| [`models`](examples/models/src/main.dz) | generated meshes as models, turned by quaternions and lit by the program's own shader through a uniform, for the desktop and the web |
+| [`audio`](examples/audio/src/main.dz) | notes synthesized into a `Wave`, played as `Sound`s from the keyboard and the mouse, and silence where there is no audio device |
+
+## The window, the frame and its modes
+
+`rl::Window::open(width, height, title)` opens raylib's window, or gives an error where one is
+open already or the system gives none, and the window closes when the value goes out of
+scope. Flags raylib reads only as it opens one are its fourth argument:
+`rl::Window::open(800, 450, "title", .{ .VSYNC_HINT, .MSAA_4X_HINT })`. What raylib does to the
+window, and the frame's time, are its methods: `window.set_target_fps(60)`,
+`window.frame_time()`, `window.width()`, `window.set_state(.WINDOW_TOPMOST)`,
+`window.toggle_fullscreen()`, `window.set_icon(&image)`, `window.dropped_files()`; a monitor is
+`window.current_monitor()` or `window.monitor(i)`, a `Monitor`, with `width()`, `name()` and
+the rest.
+
+Everything drawn is drawn in a frame, `let d = window.begin_drawing()`, which raylib shows when
+`d` goes out of scope (`EndDrawing`), at the end of the loop's turn. Its modes are begun from
+it and end with their scopes, in the order they began:
+
+```dz
+let d = window.begin_drawing()
+d.clear_background(.RAYWHITE)
+{
+    let m = d.begin_mode_3d(camera)
+    m.draw_model(&model, rl::Vector3::zero(), 1.0, .WHITE)
+    m.draw_grid(10, 1.0)
+}
+d.draw_fps(10, 10)
+```
+
+`begin_mode_2d`, `begin_mode_3d`, `begin_texture_mode(&target)`, `begin_shader_mode(&shader)`,
+`begin_blend_mode(.ADDITIVE)`, `begin_scissor_mode(x, y, w, h)` and `begin_vr_stereo_mode`
+each give a mode that draws as the frame does, and a mode may begin another. A frame and its
+modes are views, so they live in a function's locals: the compiler holds a mode to the frame
+it was begun in, a texture mode to its render texture and a shader mode to its shader, which
+cannot be dropped while it is drawn with. Drawing into a render texture outside a frame is
+`window.begin_texture_mode(&target)`.
+
+Every drawing function is a method of `rl::Draw`, the trait the frame and its modes share and
+no other type can implement: a function that draws in any of them takes `fn draw_world<view D:
+rl::Draw>(d: &D)`, and one that draws in a frame alone takes `d: &rl::Frame`. raylib's own
+shapes, `d.draw_rectangle_rec(…)`, and what draws a texture, a font, a model or a mesh,
+`d.draw_texture(&texture, x, y, .WHITE)`, `d.draw_text_ex(&font, …)`, `d.draw_model(&model,
+…)`, `d.draw_mesh(&mesh, &material, transform)`, are each one.
+
+## What the program owns
+
+A `Texture`, `RenderTexture`, `Shader`, `Font`, `Image`, `Mesh`, `Model`, `Material`,
+`ModelAnimations`, `Wave`, `Sound`, `Music` and `AudioStream` each owns raylib's value and
+frees it when it goes out of scope. Each moves and is never copied, so it is freed once:
+
+- **A texture another owns is lent by reference.** `font.texture()` and `target.texture()`
+  are a `&Texture` of the font or the render texture, which the compiler holds to it.
+  `font.texture().set_filter(.BILINEAR)` filters a font's atlas.
+- **A model owns its textures.** raylib's `UnloadModel` leaves the textures its file loaded,
+  so `rl::Model::load` takes them, and frees them with the model. `model.set_material_texture(i,
+  .ALBEDO, texture)` takes the texture too, and keeps the one it replaces until it goes.
+  `material.set_texture(.ALBEDO, texture)` takes it, and frees the one it replaces.
+- **A texture drawn with by raylib's shapes**, `rl::set_shapes_texture(&texture, source)`,
+  gives raylib back its own before it is freed; **a shader drawn with** cannot be dropped
+  while its shader mode lasts.
+- **Each value keeps the window or audio device it was made for.** One that outlives it is
+  left to the process's end, never freed through the window open now, which numbers its
+  textures and shaders from the start again: what it holds in memory alone, a font's glyphs or
+  a model's arrays, is freed whatever the window.
+- **The audio device** is `rl::AudioDevice::open()`, closed when it goes out of scope, with
+  `set_master_volume` and the mixed processors as its methods. Declared before the sounds it
+  plays, it closes after them.
+- **A model draws with a shader of the program's**: `model.set_shader(&shader)`, or
+  `set_material_shader(i, &shader)` for one material. The model keeps its own copy of the
+  shader's location table, one for each shader it is given, which raylib reads on every draw.
+- **A model's meshes are views of it**, `model.mesh(i).bounding_box()` and
+  `model.mesh_mut(i).gen_tangents()`; `d.draw_model_mesh(&model.mesh(i), &material,
+  transform)` draws one alone. Its materials and skeleton are read by index:
+  `model.material_map(i, .METALNESS).value`, `model.find_bone("Palm2.R")`,
+  `model.current_pose(bone)`. An animation is found by its name, `anims.find("Run")`.
+- **A sound alias and a stream are views** of their sound or music, `sound.alias()` and
+  `music.stream()`, so they cannot outlive it.
+
+## Loads that fail
+
+Every load of a file or of memory, and every save and export, is `!-> T`: its error's `code`
+is one of `rl::RaylibError`'s, and its message names the file.
+
+```dz
+let font = rl::Font::load("ui.ttf") or { e ->
+    if e.code == rl::RaylibError::NotFound as u32 {
+        eprintln!("{}", e.message)
+    }
+    return
+}
+```
+
+| `RaylibError` | What failed |
+|---|---|
+| `NotFound` | the file is not there |
+| `Unreadable` | raylib could not read it, or a shader did not compile: its log says more |
+| `NoWindow` | it goes to the GPU, and no window is open |
+| `NoAudioDevice` | it plays, and the audio device is not open |
+| `NotWritten` | raylib could not write the file |
+
+raylib's own loads give an empty value, its default font or its default shader instead, and
+say why only in the log: a shader whose files are not there draws as if nothing were wrong.
+`rl::Shader::load(vs, fs) or …` says so, and so does a model in which raylib reads no meshes.
+`rl::Image::load_anim(file)` gives the image and its frame count, `(Image, usize)`.
+
+## Indices, counts and handles
+
+Where raylib numbers what it holds in an array, a model's meshes, materials and bones, an
+animation, a glyph or a touch point, the number is a `usize`, as a `List`'s are, and so is a
+count of them: `for i in 0..model.mesh_count()`. What raylib hands out to pass back is a
+value of its own type, never a number to make up:
+
+- **`UniformLocation`**: `shader.location_of("lightDir")`, `none` where the shader takes no such
+  uniform, and `shader.location(.MATRIX_MVP)`. It is its shader's, and `set_value` panics for
+  another shader's, which OpenGL would take as a uniform of another number. `AttribLocation`
+  is a vertex attribute's, `shader.attrib_location_of(…)`.
+- **`Gamepad`**: `rl::Gamepad::at(0)`, `none` from 4 on, raylib's count, with
+  `is_button_down(.RIGHT_FACE_DOWN)`, `axis_movement(.LEFT_X)` and the rest.
+- **`Monitor`**: `window.monitor(i)` and `window.current_monitor()`.
+
+## raylib's types, input and math
+
 - **raylib's enums are its parameters' types**: `rl::is_key_down(.LEFT)`,
-  `rl::begin_blend_mode(.ADDITIVE)`, `image.set_format(.UNCOMPRESSED_GRAYSCALE)`,
-  and `rl::KeyboardKey::LEFT` where nothing says which enum. Each is an enum of the
-  binding's own, written from `raylib.h` in [`src/enums.dz`](src/enums.dz) and held to its
-  values by `dz test`, so it has `name()`, `from_value` and `variants()`. A function that
-  returns one returns raylib's `int`, since raylib may give a number its enum does not name,
-  a GLFW key it has no name for, and `from_value` says whether it is one:
-  `rl::KeyboardKey::from_value(rl::get_key_pressed())`. A shader's uniform locations are numbers,
-  as raylib's are.
-- **Window flags and gestures are sets**, `#[flags]` enums: `rl::set_config_flags(.{
-  .VSYNC_HINT, .WINDOW_RESIZABLE })`, `rl::set_window_state(.WINDOW_TOPMOST)`,
-  and `rl::get_gesture_detected().has(.TAP)`.
-- **The colours are `Color`'s**: `.RAYWHITE` where a colour is wanted, and `rl::Color::RAYWHITE`
-  anywhere else.
-- **Nothing of raylib's header is reached but through this module**: each type, constant
-  and function a program uses is the binding's own, `rl::VrDeviceInfo`, `rl::PI`,
-  `rl::RAYLIB_VERSION` among them, converted to raylib's at the call. A texture's and an
-  image's format is a `PixelFormat?`, `none` for one that did not load, a camera's projection
-  a `CameraProjection` and an n-patch's layout an `NPatchLayout`.
-- **A pointer and a count are a slice**, `rl::draw_line_strip(points[..], .RED)`, and what
+  `d.begin_blend_mode(.ADDITIVE)`, `image.set_format(.UNCOMPRESSED_GRAYSCALE)`, and
+  `rl::KeyboardKey::LEFT` where nothing says which enum. Each is an enum of the binding's own,
+  written from `raylib.h` in [`core/src/enums.dz`](core/src/enums.dz) and held to its values by `dz
+  test`, so it has `name()`, `from_value` and `variants()`. A function that returns a key
+  returns raylib's `int`, since raylib may give a GLFW key it has no name for:
+  `rl::KeyboardKey::from_value(rl::get_key_pressed() as i64)`.
+- **Window flags and gestures are sets**, `#[flags]` enums: `.{ .VSYNC_HINT,
+  .WINDOW_RESIZABLE }`, `window.set_state(.WINDOW_TOPMOST)`, and
+  `rl::get_gesture_detected().has(.TAP)`.
+- **The colours are `Color`'s**: `.RAYWHITE` where a colour is wanted, and
+  `rl::Color::RAYWHITE` anywhere else.
+- **Nothing of raylib's header is reached but through this module**: each type, constant and
+  function a program uses is the binding's own, `rl::VrDeviceInfo`, `rl::PI`,
+  `rl::RAYLIB_VERSION` among them, converted to raylib's at the call.
+- **A pointer and a count are a slice**, `d.draw_line_strip(points[..], .RED)`, and what
   raylib returns in an array it allocated is a `List`, copied and freed: `image.colors()`,
   `rl::load_file_data(…)`, `rl::load_directory_files(…)`. Text raylib returns is a `String`,
   copied before its next call writes over it, a byte that is not UTF-8 read as `?`.
+- **Text given to raylib is a `&str`**: a literal, a `String`, `format!(…)` or a slice of one,
+  `d.draw_text(format!("score: {}", score), 10, 10, 20, .BLACK)`. C reads text to a zero byte,
+  which a `&str` need not end in, so each function copies it first, and text with a zero byte
+  in it stops there. What raylib keeps, the window's title, the window keeps a copy of, so any
+  text is a title. A callback raylib calls with text, a file loader's or the log's, is given a
+  `&str`.
 - **raymath is the vectors', matrices' and quaternions' methods and operators**, in
-  [`src/math.dz`](src/math.dz): every raymath function, named as `std`'s math names the
-  same thing, each one's doc comment naming the raymath function it calls.
-  `v.normalized()`, `a.cross(b)`, `v.move_towards(target, step)`, `Matrix::look_at(…)`,
-  `m.inverse()`, `Quaternion::from_axis_angle(axis, angle)`, `q.slerp(r, t)`, and
-  `rl::remap(…)` and `rl::wrap(…)`. Matrices compose as `std`'s `Mat4` does, `a * b`
-  applying `b` first, so `translation * rotation * scaling` scales, then turns, then moves;
-  raymath's `MatrixMultiply(a, b)` is `b * a`. `m * v` transforms a point, and `q * v`
-  turns a vector. `to_mat4()`, `to_quat()`, `to_vec2()` and their `from_` give `std`'s
-  types, and `Clamp` and `Lerp` are `f32`'s own `clamp` and `lerp`. raylib compiles
-  raymath into itself, so nothing more is built, and it runs on any thread.
-- **rcamera is `Camera3D`'s methods**, in [`src/camera.dz`](src/camera.dz), for a camera
-  a program steers itself: `camera.yaw(angle, around_target)`, `pitch`, `roll`,
-  `move_forward(distance, in_world_plane)`, `forward()`, `right()`, `view_matrix()`.
-  raylib's `GetCameraUp` is `up_direction()`, since a method may not share the field `up`'s name.
-- **rlgl is `rl::gl_<name>`**, in [`src/gl.dz`](src/gl.dz): `rl::gl_push_matrix()`,
-  `rl::gl_begin(.TRIANGLES)`, `rl::gl_load_vertex_buffer(vertices[..], false)`. Its defines
-  and enums are the binding's own enums, `GlDrawMode`, `GlMatrixMode`, `GlBlendFactor`
-  among them, and where raylib's header has the same enum, `PixelFormat` or `BlendMode`,
-  that one is taken. Data goes in as a slice, whose length is the size rlgl is given or is
-  checked against what it reads, every mipmap level and cubemap face counted; pixels rlgl
-  allocates come back as a `List`. A program pushes the matrix stack 28 deep at most, 3D
-  modes counted, since rlgl writes past its 32 unchecked. `gl_set_shader` hands rlgl a copy
-  of the location table that lasts, and `GlRenderBatch` owns a render batch. Not bound:
-  `rlglInit`, `rlglClose` and `rlLoadExtensions`, which are the window's, and OpenGL 1.1's
-  client arrays, which do nothing on the OpenGL 3.3 and WebGL raylib draws with.
+  [`core/src/math.dz`](core/src/math.dz): `v.normalized()`, `a.cross(b)`, `Matrix::look_at(…)`,
+  `m.inverse()`, `Quaternion::from_axis_angle(axis, angle)`, `q.slerp(r, t)`. Matrices
+  compose as `std`'s `Mat4` does, `a * b` applying `b` first; raymath's `MatrixMultiply(a,
+  b)` is `b * a`. `to_mat4()`, `to_quat()`, `to_vec2()` and their `from_` give `std`'s types.
+- **rcamera is `Camera3D`'s methods**, in [`core/src/camera.dz`](core/src/camera.dz):
+  `camera.yaw(angle, around_target)`, `pitch`, `roll`, `move_forward(distance,
+  in_world_plane)`, `forward()`, `right()`, `up_direction()`, `view_matrix()`.
+- **rlgl is `rl::gl`**, in [`gl/src/gl.dz`](gl/src/gl.dz), each name without the prefix
+  rlgl's C carries: `rlPushMatrix` is `rl::gl::push_matrix()`, `rlBegin(RL_TRIANGLES)`
+  `rl::gl::begin(.TRIANGLES)`, `rlRenderBatch` `rl::gl::RenderBatch`. The types it shares
+  with the rest of the binding are the same types: `rl::gl::Matrix` is `rl::Matrix`. Data goes
+  in as a slice whose length is checked; a program pushes the matrix stack 28 deep at most,
+  3D modes counted, since rlgl writes past its 32 unchecked. Its uniform functions take a
+  `UniformLocation`. Not bound: `rlglInit`, `rlglClose` and `rlLoadExtensions`, which are the
+  window's, and OpenGL 1.1's client arrays.
 - **A mesh's arrays are copies to read and slices to write**: `mesh.vertices()`,
-  `mesh.set_colors(colors[..])`, each as long as the mesh has vertices, and its indices
-  three to a triangle of them. `rl::Mesh::from_vertices(points[..])` makes a mesh of the
-  program's own, which `upload` sends to the GPU. A write to an uploaded mesh reaches the
-  GPU too, and an uploaded mesh keeps the arrays it was uploaded with.
-- **A model's meshes are views of it**, `model.mesh(i).bounding_box()` and
-  `model.mesh_mut(i).gen_tangents()`, and its materials and skeleton are read by index:
-  `model.material_map(i, .METALNESS).value`, `model.find_bone("Palm2.R")`,
-  `model.current_pose(bone)` for something held in a hand. `material.set_shader(&shader)`
-  keeps the locations as a model does. An animation's keyframes are
-  `anims.keyframe_pose(i, frame, bone)`.
-- **A font's texture and glyphs are reachable**: `font.texture()`, the font's, to filter or
-  draw, and `font.glyph(i)` and `font.rec(i)` by index, with `set_glyph` and `set_rec`.
-  `rl::Font::from_data(data, padding, pack_method)` builds a font from `FontData`, an SDF
-  one among them, and `Font::from_atlas` from an atlas of the program's.
-- **A program's own data makes raylib's values**: `rl::Image::from_colors(pixels[..], w,
-  h)`, `Image::from_data` in any `PixelFormat`, `image.data()`, `update_texture_colors`,
-  and `rl::Wave::from_samples(samples[..], rate, channels)` for a sound made by the
-  program. `Shader::load_fragment_from_memory(fs)` and the other one-stage loads leave the
-  other stage raylib's, C's `NULL`, and `shader.location_at(i)` reaches all 32 locations.
-- **A sound's and a music's stream is a view**, `music.stream()`, with its format and its
-  stream processors, so music can be given an effect.
-- **An `AutomationEventList` is edited** with `push`, `set_event`, `remove` and `clear`,
-  each event checked as `play_automation_event` checks it.
-- **What raylib 6.0 gets wrong is not inherited**: `model.is_valid()` is checked in Dazzle,
-  since raylib's `IsModelValid` reads two buffer ids past a skinned mesh's seven; a model's
-  drop frees the pose and bone matrices raylib's `UnloadModel` leaks; and a shader dropped
-  while it is drawn with ends shader mode, where `UnloadShader` leaves rlgl reading the
-  table it frees.
-- `Rectangle` and `Color` have a few methods, in [`src/vector.dz`](src/vector.dz).
-- **A C `long` is an `i64`**, which holds it on every system: it is 32 bits on Windows and
-  the web, and 64 elsewhere.
+  `mesh.set_colors(colors[..])`. `rl::Mesh::from_vertices(points[..])` makes a mesh of the
+  program's own, which `upload` sends to the GPU.
+- **A program's own data makes raylib's values**: `rl::Image::from_colors(pixels[..], w, h)`,
+  `rl::Texture::from_image(&image)`, `texture.update_colors(colors[..])`,
+  `rl::Wave::from_samples(samples[..], rate, channels)` and `rl::Sound::from_wave(&wave)`.
+- **Callbacks** are Dazzle functions: `rl::set_load_file_text_callback(f)` and the other file
+  ones, and `rl::set_trace_log_callback(f)`, whose `va_list` a small C shim,
+  [`core/c/dzraylib.c`](core/c/dzraylib.c), formats first. An audio stream's callback and processors run
+  on the audio thread, so they are plain `fn`s.
+- **raylib's text functions are written in Dazzle**, in [`core/src/text.dz`](core/src/text.dz):
+  raylib's own write into static buffers of 1024 bytes.
+
+## What raylib gets wrong, and the binding does not
+
+Every function has been reviewed against raylib 6.0's source: what raylib reaches past its
+memory with, the binding checks first and panics, saying why, in
+[`core/src/checks.dz`](core/src/checks.dz) and at each call. Besides those checks:
+
+- **`UnloadModel` leaves the textures `LoadModel` loaded**: a model frees them.
+- **`FileCopy` gives 1 for a copy and 0 for an empty file it did not copy, and `FileMove`
+  takes its success for a failure**, leaving the file where it was: `rl::file_copy` and
+  `rl::file_move` are written from raylib's reads and writes.
+- **`IsModelValid` reads two buffer ids past a skinned mesh's seven**: `model.is_valid()` is
+  written in Dazzle. A model's drop frees the pose and bone matrices `UnloadModel` leaks.
+- **`UnloadShader` while its shader is drawn with** leaves rlgl reading the table it frees: a
+  shader mode holds its shader, and a dropped shader ends shader mode first.
+- **A TrueType font** none of whose codepoints it holds, or whose table directory runs past its
+  end, is refused, where raylib's atlas read 95 glyphs of none and stb_truetype read past it.
+- **Automation events** are read by the binding, not by raylib, whose reader overruns its list
+  and its stack, and each is checked before it is played.
 
 **What a file holds is trusted in five formats.** Every loader was run on junk, on half of a
-real file, and on a real header over junk: a missing or malformed file gives an empty value
-in all but IQM and VOX models and BMFont `.fnt` fonts, which raylib reads past their end, and
-M3D models and XM music, on which it can loop for good. Checking those is parsing them, so
-load them from files you made, not from a stranger's.
+real file, and on a real header over junk: a missing or malformed file gives an error in all
+but IQM and VOX models and BMFont `.fnt` fonts, which raylib reads past their end, and M3D
+models and XM music, on which it can loop for good. Checking those is parsing them, so load
+them from files you made, not from a stranger's.
 
-Nothing is left under `#[review]`. What 0.2.0 set apart is written too:
+## Versions
 
-- **raylib's text functions are written in Dazzle**, in [`src/text.dz`](src/text.dz):
-  `text_replace`, `text_split`, `text_to_pascal` and the rest, and the UTF-8 codepoints,
-  `load_codepoints` and `get_codepoint`. raylib's own write into static buffers of 1024
-  bytes, and `TextInsert` copies from the wrong place and `TextToPascal` reads past the end
-  of its text after a `_`.
-- **Callbacks** are Dazzle functions: `set_load_file_text_callback(f)` and the other file
-  ones, which run on the main thread, and `set_trace_log_callback(f)`, whose `va_list` a
-  small C shim, [`c/dzraylib.c`](c/dzraylib.c), formats first. An audio stream's callback
-  and processors run on the audio thread, so they are plain `fn`s, which may touch no plain
-  static. `mem_alloc` is safe, and `mem_realloc` and `mem_free` are `unsafe`; all three,
-  raylib's `calloc`, `realloc` and `free`, run on any thread.
-- **Automation events** are an `AutomationEventList` of the module's own, in
-  [`src/automation.dz`](src/automation.dz). `set_automation_event_list(list)` hands it to
-  raylib and gives back the one it held, and `take_automation_event_list()` takes it back.
-  A file is read by the binding, not by raylib, whose reader overruns its list and its stack.
-  An event's type is its `kind`, since `type` is Dazzle's word. It is checked before it is
-  played, because raylib indexes its keys and buttons with it unchecked.
-- **A sound alias is a view of its sound**, `sound.alias()`, so it cannot outlive it.
-- **`FontData` is a font's glyphs**, `FontData::load(…)`, with
-  `gen_image_font_atlas(…)`. A size or padding that would make an atlas too big to allocate
-  is refused, and so is a file that is not a font. `font.glyph_info(codepoint)` copies one
-  glyph.
-- **`get_window_handle()`** is the system's handle, for a program's own C, and null with no
-  window. **`mesh.upload(dynamic)`** uploads a mesh once.
+| This module | raylib | Dazzle |
+|---|---|---|
+| 0.4.0 | 6.0 | `master` at `649c64de` (2026-12-16) or later; changes what a program writes, below |
+| 0.3.3 | 6.0 | `master` at `4d85d108` (2026-12-15) or later |
+| 0.2.0 | 6.0 | 0.4.1 |
+
+0.4.0 changes what a program written for 0.3.3 writes, so that the program owns what raylib
+hands out, a failure is one, and there is one way to do each thing:
+
+- **The window is a value.** `rl::init_window(w, h, title)` and `rl::close_window()` are
+  `let mut window = rl::Window::open(w, h, title) or …`, and `rl::set_config_flags(flags)` its
+  fourth argument. The window's functions are its methods, without `get_` and `window`:
+  `window.should_close()`, `window.set_target_fps(60)`, `window.frame_time()`,
+  `window.width()` for `get_screen_width()`, `window.set_title(…)`, `window.set_icon(&image)`
+  for `image.set_window_icon()`, `window.handle()` for `get_window_handle()`. A monitor is a
+  `Monitor`: `window.monitor(i).width()` for `get_monitor_width(i)`.
+- **Drawing is the frame's.** `rl::begin_drawing()` … `rl::end_drawing()` is `let d =
+  window.begin_drawing()`, and each `rl::draw_*` is `d.draw_*`. `begin_mode3_d(camera)` …
+  `end_mode3_d()` is `let m = d.begin_mode_3d(camera)`, and so for each mode:
+  `shader.begin()` … `end_shader_mode()` is `d.begin_shader_mode(&shader)`. `draw_line3_d`
+  and the other `3_d`s are `draw_line_3d`. `model.draw(…)` is `d.draw_model(&model, …)`,
+  `mesh.draw(…)` `d.draw_mesh(&mesh, …)`, `font.draw_text_ex(…)` `d.draw_text_ex(&font, …)`.
+- **Textures are owned.** `rl::load_texture(f)` is `rl::Texture::load(f)`, `image.texture()`
+  `rl::Texture::from_image(&image)`, `image.cubemap(l)` `rl::Texture::cubemap_from_image(&image,
+  l)`, `rl::load_render_texture(w, h)` `rl::RenderTexture::load(w, h)`, and
+  `unload_texture` and `unload_render_texture` are gone. `rl::set_texture_filter(t, f)` is
+  `t.set_filter(f)`, `rl::update_texture(t, …)` `t.update(…)`, and so for the others;
+  `target.texture` is `target.texture()`, a texture's fields its methods, `t.width()`, and
+  draws take `&texture`. `Image::load_from_texture(t)` is `Image::from_texture(&t)`,
+  `Image::load_from_screen()` `Image::from_screen()`, `Image::get_clipboard()`
+  `Image::from_clipboard()`, an `Image?`. `rl::get_shapes_texture()` is gone.
+- **Loads, saves and exports are `!-> T`**, and want an `or`: each that gave an empty value or
+  a `bool` gives an error instead. `AutomationEventList::load` and `FontData::load` give an
+  error where they gave `none`. `Image::load_anim(f, &mut frames)` is `Image::load_anim(f)`,
+  which gives `(Image, usize)`. `rl::file_rename` and the other file functions that gave an
+  `int` are `!-> void`, and `rl::file_text_find_index` gives a `usize?`.
+- **The audio device is a value.** `rl::init_audio_device()` and `rl::close_audio_device()` are
+  `let audio = rl::AudioDevice::open() or …`, `rl::set_master_volume(v)`
+  `audio.set_master_volume(v)`, `rl::attach_audio_mixed_processor(f)`
+  `audio.attach_mixed_processor(f)`. `wave.sound()` is `rl::Sound::from_wave(&wave)`.
+- **Indices and counts are `usize`**: a model's, an animation's, a mesh's, a font's glyphs, a
+  touch point's. `mesh.update_buffer`'s offset is one too.
+- **Handles are types.** `shader.get_location(name)` is `shader.location_of(name)`, a
+  `UniformLocation?`, and `shader.location(i)` gives one too; `set_value` and the rest take
+  one, and so do `rl::gl::set_uniform*`. `get_location_attrib` is `attrib_location_of`. A
+  gamepad is `rl::Gamepad::at(i)`: `rl::is_gamepad_button_down(0, b)` is
+  `pad.is_button_down(b)`, and `rl::get_gamepad_button_pressed()` gives a `GamepadButton?`.
+- **Text is a `&str`.** Each function that took a `&cstr` takes a `&str`: `s.as_cstr()` is
+  `s`, and `String(text).as_cstr()` `text`. `Window::open` and `set_title` take any text, not
+  a literal alone, and the file and log callbacks are given a `&str`.
+- **rlgl is `rl::gl`.** Each `rl::gl_<name>` is `rl::gl::<name>`, `rl::gl_push_matrix()`
+  `rl::gl::push_matrix()`, each `rl::Gl<Type>` `rl::gl::<Type>`, `rl::GlRenderBatch`
+  `rl::gl::RenderBatch`, and each `rl::GL_<CONSTANT>` `rl::gl::<CONSTANT>`.
+
+## How it is built
+
+The binding is three modules of this repository, so that rlgl is `rl::gl` and the rest is
+`rl`:
+
+| Module | Folder | What it is |
+|---|---|---|
+| `raylib` | the root | what programs depend on: it has no code of its own, and its manifest exports `core`'s names as its own and makes `gl` public |
+| `raylib::core` | [`core/`](core) | raylib's recipe, and all of the binding but rlgl: the types, the window, drawing, everything a program owns |
+| `raylib::gl` | [`gl/`](gl) | rlgl, over `core`, whose types its signatures name and export |
+
+A program never names `core`: `rl::core` is no name, and neither is raylib's C. What is `pub`
+in `core` and not in the root's `export` list is shared with `gl` alone, and
+[`tools/check_exports.py`](tools/check_exports.py), which CI runs, says what is missing from
+the list or should not be in it. A name a program is meant to reach is added to the root's
+`dazzle.toml`; one only `gl` uses, to the script's `INTERNAL`.
 
 ## Working on it
 
-`dz check` lists what awaits review, and `dz test` runs the tests. To review a function,
-answer its `#[review]` question in the code, a type of the module's own or a safer
+`dz check .` checks the three modules, and `dz test .` runs every module's tests. To review a
+function, answer its `#[review]` question in the code, a type of the module's own or a safer
 signature, and remove the attribute.
 
-When raylib has a new release, change the recipe's `version` and run `dz bind native --out .`
-in this folder: what a person wrote is kept, functions the header added go in
-`src/added.dz` under review, and those it changed or removed are marked for review again.
-
+When raylib has a new release, change the recipe's `version`, in `core/dazzle.toml`, and run
+`dz bind native --out .` in `core/`: what a person wrote is kept, functions the header added
+go in `core/src/added.dz` under review, and those it changed or removed are marked for review
+again. `dz bind` reads `core/src` alone, so rlgl's functions, which are `gl/`'s, are added
+again as new: move what it adds of rlgl's to `gl/`, or leave it out.
 ## License
 
 MIT, as Dazzle is: see [`LICENSE`](LICENSE). raylib itself is under the zlib license, and

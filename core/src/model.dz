@@ -1,0 +1,1091 @@
+/// A model: its meshes, its materials and its skeleton, freed when it goes out of scope
+/// (`UnloadModel`). A texture or a shader given to one of its materials is the program's
+/// still, to free.
+///
+/// What it holds on the GPU is not freed once the window it was made in has closed: the
+/// context that held it is gone. What it holds in memory is freed whatever the window.
+pub struct Model {
+    pub(module) m: native::Model
+    /// The window it was made in (`gpu_generation`).
+    pub(module) generation: u32 = 0
+    /// The location tables of the shaders its materials were given, the model's own copies:
+    /// raylib reads a material's on every draw, and a program's `Shader` frees its own.
+    locs: List<KeptLocations>
+    tie @locs = locs@items
+    /// The textures its materials draw with that it frees: those its file loaded, which
+    /// raylib's `UnloadModel` leaves, and those it was given.
+    textures: List<Texture>
+    tie @textures = textures@items
+}
+
+impl Model {
+    /// raylib's `Model.meshCount`.
+    pub fn mesh_count(&self) -> usize {
+        return counted(m.meshCount)
+    }
+
+    /// raylib's `Model.materialCount`.
+    pub fn material_count(&self) -> usize {
+        return counted(m.materialCount)
+    }
+
+    /// raylib's `Model.skeleton.boneCount`: 0 for a model with no skeleton.
+    pub fn bone_count(&self) -> usize {
+        return counted(m.skeleton.boneCount)
+    }
+
+    /// The model's transform, which `draw_model` applies before its own.
+    pub fn transform(&self) -> Matrix {
+        return matrix_from_c(m.transform)
+    }
+
+    pub fn set_transform(&mut self, transform: Matrix) {
+        m.transform = matrix_to_c(transform)
+    }
+
+    /// Load model from generated mesh, which the model frees from now on.
+    ///
+    /// The library's `LoadModelFromMesh`: `Model LoadModelFromMesh(Mesh mesh)`.
+    /// A mesh not uploaded yet, one of `Mesh::from_vertices`, is uploaded first: raylib draws
+    /// a model's meshes through their buffers on the GPU.
+    #[main_thread]
+    pub fn from_mesh(mesh: Mesh) -> Model {
+        window()
+        let mut given = mesh
+        given.upload(false)
+        return Model{ m: native::LoadModelFromMesh(given.given()), generation: gpu_generation() }
+    }
+
+    // A model's meshes are reached through a view, `ModelMesh` or `ModelMeshMut`, since a mesh
+    // has a `Mesh`'s many functions, its arrays, drawing and rays among them, which a view
+    // gives once rather than each as a method of the model taking an index. Its materials
+    // and bones have a few fields each, read by index, as `set_material_texture` writes them.
+
+    /// The model's `index`th mesh, raylib's `model.meshes[index]`: a view of the model, read
+    /// and drawn as a `Mesh` is.
+    pub fn mesh(&self, index: usize) -> ModelMesh in self {
+        return ModelMesh(&self, index)
+    }
+
+    /// The model's `index`th mesh, to write: its arrays, `gen_tangents` and `update_buffer`.
+    pub fn mesh_mut(&mut self, index: usize) -> ModelMeshMut in self {
+        return ModelMeshMut(&mut self, index)
+    }
+
+    /// Which of the model's materials its `mesh`th mesh draws with, raylib's
+    /// `model.meshMaterial[mesh]`: `set_mesh_material` sets it.
+    pub fn mesh_material(&self, mesh: usize) -> usize {
+        if mesh >= counted(m.meshCount) || m.meshMaterial == null {
+            panic!("the model has no such mesh")
+        }
+        unsafe {
+            return counted(m.meshMaterial[mesh])
+        }
+    }
+
+    /// The model's `material`th material, raylib's.
+    fn material_at(&self, material: usize) -> native::Material {
+        if material >= counted(m.materialCount) {
+            panic!("the model has no such material")
+        }
+        unsafe {
+            return m.materials[material]
+        }
+    }
+
+    /// One of the maps of one of the model's materials, raylib's
+    /// `model.materials[material].maps[map_type]`: its texture, colour and value.
+    #[main_thread]
+    pub fn material_map(&self, material: usize, map_type: MaterialMapIndex) -> MaterialMap {
+        let one = self.material_at(material)
+        unsafe {
+            return material_map_from_c(one.maps[map_type as usize])
+        }
+    }
+
+    /// The value of one of the maps of one of the model's materials, raylib's
+    /// `model.materials[material].maps[map_type].value`: a PBR shader's metalness, roughness
+    /// or occlusion strength.
+    pub fn set_material_value(&mut self, material: usize, map_type: MaterialMapIndex, value: f32) {
+        self.material_at(material)
+        unsafe {
+            m.materials[material].maps[map_type as usize].value = value
+        }
+    }
+
+    /// raylib's `model.materials[material].params`, four numbers for a shader of the
+    /// program's: raylib reads none of them.
+    pub fn material_params(&self, material: usize) -> [4]f32 {
+        let one = self.material_at(material)
+        return [one.params[0], one.params[1], one.params[2], one.params[3]]
+    }
+
+    /// raylib's `model.materials[material].params`.
+    pub fn set_material_params(&mut self, material: usize, params: [4]f32) {
+        self.material_at(material)
+        for i in 0..4 {
+            unsafe {
+                m.materials[material].params[i] = params[i]
+            }
+        }
+    }
+
+    /// The program id of the shader one of the model's materials draws with, raylib's
+    /// `model.materials[material].shader.id`: the default shader's until `set_shader` or
+    /// `set_material_shader`.
+    pub fn material_shader_id(&self, material: usize) -> u32 {
+        return self.material_at(material).shader.id
+    }
+
+    /// Where the shader one of the model's materials draws with takes one of raylib's values,
+    /// raylib's `model.materials[material].shader.locs[index]`, as `Shader::location`.
+    pub fn material_shader_location(
+        &self,
+        material: usize,
+        index: ShaderLocationIndex
+    ) -> UniformLocation? {
+        let one = self.material_at(material)
+        if one.shader.locs == null {
+            return none
+        }
+        let loc = unsafe {
+            one.shader.locs[index as usize]
+        }
+        return uniform_of(one.shader.id, loc)
+    }
+
+    /// The model's `bone`th bone, raylib's `model.skeleton.bones[bone]`: its name and the
+    /// bone it hangs from.
+    pub fn bone(&self, bone: usize) -> BoneInfo {
+        self.bone_at(bone, m.skeleton.bones != null)
+        unsafe {
+            return bone_info_from_c(m.skeleton.bones[bone])
+        }
+    }
+
+    /// Which bone is named `name`, the first if several are: `model.find_bone("hand.R")`.
+    pub fn find_bone(&self, name: &str) -> usize? {
+        for i in 0..counted(m.skeleton.boneCount) {
+            if self.bone(i).name.as_str() == name {
+                return i
+            }
+        }
+        return none
+    }
+
+    /// The `bone`th bone's pose in the model's own space with no animation, raylib's
+    /// `model.skeleton.bindPose[bone]`.
+    pub fn bind_pose(&self, bone: usize) -> Transform {
+        self.bone_at(bone, m.skeleton.bindPose != null)
+        unsafe {
+            return transform_from_c(m.skeleton.bindPose[bone])
+        }
+    }
+
+    /// The `bone`th bone's pose in the model's own space as the last `update_animation` left
+    /// it, raylib's `model.currentPose[bone]`: zero, scale and all, before the first. A sword
+    /// in a hand is drawn at the hand's: `draw_model`'s position, scale and the model's transform
+    /// place it in the world.
+    pub fn current_pose(&self, bone: usize) -> Transform {
+        self.bone_at(bone, m.currentPose != null)
+        unsafe {
+            return transform_from_c(m.currentPose[bone])
+        }
+    }
+
+    /// The matrix the last `update_animation` posed the `bone`th bone's vertices with, from
+    /// its bind pose to its current one, raylib's `model.boneMatrices[bone]`.
+    pub fn bone_matrix(&self, bone: usize) -> Matrix {
+        self.bone_at(bone, m.boneMatrices != null)
+        unsafe {
+            return matrix_from_c(m.boneMatrices[bone])
+        }
+    }
+
+    /// One of the model's bones, in an array raylib has where `has`: a model loaded with a
+    /// skeleton has each.
+    fn bone_at(&self, bone: usize, has: bool) {
+        if bone >= counted(m.skeleton.boneCount) || !has {
+            panic!("the model has no such bone")
+        }
+    }
+
+    /// Set a texture of one of the model's materials, `.ALBEDO` or another map.
+    /// The model takes the texture, and frees it with the one it replaces when it goes.
+    ///
+    /// The library's `SetMaterialTexture`: `void SetMaterialTexture(Material *material, int mapType, Texture texture)`.
+    #[main_thread]
+    pub fn set_material_texture(
+        &mut self,
+        material: usize,
+        map_type: MaterialMapIndex,
+        texture: Texture
+    ) kills self@textures sends texture to self {
+        if material >= counted(m.materialCount) {
+            panic!("the model has no such material")
+        }
+        if !texture.owned {
+            panic!("the texture is another's, a font's or a render texture's, to free")
+        }
+        let c = texture.m
+        textures.push(texture)
+        unsafe {
+            m.materials[material].maps[map_type as usize].texture = c
+        }
+    }
+
+    /// The material's colour for one of its maps.
+    pub fn set_material_color(
+        &mut self,
+        material: usize,
+        map_type: MaterialMapIndex,
+        color: Color
+    ) {
+        if material >= counted(m.materialCount) {
+            panic!("the model has no such material")
+        }
+        unsafe {
+            m.materials[material].maps[map_type as usize].color = color_to_c(color)
+        }
+    }
+
+    /// Draw one of the model's materials with `shader`, raylib's `model.materials[i].shader =
+    /// shader`. The model keeps its own copy of the shader's locations, as they are now, so a
+    /// shader freed first leaves it drawing with a program that is gone, never reading what
+    /// was freed: keep the shader as long as the model draws with it. Its uniforms are the
+    /// program's, so `shader.set_value` reaches the model's draws.
+    pub fn set_material_shader(&mut self, material: usize, shader: &Shader) kills self@locs {
+        if material >= counted(m.materialCount) {
+            panic!("the model has no such material")
+        }
+        let at = self.keep_locations(shader)
+        let copy: ^mut i32 = locs[at].table
+        unsafe {
+            m.materials[material].shader = native::Shader{ id: shader.m.id, locs: copy }
+        }
+    }
+
+    /// Keeps a copy of the shader's location table, `RL_MAX_SHADER_LOCATIONS` of them, and
+    /// gives where in `locs`: the one it keeps of the shader already, its locations as they are
+    /// now, so a model given a shader each frame keeps one table of it.
+    fn keep_locations(&mut self, shader: &Shader) -> usize kills self@locs {
+        for i in 0..locs.len() {
+            if locs[i].shader == shader.m.id {
+                let kept: ^mut i32 = locs[i].table
+                copy_locations(kept, shader)
+                return i
+            }
+        }
+        let copy = location_table()
+        copy_locations(copy, shader)
+        locs.push(KeptLocations{ shader: shader.m.id, table: copy })
+        return locs.len() - 1
+    }
+
+    /// Draw every material of the model with `shader`, as `set_material_shader` does one.
+    pub fn set_shader(&mut self, shader: &Shader) kills self@locs {
+        if m.materialCount == 0 {
+            return
+        }
+        let at = self.keep_locations(shader)
+        let copy: ^mut i32 = locs[at].table
+        for i in 0..m.materialCount {
+            unsafe {
+                m.materials[i].shader = native::Shader{ id: shader.m.id, locs: copy }
+            }
+        }
+    }
+
+    /// Load model from files (meshes and materials)
+    ///
+    /// The library's `LoadModel`: `Model LoadModel(const char *fileName)`.
+    /// A model from a file: `.obj`, `.iqm`, `.gltf`, `.glb`, `.vox` or `.m3d`.
+    /// An error where the file is not there or raylib reads no meshes in it, or with no
+    /// window. raylib's own gives a model of no meshes then.
+    #[main_thread]
+    pub fn load(file_name: &str) !-> Model {
+        let file_name = String(file_name)
+        gpu_open("a model") or return
+        existing(file_name) or return
+        let mut model = Model{ m: native::LoadModel(file_name), generation: gpu_generation() }
+        model.own_loaded_textures()
+        if model.m.meshCount <= 0 {
+            return error(RaylibError::Unreadable, "{}: raylib read no meshes in it", file_name.as_str())
+        }
+        return model
+    }
+
+    /// Check if a model is valid (loaded in GPU, VAO/VBOs)
+    ///
+    /// The library's `IsModelValid`: `bool IsModelValid(Model model)`.
+    /// Whether the model has meshes and materials, and each mesh's arrays are on the GPU.
+    /// Written here: raylib's reads `vboId[7]` and `vboId[8]` of a mesh with bones, which
+    /// a build without GPU skinning, this one, allocates 7 of.
+    pub fn is_valid(&self) -> bool {
+        if m.meshes == null || m.materials == null || m.meshMaterial == null {
+            return false
+        }
+        if m.meshCount <= 0 || m.materialCount <= 0 {
+            return false
+        }
+        for i in 0..m.meshCount {
+            let one = unsafe {
+                m.meshes[i]
+            }
+            if one.vboId == null {
+                return false
+            }
+            let has = [
+                one.vertices != null,
+                one.texcoords != null,
+                one.normals != null,
+                one.colors != null,
+                one.tangents != null,
+                one.texcoords2 != null,
+                one.indices != null,
+            ]
+            for b in 0..7 {
+                if has[b] && vbo_of(&one, b as usize) == 0 {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    /// Compute model bounding box limits (considers all meshes)
+    ///
+    /// The library's `GetModelBoundingBox`: `BoundingBox GetModelBoundingBox(Model model)`.
+    #[main_thread]
+    pub fn bounding_box(&self) -> BoundingBox {
+        return bounding_box_from_c(native::GetModelBoundingBox(m))
+    }
+
+    /// Set material for a mesh
+    ///
+    /// The library's `SetModelMeshMaterial`: `void SetModelMeshMaterial(Model *model, int meshId, int materialId)`.
+    /// Draw the model's `mesh_id`th mesh with its `material_id`th material.
+    #[main_thread]
+    pub fn set_mesh_material(&mut self, mesh_id: usize, material_id: usize) {
+        // raylib checks both against the top only.
+        if mesh_id >= counted(m.meshCount) || material_id >= counted(m.materialCount) {
+            panic!("the model has no such mesh or material")
+        }
+        native::SetModelMeshMaterial(&mut m, mesh_id as i32, material_id as i32)
+    }
+
+    /// Update model animation pose (vertex buffers and bone matrices)
+    ///
+    /// The library's `UpdateModelAnimation`: `void UpdateModelAnimation(Model model, ModelAnimation anim, float frame)`.
+    /// Pose the model at `frame` of its `index`th animation, which has its bones.
+    #[main_thread]
+    pub fn update_animation(&mut self, anims: &ModelAnimations, index: usize, frame: f32) {
+        let anim = anims.at(index)
+        posable(m, anim, frame)
+        native::UpdateModelAnimation(m, anim, frame)
+    }
+
+    /// Update model animation pose, blending two animations
+    ///
+    /// The library's `UpdateModelAnimationEx`: `void UpdateModelAnimationEx(Model model, ModelAnimation animA, float frameA, ModelAnimation animB, float frameB, float blend)`.
+    /// Pose the model between two of its animations, `blend` of the way from the first.
+    #[main_thread]
+    pub fn update_animation_ex(
+        &mut self,
+        anims: &ModelAnimations,
+        index_a: usize,
+        frame_a: f32,
+        index_b: usize,
+        frame_b: f32,
+        blend: f32
+    ) {
+        let a = anims.at(index_a)
+        let b = anims.at(index_b)
+        posable(m, a, frame_a)
+        posable(m, b, frame_b)
+        native::UpdateModelAnimationEx(m, a, frame_a, b, frame_b, blend)
+    }
+
+    /// Check model animation skeleton match
+    ///
+    /// The library's `IsModelAnimationValid`: `bool IsModelAnimationValid(Model model, ModelAnimation anim)`.
+    /// Whether the `index`th animation has the model's bones.
+    #[main_thread]
+    pub fn is_animation_valid(&self, anims: &ModelAnimations, index: usize) -> bool {
+        return native::IsModelAnimationValid(m, anims.at(index))
+    }
+}
+
+/// A copy of a shader's location table a model keeps, and the program id of the shader it is
+/// of: one for each shader the model is given.
+struct KeptLocations {
+    pub shader: u32
+    pub table:  ^mut i32
+}
+
+/// raylib's `MAX_MATERIAL_MAPS`: each material's maps, `maps[MaterialMapIndex]`.
+const MATERIAL_MAPS: usize = 12
+
+impl Model {
+    /// Takes the textures the model's file loaded into its materials, which raylib's
+    /// `UnloadModel` would leave: each once, and none of raylib's own.
+    #[main_thread]
+    fn own_loaded_textures(&mut self) kills self@textures {
+        let default_id = native::rlGetTextureIdDefault()
+        for i in 0..m.materialCount {
+            for j in 0..MATERIAL_MAPS {
+                let t = unsafe {
+                    m.materials[i].maps[j].texture
+                }
+                if t.id == 0 || t.id == default_id || self.owns_texture(t.id) {
+                    continue
+                }
+                textures.push(Texture::of(t))
+            }
+        }
+    }
+
+    fn owns_texture(&self, id: u32) -> bool {
+        for i in 0..textures.len() {
+            if textures[i].m.id == id {
+                return true
+            }
+        }
+        return false
+    }
+}
+
+impl Drop for Model {
+    /// Unload model (including meshes) from memory (RAM and/or VRAM)
+    ///
+    /// The library's `UnloadModel`: `void UnloadModel(Model model)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if gpu_alive(generation) {
+            native::UnloadModel(m)
+        } else {
+            free_model_memory(&m)
+        }
+        // raylib 6.0's `UnloadModel` leaves the pose it allocates with a skeleton: memory
+        // alone, freed whatever the window.
+        unsafe {
+            native::MemFree(m.currentPose as ^mut void)
+            native::MemFree(m.boneMatrices as ^mut void)
+        }
+        for i in 0..locs.len() {
+            unsafe {
+                let p: ^mut i32 = locs[i].table
+                native::MemFree(p as ^mut void)
+            }
+        }
+    }
+}
+
+/// A material: a shader and its maps, each a texture and a colour, freed when it goes out of
+/// scope (`UnloadMaterial`) with the textures it was given. A shader it was given is the
+/// program's still, to free.
+pub struct Material {
+    pub(module) m: native::Material
+    /// The location table of the shader it was given, its own copy, as a model's (`Model`).
+    locs: ^mut i32 = null
+    /// The window it was made in (`gpu_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl Material {
+    /// Draw with `shader`, raylib's `material.shader = shader`, as `Model::set_shader` does a
+    /// model: the material keeps its own copy of the shader's locations, as they are now,
+    /// and does not free the shader, which the program's `Shader` does. Keep the shader as
+    /// long as the material draws with it.
+    pub fn set_shader(&mut self, shader: &Shader) {
+        let copy = location_table()
+        copy_locations(copy, shader)
+        unsafe {
+            native::MemFree(locs as ^mut void)
+        }
+        locs = copy
+        m.shader = native::Shader{ id: shader.m.id, locs: copy }
+    }
+
+    /// The program id of the shader the material draws with, raylib's
+    /// `material.shader.id`: the default shader's until `set_shader`.
+    pub fn shader_id(&self) -> u32 {
+        return m.shader.id
+    }
+
+    /// Where the material's shader takes one of raylib's values, raylib's
+    /// `material.shader.locs[index]`, as `Shader::location`.
+    pub fn shader_location(&self, index: ShaderLocationIndex) -> UniformLocation? {
+        if m.shader.locs == null {
+            return none
+        }
+        let loc = unsafe {
+            m.shader.locs[index as usize]
+        }
+        return uniform_of(m.shader.id, loc)
+    }
+
+    /// One of the material's maps, raylib's `material.maps[map_type]`: its texture, colour
+    /// and value.
+    #[main_thread]
+    pub fn map(&self, map_type: MaterialMapIndex) -> MaterialMap {
+        unsafe {
+            return material_map_from_c(m.maps[map_type as usize])
+        }
+    }
+
+    /// The value of one of the material's maps, raylib's `material.maps[map_type].value`: a
+    /// PBR shader's metalness, roughness or occlusion strength.
+    pub fn set_value(&mut self, map_type: MaterialMapIndex, value: f32) {
+        unsafe {
+            m.maps[map_type as usize].value = value
+        }
+    }
+
+    /// raylib's `material.params`, four numbers for a shader of the program's: raylib reads
+    /// none of them.
+    pub fn params(&self) -> [4]f32 {
+        return [m.params[0], m.params[1], m.params[2], m.params[3]]
+    }
+
+    /// raylib's `material.params`.
+    pub fn set_params(&mut self, params: [4]f32) {
+        for i in 0..4 {
+            m.params[i] = params[i]
+        }
+    }
+
+    /// Set a texture of one of the material's maps, `.ALBEDO` or another, which the
+    /// material takes, and frees with it. The one it replaces it frees now, unless it is
+    /// raylib's own or another of its maps draws with it.
+    ///
+    /// The library's `SetMaterialTexture`: `void SetMaterialTexture(Material *material, int mapType, Texture texture)`.
+    #[main_thread]
+    pub fn set_texture(&mut self, map_type: MaterialMapIndex, texture: Texture) {
+        let old = unsafe {
+            m.maps[map_type as usize].texture
+        }
+        let mut taken = texture
+        native::SetMaterialTexture(&mut m, map_type as i32, taken.given())
+        if old.id == 0 || old.id == native::rlGetTextureIdDefault() || !gpu_alive(generation) {
+            return
+        }
+        for i in 0..MATERIAL_MAPS {
+            let other = unsafe {
+                m.maps[i].texture
+            }
+            if other.id == old.id {
+                return
+            }
+        }
+        native::UnloadTexture(old)
+    }
+
+    /// The colour of one of the material's maps.
+    pub fn set_color(&mut self, map_type: MaterialMapIndex, color: Color) {
+        unsafe {
+            m.maps[map_type as usize].color = color_to_c(color)
+        }
+    }
+
+    /// Load default material (Supports: DIFFUSE, SPECULAR, NORMAL maps)
+    ///
+    /// The library's `LoadMaterialDefault`: `Material LoadMaterialDefault(void)`.
+    /// raylib's default material: its default shader, and a white texture for its albedo.
+    #[main_thread]
+    pub fn default() -> Material {
+        return Material{ m: native::LoadMaterialDefault(), generation: gpu_generation() }
+    }
+
+    /// Check if a material is valid (shader assigned, map textures loaded in GPU)
+    ///
+    /// The library's `IsMaterialValid`: `bool IsMaterialValid(Material material)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsMaterialValid(m)
+    }
+
+    /// Load materials from model file
+    ///
+    /// The library's `LoadMaterials`: `Material *LoadMaterials(const char *fileName, int *materialCount)`.
+    /// The materials of a file, an `.mtl`.
+    /// An error where the file is not there or raylib reads no materials in it, or with no
+    /// window.
+    #[main_thread]
+    pub fn load_all(file_name: &str) !-> List<Material> {
+        let file_name = String(file_name)
+        gpu_open("materials") or return
+        existing(file_name) or return
+        let mut out = List<Material>()
+        let mut n: i32 = 0
+        let p = native::LoadMaterials(file_name, &mut n)
+        if p == null || n <= 0 {
+            return error(RaylibError::Unreadable, "{}: raylib read no materials in it", file_name.as_str())
+        }
+        unsafe {
+            for one in p[0..n as usize] {
+                out.push(Material{ m: one, generation: gpu_generation() })
+            }
+            // The array only: each material is the list's now.
+            native::MemFree(p as ^mut void)
+        }
+        return out
+    }
+}
+
+/// What `UnloadModel` frees in memory, for a model whose window has closed: its meshes'
+/// arrays and buffer ids, its materials' maps, its arrays and its skeleton.
+fn free_model_memory(m: &native::Model) {
+    for i in 0..m.meshCount {
+        let mut one = unsafe {
+            m.meshes[i]
+        }
+        unsafe {
+            native::MemFree(one.vboId as ^mut void)
+        }
+        free_arrays(&mut one)
+    }
+    for i in 0..m.materialCount {
+        unsafe {
+            native::MemFree(m.materials[i].maps as ^mut void)
+        }
+    }
+    unsafe {
+        native::MemFree(m.meshes as ^mut void)
+        native::MemFree(m.materials as ^mut void)
+        native::MemFree(m.meshMaterial as ^mut void)
+        native::MemFree(m.skeleton.bones as ^mut void)
+        native::MemFree(m.skeleton.bindPose as ^mut void)
+    }
+}
+
+impl Drop for Material {
+    /// Unload material from GPU memory (VRAM)
+    ///
+    /// The library's `UnloadMaterial`: `void UnloadMaterial(Material material)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if !gpu_alive(generation) {
+            // Its textures went with the window they were made in: its maps alone.
+            unsafe {
+                native::MemFree(m.maps as ^mut void)
+            }
+        } else {
+            if locs != null {
+                // `UnloadMaterial` frees a shader that is not the default one, which here
+                // is the program's `Shader`'s to free, and its table this copy.
+                m.shader.id = shim::dzrl_default_shader_id()
+            }
+            native::UnloadMaterial(m)
+        }
+        unsafe {
+            native::MemFree(locs as ^mut void)
+        }
+    }
+}
+
+/// Copies the shader's location table, `RL_MAX_SHADER_LOCATIONS` of them, into `copy`, a
+/// `location_table`, for a model or material to keep: raylib reads it on every draw, and
+/// the program's `Shader` frees its own.
+fn copy_locations(copy: ^mut i32, shader: &Shader) {
+    for i in 0..32 {
+        unsafe {
+            copy[i] = shader.m.locs[i]
+        }
+    }
+}
+
+/// Room for a shader's location table, from raylib's allocator.
+fn location_table() -> ^mut i32 {
+    let raw = native::MemAlloc(32 * 4)
+    let copy = unsafe {
+        raw as ^mut i32
+    }
+    if copy == null {
+        panic!("out of memory")
+    }
+    return copy
+}
+
+/// A name raylib keeps in 32 `char`s, ended by a 0 where it is shorter: a bone's or an
+/// animation's.
+fn name_of(chars: ^i8) -> String {
+    let mut bytes = List<u8>()
+    for i in 0..32 {
+        let c = unsafe {
+            chars[i] as u8
+        }
+        if c == 0 {
+            break
+        }
+        bytes.push(c)
+    }
+    return String::from_utf8(bytes[..]) or String()
+}
+
+/// A model's animations, loaded from a file, freed when it goes out of scope
+/// (`UnloadModelAnimations`).
+pub struct ModelAnimations {
+    p: ^mut native::ModelAnimation
+    n: i32
+}
+
+impl ModelAnimations {
+    /// How many there are.
+    pub fn len(&self) -> usize {
+        return counted(n)
+    }
+
+    /// The `index`th's name, as the file gives it: `"Run"`, `"Idle"`.
+    pub fn name(&self, index: usize) -> String {
+        let a = self.at(index)
+        return name_of(a.name.ptr)
+    }
+
+    /// Which animation is named `name`, the first if several are.
+    pub fn find(&self, name: &str) -> usize? {
+        for i in 0..counted(n) {
+            if self.name(i).as_str() == name {
+                return i
+            }
+        }
+        return none
+    }
+
+    /// How many frames the `index`th has.
+    pub fn frame_count(&self, index: usize) -> usize {
+        return counted(self.at(index).keyframeCount)
+    }
+
+    /// How many bones the `index`th poses, raylib's `ModelAnimation.boneCount`: a model's,
+    /// for one that has its bones.
+    pub fn bone_count(&self, index: usize) -> usize {
+        return counted(self.at(index).boneCount)
+    }
+
+    /// The pose of `bone` at `frame` of the `index`th, in the model's own space, raylib's
+    /// `anim.keyframePoses[frame][bone]`.
+    pub fn keyframe_pose(&self, index: usize, frame: usize, bone: usize) -> Transform {
+        let a = self.at(index)
+        if frame >= counted(a.keyframeCount) || a.keyframePoses == null {
+            panic!("the animation has no such frame")
+        }
+        if bone >= counted(a.boneCount) {
+            panic!("the animation has no such bone")
+        }
+        unsafe {
+            return transform_from_c(a.keyframePoses[frame][bone])
+        }
+    }
+
+    /// The `index`th, raylib's.
+    pub(module) fn at(&self, index: usize) -> native::ModelAnimation {
+        if index >= counted(n) {
+            panic!("no such animation")
+        }
+        unsafe {
+            return p[index]
+        }
+    }
+
+    /// Load model animations from file
+    ///
+    /// The library's `LoadModelAnimations`: `ModelAnimation *LoadModelAnimations(const char *fileName, int *animCount)`.
+    /// The animations in a file: `.iqm`, `.m3d`, `.gltf` or `.glb`.
+    /// An error where the file is not there or raylib reads no animations in it.
+    #[main_thread]
+    pub fn load(file_name: &str) !-> ModelAnimations {
+        let file_name = String(file_name)
+        existing(file_name) or return
+        let mut n: i32 = 0
+        let p = native::LoadModelAnimations(file_name, &mut n)
+        if p == null {
+            return error(RaylibError::Unreadable, "{}: raylib read no animations in it", file_name.as_str())
+        }
+        if n <= 0 {
+            native::UnloadModelAnimations(p, 0)
+            return error(RaylibError::Unreadable, "{}: raylib read no animations in it", file_name.as_str())
+        }
+        return ModelAnimations{ p: p, n: n }
+    }
+}
+
+impl Drop for ModelAnimations {
+    /// Unload animation array data
+    ///
+    /// The library's `UnloadModelAnimations`: `void UnloadModelAnimations(ModelAnimation *animations, int animCount)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if p != null {
+            native::UnloadModelAnimations(p, n)
+        }
+    }
+}
+
+/// raylib poses a model with an animation of other bones unchecked, and makes an `int` of the
+/// frame, which it checks against the top alone.
+#[main_thread]
+fn posable(model: native::Model, anim: native::ModelAnimation, frame: f32) {
+    if !native::IsModelAnimationValid(model, anim) {
+        panic!("the animation does not have the model's bones")
+    }
+    if !(frame >= 0.0 && frame < 2147483647.0) {
+        panic!("an animation frame is 0 or more")
+    }
+}
+
+/// One of a model's meshes, `model.mesh(i)`, read and drawn as a `Mesh` is: a view of the
+/// model, which must outlive it, and which frees the mesh with itself.
+pub view struct ModelMesh {
+    m_model: &Model
+    m_index: usize
+
+    tie @model = m_model
+
+    pub(module) ModelMesh(model: &Model into @model, index: usize) {
+        m_model = model
+        if index >= counted(model.m.meshCount) {
+            panic!("the model has no such mesh")
+        }
+        m_index = index
+    }
+
+    /// raylib's.
+    pub(module) fn at(&self) -> native::Mesh {
+        unsafe {
+            return m_model.m.meshes[m_index]
+        }
+    }
+
+    /// As `Mesh::vertex_count`.
+    pub fn vertex_count(&self) -> usize {
+        return counted(self.at().vertexCount)
+    }
+
+    /// As `Mesh::triangle_count`.
+    pub fn triangle_count(&self) -> usize {
+        return counted(self.at().triangleCount)
+    }
+
+    /// As `Mesh::bone_count`.
+    pub fn bone_count(&self) -> usize {
+        return counted(self.at().boneCount)
+    }
+
+    /// Which of the model's materials the mesh draws with, as `Model::mesh_material`.
+    pub fn material(&self) -> usize {
+        return m_model.mesh_material(m_index)
+    }
+
+    /// As `Mesh::vertices`. Those of a mesh raylib poses are as the file gives them, with no
+    /// pose: `anim_vertices` are posed.
+    pub fn vertices(&self) -> List<Vector3> {
+        let m = self.at()
+        return vertices_of(&m)
+    }
+
+    /// As `Mesh::texcoords`.
+    pub fn texcoords(&self) -> List<Vector2> {
+        let m = self.at()
+        return texcoords_of(&m)
+    }
+
+    /// As `Mesh::texcoords2`.
+    pub fn texcoords2(&self) -> List<Vector2> {
+        let m = self.at()
+        return texcoords2_of(&m)
+    }
+
+    /// As `Mesh::normals`.
+    pub fn normals(&self) -> List<Vector3> {
+        let m = self.at()
+        return normals_of(&m)
+    }
+
+    /// As `Mesh::tangents`.
+    pub fn tangents(&self) -> List<Vector4> {
+        let m = self.at()
+        return tangents_of(&m)
+    }
+
+    /// As `Mesh::colors`.
+    pub fn colors(&self) -> List<Color> {
+        let m = self.at()
+        return colors_of(&m)
+    }
+
+    /// As `Mesh::indices`.
+    pub fn indices(&self) -> List<u16> {
+        let m = self.at()
+        return indices_of(&m)
+    }
+
+    /// As `Mesh::bone_indices`: each one of the model's bones.
+    pub fn bone_indices(&self) -> List<u8> {
+        let m = self.at()
+        return bone_indices_of(&m)
+    }
+
+    /// As `Mesh::bone_weights`.
+    pub fn bone_weights(&self) -> List<f32> {
+        let m = self.at()
+        return bone_weights_of(&m)
+    }
+
+    /// As `Mesh::anim_vertices`: the vertices as the model's last `update_animation` posed
+    /// them, which is what draws.
+    pub fn anim_vertices(&self) -> List<Vector3> {
+        let m = self.at()
+        return anim_vertices_of(&m)
+    }
+
+    /// As `Mesh::anim_normals`.
+    pub fn anim_normals(&self) -> List<Vector3> {
+        let m = self.at()
+        return anim_normals_of(&m)
+    }
+
+    /// As `Mesh::vao_id`.
+    pub fn vao_id(&self) -> u32 {
+        return self.at().vaoId
+    }
+
+    /// As `Mesh::vbo_id`.
+    pub fn vbo_id(&self, index: usize) -> u32 {
+        let m = self.at()
+        return vbo_of(&m, index)
+    }
+
+    /// Compute mesh bounding box limits
+    ///
+    /// The library's `GetMeshBoundingBox`: `BoundingBox GetMeshBoundingBox(Mesh mesh)`.
+    /// The mesh's box in the model's own space, of its vertices with no pose.
+    #[main_thread]
+    pub fn bounding_box(&self) -> BoundingBox {
+        return bounding_box_from_c(native::GetMeshBoundingBox(self.at()))
+    }
+
+    /// Get collision info between ray and mesh
+    ///
+    /// The library's `GetRayCollisionMesh`: `RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform)`.
+    /// Where `ray` meets the mesh, placed by `transform`: the model's `transform()` and where
+    /// it is drawn, for a mesh of a model on screen.
+    #[main_thread]
+    pub fn ray_collision(&self, ray: Ray, transform: Matrix) -> RayCollision {
+        return ray_collision_from_c(native::GetRayCollisionMesh(ray_to_c(ray), self.at(), matrix_to_c(transform)))
+    }
+
+    /// Export mesh data to file, returns true on success
+    ///
+    /// The library's `ExportMesh`: `bool ExportMesh(Mesh mesh, const char *fileName)`.
+    #[main_thread]
+    pub fn export(&self, file_name: &str) !-> void {
+        let file_name = String(file_name)
+        written(native::ExportMesh(self.at(), file_name), file_name) or return
+    }
+
+    /// Export mesh as code file (.h) defining multiple arrays of vertex attributes
+    ///
+    /// The library's `ExportMeshAsCode`: `bool ExportMeshAsCode(Mesh mesh, const char *fileName)`.
+    #[main_thread]
+    pub fn export_as_code(&self, file_name: &str) !-> void {
+        let file_name = String(file_name)
+        written(native::ExportMeshAsCode(self.at(), file_name), file_name) or return
+    }
+}
+
+/// One of a model's meshes, `model.mesh_mut(i)`, written as a `Mesh` is: a view of the model,
+/// which must outlive it. Its arrays keep their lengths, which the model's buffers on the
+/// GPU were made with; read them with `model.mesh(i)`.
+pub view struct ModelMeshMut {
+    m_model: &mut Model
+    m_index: usize
+
+    tie @model = m_model
+
+    pub(module) ModelMeshMut(model: &mut Model into @model, index: usize) {
+        m_model = model
+        if index >= counted(model.m.meshCount) {
+            panic!("the model has no such mesh")
+        }
+        m_index = index
+    }
+
+    /// raylib's, in the model.
+    fn at(&mut self) -> &mut native::Mesh in self@model {
+        unsafe {
+            return &mut m_model.m.meshes[m_index]
+        }
+    }
+
+    /// As `Mesh::set_vertices`. A mesh raylib poses is drawn with `anim_vertices`, which the
+    /// next `update_animation` makes of these and sends to the GPU.
+    #[main_thread]
+    pub fn set_vertices(&mut self, vertices: &[]Vector3) {
+        set_vertices_of(self.at(), vertices)
+    }
+
+    /// As `Mesh::set_texcoords`.
+    #[main_thread]
+    pub fn set_texcoords(&mut self, texcoords: &[]Vector2) {
+        set_texcoords_of(self.at(), texcoords)
+    }
+
+    /// As `Mesh::set_texcoords2`.
+    #[main_thread]
+    pub fn set_texcoords2(&mut self, texcoords: &[]Vector2) {
+        set_texcoords2_of(self.at(), texcoords)
+    }
+
+    /// As `Mesh::set_normals`, and posed as `set_vertices` says.
+    #[main_thread]
+    pub fn set_normals(&mut self, normals: &[]Vector3) {
+        set_normals_of(self.at(), normals)
+    }
+
+    /// As `Mesh::set_tangents`.
+    #[main_thread]
+    pub fn set_tangents(&mut self, tangents: &[]Vector4) {
+        set_tangents_of(self.at(), tangents)
+    }
+
+    /// As `Mesh::set_colors`.
+    #[main_thread]
+    pub fn set_colors(&mut self, colors: &[]Color) {
+        set_colors_of(self.at(), colors)
+    }
+
+    /// As `Mesh::set_indices`: as many as the mesh has.
+    #[main_thread]
+    pub fn set_indices(&mut self, indices: &[]u16) {
+        set_indices_of(self.at(), indices)
+    }
+
+    /// As `Mesh::set_bone_indices`, each one of the model's bones.
+    pub fn set_bone_indices(&mut self, bone_indices: &[]u8) {
+        let bones = m_model.m.skeleton.boneCount
+        set_bone_indices_of(self.at(), bone_indices, bones)
+    }
+
+    /// As `Mesh::set_bone_weights`.
+    pub fn set_bone_weights(&mut self, bone_weights: &[]f32) {
+        set_bone_weights_of(self.at(), bone_weights)
+    }
+
+    /// Compute mesh tangents
+    ///
+    /// The library's `GenMeshTangents`: `void GenMeshTangents(Mesh *mesh)`.
+    /// Makes the mesh's tangents of its normals and texture coordinates, and sends them to
+    /// the GPU, for a normal map: nothing for a mesh short of either.
+    #[main_thread]
+    pub fn gen_tangents(&mut self) {
+        window()
+        native::GenMeshTangents(self.at())
+    }
+
+    /// As `Mesh::update_buffer`.
+    #[main_thread]
+    pub fn update_buffer(&mut self, index: usize, data: &[]u8, offset: usize) {
+        update_buffer_of(self.at(), index, data, offset)
+    }
+}

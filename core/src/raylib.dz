@@ -1,0 +1,2108 @@
+// The binding for `raylib`, as `dz bind` first wrote it (D-0173). Programs depend on this
+// module, and it on the library. A function under `#[review]` cannot be called until a
+// person has decided what its text asks, made it safe and removed the marker; `dz check`
+// on this module lists every one still to do.
+
+/// The library's `Vector2`.
+pub struct Vector2 {
+    pub x: f32
+    pub y: f32
+}
+
+fn vector2_to_c(v: Vector2) -> native::Vector2 {
+    return native::Vector2{ x: v.x, y: v.y }
+}
+
+fn vector2_from_c(v: native::Vector2) -> Vector2 {
+    return Vector2{ x: v.x, y: v.y }
+}
+
+/// The library's `Vector3`.
+pub struct Vector3 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+fn vector3_to_c(v: Vector3) -> native::Vector3 {
+    return native::Vector3{ x: v.x, y: v.y, z: v.z }
+}
+
+fn vector3_from_c(v: native::Vector3) -> Vector3 {
+    return Vector3{ x: v.x, y: v.y, z: v.z }
+}
+
+/// The library's `Vector4`.
+pub struct Vector4 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub w: f32
+}
+
+fn vector4_to_c(v: Vector4) -> native::Vector4 {
+    return native::Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+fn vector4_from_c(v: native::Vector4) -> Vector4 {
+    return Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+/// The library's `Matrix`.
+pub struct Matrix {
+    pub m0:  f32
+    pub m4:  f32
+    pub m8:  f32
+    pub m12: f32
+    pub m1:  f32
+    pub m5:  f32
+    pub m9:  f32
+    pub m13: f32
+    pub m2:  f32
+    pub m6:  f32
+    pub m10: f32
+    pub m14: f32
+    pub m3:  f32
+    pub m7:  f32
+    pub m11: f32
+    pub m15: f32
+}
+
+pub fn matrix_to_c(v: Matrix) -> native::Matrix {
+    return native::Matrix{
+        m0: v.m0,
+        m4: v.m4,
+        m8: v.m8,
+        m12: v.m12,
+        m1: v.m1,
+        m5: v.m5,
+        m9: v.m9,
+        m13: v.m13,
+        m2: v.m2,
+        m6: v.m6,
+        m10: v.m10,
+        m14: v.m14,
+        m3: v.m3,
+        m7: v.m7,
+        m11: v.m11,
+        m15: v.m15,
+    }
+}
+
+pub fn matrix_from_c(v: native::Matrix) -> Matrix {
+    return Matrix{
+        m0: v.m0,
+        m4: v.m4,
+        m8: v.m8,
+        m12: v.m12,
+        m1: v.m1,
+        m5: v.m5,
+        m9: v.m9,
+        m13: v.m13,
+        m2: v.m2,
+        m6: v.m6,
+        m10: v.m10,
+        m14: v.m14,
+        m3: v.m3,
+        m7: v.m7,
+        m11: v.m11,
+        m15: v.m15,
+    }
+}
+
+/// The library's `Color`.
+pub struct Color {
+    pub r: u8
+    pub g: u8
+    pub b: u8
+    pub a: u8
+
+    /// Light Gray
+    pub const LIGHTGRAY: Color = Color{ r: 200, g: 200, b: 200, a: 255 }
+
+    /// Gray
+    pub const GRAY: Color = Color{ r: 130, g: 130, b: 130, a: 255 }
+
+    /// Dark Gray
+    pub const DARKGRAY: Color = Color{ r: 80, g: 80, b: 80, a: 255 }
+
+    /// Yellow
+    pub const YELLOW: Color = Color{ r: 253, g: 249, b: 0, a: 255 }
+
+    /// Gold
+    pub const GOLD: Color = Color{ r: 255, g: 203, b: 0, a: 255 }
+
+    /// Orange
+    pub const ORANGE: Color = Color{ r: 255, g: 161, b: 0, a: 255 }
+
+    /// Pink
+    pub const PINK: Color = Color{ r: 255, g: 109, b: 194, a: 255 }
+
+    /// Red
+    pub const RED: Color = Color{ r: 230, g: 41, b: 55, a: 255 }
+
+    /// Maroon
+    pub const MAROON: Color = Color{ r: 190, g: 33, b: 55, a: 255 }
+
+    /// Green
+    pub const GREEN: Color = Color{ r: 0, g: 228, b: 48, a: 255 }
+
+    /// Lime
+    pub const LIME: Color = Color{ r: 0, g: 158, b: 47, a: 255 }
+
+    /// Dark Green
+    pub const DARKGREEN: Color = Color{ r: 0, g: 117, b: 44, a: 255 }
+
+    /// Sky Blue
+    pub const SKYBLUE: Color = Color{ r: 102, g: 191, b: 255, a: 255 }
+
+    /// Blue
+    pub const BLUE: Color = Color{ r: 0, g: 121, b: 241, a: 255 }
+
+    /// Dark Blue
+    pub const DARKBLUE: Color = Color{ r: 0, g: 82, b: 172, a: 255 }
+
+    /// Purple
+    pub const PURPLE: Color = Color{ r: 200, g: 122, b: 255, a: 255 }
+
+    /// Violet
+    pub const VIOLET: Color = Color{ r: 135, g: 60, b: 190, a: 255 }
+
+    /// Dark Purple
+    pub const DARKPURPLE: Color = Color{ r: 112, g: 31, b: 126, a: 255 }
+
+    /// Beige
+    pub const BEIGE: Color = Color{ r: 211, g: 176, b: 131, a: 255 }
+
+    /// Brown
+    pub const BROWN: Color = Color{ r: 127, g: 106, b: 79, a: 255 }
+
+    /// Dark Brown
+    pub const DARKBROWN: Color = Color{ r: 76, g: 63, b: 47, a: 255 }
+
+    /// White
+    pub const WHITE: Color = Color{ r: 255, g: 255, b: 255, a: 255 }
+
+    /// Black
+    pub const BLACK: Color = Color{ r: 0, g: 0, b: 0, a: 255 }
+
+    /// Blank (Transparent)
+    pub const BLANK: Color = Color{ r: 0, g: 0, b: 0, a: 0 }
+
+    /// Magenta
+    pub const MAGENTA: Color = Color{ r: 255, g: 0, b: 255, a: 255 }
+
+    /// My own White (raylib logo)
+    pub const RAYWHITE: Color = Color{ r: 245, g: 245, b: 245, a: 255 }
+}
+
+/// raylib's version, `RAYLIB_VERSION_MAJOR` and the rest in its header.
+pub const RAYLIB_VERSION_MAJOR: i32 = 6
+
+pub const RAYLIB_VERSION_MINOR: i32 = 0
+
+pub const RAYLIB_VERSION_PATCH: i32 = 0
+
+pub const RAYLIB_VERSION: const &str = "6.0"
+
+/// π, as raylib's header writes it, an `f32`.
+pub const PI: f32 = 3.14159265358979323846
+
+/// Degrees to radians: `angle * rl::DEG2RAD`.
+pub const DEG2RAD: f32 = PI / 180.0
+
+/// Radians to degrees.
+pub const RAD2DEG: f32 = 180.0 / PI
+
+fn color_to_c(v: Color) -> native::Color {
+    return native::Color{ r: v.r, g: v.g, b: v.b, a: v.a }
+}
+
+fn color_from_c(v: native::Color) -> Color {
+    return Color{ r: v.r, g: v.g, b: v.b, a: v.a }
+}
+
+/// The library's `Rectangle`.
+pub struct Rectangle {
+    pub x:      f32
+    pub y:      f32
+    pub width:  f32
+    pub height: f32
+}
+
+fn rectangle_to_c(v: Rectangle) -> native::Rectangle {
+    return native::Rectangle{ x: v.x, y: v.y, width: v.width, height: v.height }
+}
+
+fn rectangle_from_c(v: native::Rectangle) -> Rectangle {
+    return Rectangle{ x: v.x, y: v.y, width: v.width, height: v.height }
+}
+
+/// The number raylib keeps a format as: 0, which no format is, for none.
+fn format_number(f: PixelFormat?) -> i32 {
+    let format = f or return 0
+    return format as i32
+}
+
+/// The library's `NPatchInfo`.
+pub struct NPatchInfo {
+    pub source: Rectangle
+    pub left:   i32
+    pub top:    i32
+    pub right:  i32
+    pub bottom: i32
+    pub layout: NPatchLayout
+}
+
+fn n_patch_info_to_c(v: NPatchInfo) -> native::NPatchInfo {
+    return native::NPatchInfo{
+        source: rectangle_to_c(v.source),
+        left: v.left,
+        top: v.top,
+        right: v.right,
+        bottom: v.bottom,
+        layout: v.layout as i32,
+    }
+}
+
+fn n_patch_info_from_c(v: native::NPatchInfo) -> NPatchInfo {
+    return NPatchInfo{
+        source: rectangle_from_c(v.source),
+        left: v.left,
+        top: v.top,
+        right: v.right,
+        bottom: v.bottom,
+        layout: NPatchLayout::from_value(v.layout as i64) or .NINE_PATCH,
+    }
+    // Only Dazzle makes one, so it is always one of the layouts.
+}
+
+/// The library's `Camera3D`.
+pub struct Camera3D {
+    pub position:   Vector3
+    pub target:     Vector3
+    pub up:         Vector3
+    pub fovy:       f32
+    pub projection: CameraProjection
+}
+
+fn camera3d_to_c(v: Camera3D) -> native::Camera3D {
+    return native::Camera3D{
+        position: vector3_to_c(v.position),
+        target: vector3_to_c(v.target),
+        up: vector3_to_c(v.up),
+        fovy: v.fovy,
+        projection: v.projection as i32,
+    }
+}
+
+fn camera3d_from_c(v: native::Camera3D) -> Camera3D {
+    return Camera3D{
+        position: vector3_from_c(v.position),
+        target: vector3_from_c(v.target),
+        up: vector3_from_c(v.up),
+        fovy: v.fovy,
+        projection: CameraProjection::from_value(v.projection as i64) or .PERSPECTIVE,
+    }
+    // raylib's camera functions keep the projection they are given.
+}
+
+/// The library's `Camera2D`.
+pub struct Camera2D {
+    pub offset:   Vector2
+    pub target:   Vector2
+    pub rotation: f32
+    pub zoom:     f32
+}
+
+fn camera2d_to_c(v: Camera2D) -> native::Camera2D {
+    return native::Camera2D{
+        offset: vector2_to_c(v.offset),
+        target: vector2_to_c(v.target),
+        rotation: v.rotation,
+        zoom: v.zoom,
+    }
+}
+
+fn camera2d_from_c(v: native::Camera2D) -> Camera2D {
+    return Camera2D{
+        offset: vector2_from_c(v.offset),
+        target: vector2_from_c(v.target),
+        rotation: v.rotation,
+        zoom: v.zoom,
+    }
+}
+
+/// The library's `MaterialMap`: one map of a material, as `Model::material_map` and
+/// `Material::map` read it.
+pub struct MaterialMap {
+    pub texture: Texture
+    pub color:   Color
+    /// A number the map's shader reads: a PBR shader's metalness, roughness or occlusion
+    /// strength. raylib's own shaders read none.
+    pub value: f32
+}
+
+#[main_thread]
+fn material_map_from_c(v: native::MaterialMap) -> MaterialMap {
+    return MaterialMap{ texture: Texture::lent(v.texture), color: color_from_c(v.color), value: v.value }
+}
+
+/// The library's `Transform`: a bone's pose, as `Model::bind_pose`, `Model::current_pose`
+/// and `ModelAnimations::keyframe_pose` read it.
+pub struct Transform {
+    pub translation: Vector3
+    pub rotation:    Quaternion
+    pub scale:       Vector3
+}
+
+fn transform_from_c(v: native::Transform) -> Transform {
+    let r = v.rotation
+    return Transform{
+        translation: vector3_from_c(v.translation),
+        rotation: Quaternion{ x: r.x, y: r.y, z: r.z, w: r.w },
+        scale: vector3_from_c(v.scale),
+    }
+}
+
+/// The library's `BoneInfo`: a bone of a model's skeleton, as `Model::bone` reads it.
+pub struct BoneInfo {
+    /// Its name, as the file gives it: `"hand.R"`.
+    pub name: String
+    /// The bone it hangs from, `none` for a root.
+    pub parent: i32?
+}
+
+fn bone_info_from_c(v: native::BoneInfo) -> BoneInfo {
+    let mut parent: i32? = none
+    if v.parent >= 0 {
+        parent = v.parent
+    }
+    return BoneInfo{ name: name_of(v.name.ptr), parent: parent }
+}
+
+/// The library's `Ray`.
+pub struct Ray {
+    pub position:  Vector3
+    pub direction: Vector3
+}
+
+fn ray_to_c(v: Ray) -> native::Ray {
+    return native::Ray{ position: vector3_to_c(v.position), direction: vector3_to_c(v.direction) }
+}
+
+fn ray_from_c(v: native::Ray) -> Ray {
+    return Ray{ position: vector3_from_c(v.position), direction: vector3_from_c(v.direction) }
+}
+
+/// The library's `RayCollision`.
+pub struct RayCollision {
+    pub hit:      bool
+    pub distance: f32
+    pub point:    Vector3
+    pub normal:   Vector3
+}
+
+fn ray_collision_to_c(v: RayCollision) -> native::RayCollision {
+    return native::RayCollision{
+        hit: v.hit,
+        distance: v.distance,
+        point: vector3_to_c(v.point),
+        normal: vector3_to_c(v.normal),
+    }
+}
+
+fn ray_collision_from_c(v: native::RayCollision) -> RayCollision {
+    return RayCollision{
+        hit: v.hit,
+        distance: v.distance,
+        point: vector3_from_c(v.point),
+        normal: vector3_from_c(v.normal),
+    }
+}
+
+/// The library's `BoundingBox`.
+pub struct BoundingBox {
+    pub min: Vector3
+    pub max: Vector3
+}
+
+fn bounding_box_to_c(v: BoundingBox) -> native::BoundingBox {
+    return native::BoundingBox{ min: vector3_to_c(v.min), max: vector3_to_c(v.max) }
+}
+
+fn bounding_box_from_c(v: native::BoundingBox) -> BoundingBox {
+    return BoundingBox{ min: vector3_from_c(v.min), max: vector3_from_c(v.max) }
+}
+
+/// raylib's window configuration flags, any of them at once: `.{ .VSYNC_HINT,
+/// .WINDOW_RESIZABLE }` (D-0175). raylib's own `ConfigFlags`, as a set.
+#[flags]
+pub enum ConfigFlags : u32 {
+    /// Set to try enabling V-Sync on GPU
+    VSYNC_HINT = 0x00000040
+    /// Set to run program in fullscreen
+    FULLSCREEN_MODE = 0x00000002
+    /// Set to allow resizable window
+    WINDOW_RESIZABLE = 0x00000004
+    /// Set to disable window decoration (frame and buttons)
+    WINDOW_UNDECORATED = 0x00000008
+    /// Set to hide window
+    WINDOW_HIDDEN = 0x00000080
+    /// Set to minimize window (iconify)
+    WINDOW_MINIMIZED = 0x00000200
+    /// Set to maximize window (expanded to monitor)
+    WINDOW_MAXIMIZED = 0x00000400
+    /// Set to window non focused
+    WINDOW_UNFOCUSED = 0x00000800
+    /// Set to window always on top
+    WINDOW_TOPMOST = 0x00001000
+    /// Set to allow windows running while minimized
+    WINDOW_ALWAYS_RUN = 0x00000100
+    /// Set to allow transparent framebuffer
+    WINDOW_TRANSPARENT = 0x00000010
+    /// Set to support HighDPI
+    WINDOW_HIGHDPI = 0x00002000
+    /// Set to support mouse passthrough, only supported when WINDOW_UNDECORATED
+    WINDOW_MOUSE_PASSTHROUGH = 0x00004000
+    /// Set to run program in borderless windowed mode
+    BORDERLESS_WINDOWED_MODE = 0x00008000
+    /// Set to try enabling MSAA 4X
+    MSAA_4X_HINT = 0x00000020
+    /// Set to try enabling interlaced video format (for V3D)
+    INTERLACED_HINT = 0x00010000
+}
+
+/// raylib's gestures, any of them at once (D-0175). raylib's own `Gesture`, as a set.
+#[flags]
+pub enum Gesture : u32 {
+    /// No gesture
+    NONE = 0
+    /// Tap gesture
+    TAP = 1
+    /// Double tap gesture
+    DOUBLETAP = 2
+    /// Hold gesture
+    HOLD = 4
+    /// Drag gesture
+    DRAG = 8
+    /// Swipe right gesture
+    SWIPE_RIGHT = 16
+    /// Swipe left gesture
+    SWIPE_LEFT = 32
+    /// Swipe up gesture
+    SWIPE_UP = 64
+    /// Swipe down gesture
+    SWIPE_DOWN = 128
+    /// Pinch in gesture
+    PINCH_IN = 256
+    /// Pinch out gesture
+    PINCH_OUT = 512
+}
+
+/// Get a ray trace from screen position (i.e mouse)
+///
+/// The library's `GetScreenToWorldRay`: `Ray GetScreenToWorldRay(Vector2 position, Camera3D camera)`.
+#[main_thread]
+pub fn get_screen_to_world_ray(position: Vector2, camera: Camera3D) -> Ray {
+    return ray_from_c(native::GetScreenToWorldRay(vector2_to_c(position), camera3d_to_c(camera)))
+}
+
+/// Get a ray trace from screen position (i.e mouse) in a viewport
+///
+/// The library's `GetScreenToWorldRayEx`: `Ray GetScreenToWorldRayEx(Vector2 position, Camera3D camera, int width, int height)`.
+#[main_thread]
+pub fn get_screen_to_world_ray_ex(
+    position: Vector2,
+    camera: Camera3D,
+    width: i32,
+    height: i32
+) -> Ray {
+    return ray_from_c(native::GetScreenToWorldRayEx(vector2_to_c(position), camera3d_to_c(camera), width, height))
+}
+
+/// Get the screen space position for a 3d world space position
+///
+/// The library's `GetWorldToScreen`: `Vector2 GetWorldToScreen(Vector3 position, Camera3D camera)`.
+#[main_thread]
+pub fn get_world_to_screen(position: Vector3, camera: Camera3D) -> Vector2 {
+    return vector2_from_c(native::GetWorldToScreen(vector3_to_c(position), camera3d_to_c(camera)))
+}
+
+/// Get size position for a 3d world space position
+///
+/// The library's `GetWorldToScreenEx`: `Vector2 GetWorldToScreenEx(Vector3 position, Camera3D camera, int width, int height)`.
+#[main_thread]
+pub fn get_world_to_screen_ex(
+    position: Vector3,
+    camera: Camera3D,
+    width: i32,
+    height: i32
+) -> Vector2 {
+    return vector2_from_c(native::GetWorldToScreenEx(vector3_to_c(position), camera3d_to_c(camera), width, height))
+}
+
+/// Get the screen space position for a 2d camera world space position
+///
+/// The library's `GetWorldToScreen2D`: `Vector2 GetWorldToScreen2D(Vector2 position, Camera2D camera)`.
+#[main_thread]
+pub fn get_world_to_screen_2d(position: Vector2, camera: Camera2D) -> Vector2 {
+    return vector2_from_c(native::GetWorldToScreen2D(vector2_to_c(position), camera2d_to_c(camera)))
+}
+
+/// Get the world space position for a 2d camera screen space position
+///
+/// The library's `GetScreenToWorld2D`: `Vector2 GetScreenToWorld2D(Vector2 position, Camera2D camera)`.
+#[main_thread]
+pub fn get_screen_to_world_2d(position: Vector2, camera: Camera2D) -> Vector2 {
+    return vector2_from_c(native::GetScreenToWorld2D(vector2_to_c(position), camera2d_to_c(camera)))
+}
+
+/// Get camera transform matrix (view matrix)
+///
+/// The library's `GetCameraMatrix`: `Matrix GetCameraMatrix(Camera3D camera)`.
+#[main_thread]
+pub fn get_camera_matrix(camera: Camera3D) -> Matrix {
+    return matrix_from_c(native::GetCameraMatrix(camera3d_to_c(camera)))
+}
+
+/// Get camera 2d transform matrix
+///
+/// The library's `GetCameraMatrix2D`: `Matrix GetCameraMatrix2D(Camera2D camera)`.
+#[main_thread]
+pub fn get_camera_matrix_2d(camera: Camera2D) -> Matrix {
+    return matrix_from_c(native::GetCameraMatrix2D(camera2d_to_c(camera)))
+}
+
+/// Wait for some time (halt program execution)
+///
+/// The library's `WaitTime`: `void WaitTime(double seconds)`.
+#[main_thread]
+pub fn wait_time(seconds: f64) {
+    native::WaitTime(seconds)
+}
+
+/// Set the seed for the random number generator
+///
+/// The library's `SetRandomSeed`: `void SetRandomSeed(unsigned int seed)`.
+#[main_thread]
+pub fn set_random_seed(seed: u32) {
+    native::SetRandomSeed(seed)
+}
+
+/// Get a random value between min and max (both included)
+///
+/// The library's `GetRandomValue`: `int GetRandomValue(int min, int max)`.
+#[main_thread]
+pub fn get_random_value(min: i32, max: i32) -> i32 {
+    // `abs(max - min) + 1` in `int`, which overflows past an `int`'s range.
+    let span = max as i64 - min as i64
+    if span > 2147483646 || span < -2147483646 {
+        panic!("raylib draws a random value from a range narrower than an i32's")
+    }
+    return native::GetRandomValue(min, max)
+}
+
+/// Open URL with default system browser (if available)
+///
+/// The library's `OpenURL`: `void OpenURL(const char *url)`.
+#[main_thread]
+pub fn open_url(url: &str) {
+    let url = String(url)
+    native::OpenURL(url)
+}
+
+/// Set the current threshold (minimum) log level
+///
+/// The library's `SetTraceLogLevel`: `void SetTraceLogLevel(int logLevel)`.
+#[main_thread]
+pub fn set_trace_log_level(log_level: TraceLogLevel) {
+    native::SetTraceLogLevel(log_level as i32)
+}
+
+/// Save text data to file (write), string must be '\0' terminated, returns true on success
+///
+/// The library's `SaveFileText`: `bool SaveFileText(const char *fileName, const char *text)`.
+#[main_thread]
+pub fn save_file_text(file_name: &str, text: &str) !-> void {
+    let file_name = String(file_name)
+    let text = String(text)
+    written(native::SaveFileText(file_name, text), file_name) or return
+}
+
+/// Rename file (if exists)
+///
+/// The library's `FileRename`: `int FileRename(const char *fileName, const char *fileRename)`.
+/// An error where the file is not there or the system does not rename it.
+#[main_thread]
+pub fn file_rename(file_name: &str, file_rename: &str) !-> void {
+    let file_name = String(file_name)
+    let file_rename = String(file_rename)
+    existing(file_name) or return
+    if native::FileRename(file_name, file_rename) != 0 {
+        return error(RaylibError::NotWritten, "{}: could not rename it to {}", file_name.as_str(), file_rename.as_str())
+    }
+}
+
+/// Remove file (if exists)
+///
+/// The library's `FileRemove`: `int FileRemove(const char *fileName)`.
+/// An error where the file is not there or the system does not remove it.
+#[main_thread]
+pub fn file_remove(file_name: &str) !-> void {
+    let file_name = String(file_name)
+    existing(file_name) or return
+    if native::FileRemove(file_name) != 0 {
+        return error(RaylibError::NotWritten, "{}: could not remove it", file_name.as_str())
+    }
+}
+
+/// Copy file from one path to another, dstPath created if it doesn't exist
+///
+/// The library's `FileCopy`: `int FileCopy(const char *srcPath, const char *dstPath)`.
+/// Written here, from raylib's reads and writes: raylib 6.0's gives 1 for a copy and 0 for
+/// one it could not read, and copies an empty file as none.
+#[main_thread]
+pub fn file_copy(src_path: &str, dst_path: &str) !-> void {
+    let src_path = String(src_path)
+    let dst_path = String(dst_path)
+    let data = load_file_data(src_path) or return
+    let dir = get_directory_path(dst_path)
+    if dir.len() > 0 && !native::DirectoryExists(dir.as_cstr()) {
+        make_directory(dir.as_str()) or return
+    }
+    save_file_data(dst_path, data.as_slice()) or return
+}
+
+/// Move file from one directory to another, dstPath created if it doesn't exist
+///
+/// The library's `FileMove`: `int FileMove(const char *srcPath, const char *dstPath)`.
+/// Written here, as `file_copy` and `file_remove`: raylib 6.0's takes its own `FileCopy`'s
+/// success for a failure, and leaves the file where it was.
+#[main_thread]
+pub fn file_move(src_path: &str, dst_path: &str) !-> void {
+    let src_path = String(src_path)
+    let dst_path = String(dst_path)
+    file_copy(src_path, dst_path) or return
+    file_remove(src_path) or return
+}
+
+/// Replace text in an existing file
+///
+/// The library's `FileTextReplace`: `int FileTextReplace(const char *fileName, const char *search, const char *replacement)`.
+/// An error where the file is not there or cannot be written.
+#[main_thread]
+pub fn file_text_replace(file_name: &str, search: &str, replacement: &str) !-> void {
+    let file_name = String(file_name)
+    let search = String(search)
+    let replacement = String(replacement)
+    existing(file_name) or return
+    if native::FileTextReplace(file_name, search, replacement) == 0 {
+        return error(RaylibError::NotWritten, "{}: could not write it", file_name.as_str())
+    }
+}
+
+/// Find text in existing file
+///
+/// The library's `FileTextFindIndex`: `int FileTextFindIndex(const char *fileName, const char *search)`.
+/// The byte `search` first starts at in the file, `none` where it is not in it; an error where
+/// the file is not there.
+#[main_thread]
+pub fn file_text_find_index(file_name: &str, search: &str) !-> usize? {
+    let file_name = String(file_name)
+    let search = String(search)
+    existing(file_name) or return
+    let at = native::FileTextFindIndex(file_name, search)
+    if at < 0 {
+        return none
+    }
+    return at as usize
+}
+
+/// Check if file exists
+///
+/// The library's `FileExists`: `bool FileExists(const char *fileName)`.
+#[main_thread]
+pub fn file_exists(file_name: &str) -> bool {
+    let file_name = String(file_name)
+    return native::FileExists(file_name)
+}
+
+/// Check if a directory path exists
+///
+/// The library's `DirectoryExists`: `bool DirectoryExists(const char *dirPath)`.
+#[main_thread]
+pub fn directory_exists(dir_path: &str) -> bool {
+    let dir_path = String(dir_path)
+    return native::DirectoryExists(dir_path)
+}
+
+/// Check file extension (recommended include point: .png, .wav)
+///
+/// The library's `IsFileExtension`: `bool IsFileExtension(const char *fileName, const char *ext)`.
+#[main_thread]
+pub fn is_file_extension(file_name: &str, ext: &str) -> bool {
+    let file_name = String(file_name)
+    let ext = String(ext)
+    return native::IsFileExtension(file_name, ext)
+}
+
+/// Get file length in bytes (NOTE: GetFileSize() conflicts with windows.h)
+///
+/// The library's `GetFileLength`: `int GetFileLength(const char *fileName)`.
+#[main_thread]
+pub fn get_file_length(file_name: &str) -> i32 {
+    let file_name = String(file_name)
+    return native::GetFileLength(file_name)
+}
+
+/// Get file modification time (last write time)
+///
+/// The library's `GetFileModTime`: `long GetFileModTime(const char *fileName)`.
+#[main_thread]
+pub fn get_file_mod_time(file_name: &str) -> i64 {
+    let file_name = String(file_name)
+    return native::GetFileModTime(file_name) as i64
+}
+
+/// Create directories (including full path requested), returns 0 on success
+///
+/// The library's `MakeDirectory`: `int MakeDirectory(const char *dirPath)`.
+#[main_thread]
+pub fn make_directory(dir_path: &str) !-> void {
+    let dir_path = String(dir_path)
+    if native::MakeDirectory(dir_path) != 0 {
+        return error(RaylibError::NotWritten, "{}: could not make the directory", dir_path.as_str())
+    }
+}
+
+/// Change working directory, return true on success
+///
+/// The library's `ChangeDirectory`: `bool ChangeDirectory(const char *dirPath)`.
+#[main_thread]
+pub fn change_directory(dir_path: &str) !-> void {
+    let dir_path = String(dir_path)
+    if !native::ChangeDirectory(dir_path) {
+        return error(RaylibError::NotFound, "{}: could not change to it", dir_path.as_str())
+    }
+}
+
+/// Check if a given path is a file or a directory
+///
+/// The library's `IsPathFile`: `bool IsPathFile(const char *path)`.
+#[main_thread]
+pub fn is_path_file(path: &str) -> bool {
+    let path = String(path)
+    return native::IsPathFile(path)
+}
+
+/// Check if fileName is valid for the platform/OS
+///
+/// The library's `IsFileNameValid`: `bool IsFileNameValid(const char *fileName)`.
+#[main_thread]
+pub fn is_file_name_valid(file_name: &str) -> bool {
+    let file_name = String(file_name)
+    return native::IsFileNameValid(file_name)
+}
+
+/// Get the file count in a directory
+///
+/// The library's `GetDirectoryFileCount`: `unsigned int GetDirectoryFileCount(const char *dirPath)`.
+#[main_thread]
+pub fn get_directory_file_count(dir_path: &str) -> u32 {
+    let dir_path = String(dir_path)
+    return native::GetDirectoryFileCount(dir_path)
+}
+
+/// Get the file count in a directory with extension filtering and recursive directory scan. Use 'DIR' in the filter string to include directories in the result
+///
+/// The library's `GetDirectoryFileCountEx`: `unsigned int GetDirectoryFileCountEx(const char *basePath, const char *filter, bool scanSubdirs)`.
+#[main_thread]
+pub fn get_directory_file_count_ex(base_path: &str, filter: &str, scan_subdirs: bool) -> u32 {
+    let base_path = String(base_path)
+    let filter = String(filter)
+    return native::GetDirectoryFileCountEx(base_path, filter, scan_subdirs)
+}
+
+/// Set automation event internal base frame to start recording
+///
+/// The library's `SetAutomationEventBaseFrame`: `void SetAutomationEventBaseFrame(int frame)`.
+#[main_thread]
+pub fn set_automation_event_base_frame(frame: i32) {
+    native::SetAutomationEventBaseFrame(frame)
+}
+
+/// Stop recording automation events
+///
+/// The library's `StopAutomationEventRecording`: `void StopAutomationEventRecording(void)`.
+#[main_thread]
+pub fn stop_automation_event_recording() {
+    native::StopAutomationEventRecording()
+}
+
+/// Check if a key has been pressed once
+///
+/// The library's `IsKeyPressed`: `bool IsKeyPressed(int key)`.
+#[main_thread]
+pub fn is_key_pressed(key: KeyboardKey) -> bool {
+    return native::IsKeyPressed(key as i32)
+}
+
+/// Check if a key has been pressed again
+///
+/// The library's `IsKeyPressedRepeat`: `bool IsKeyPressedRepeat(int key)`.
+#[main_thread]
+pub fn is_key_pressed_repeat(key: KeyboardKey) -> bool {
+    return native::IsKeyPressedRepeat(key as i32)
+}
+
+/// Check if a key is being pressed
+///
+/// The library's `IsKeyDown`: `bool IsKeyDown(int key)`.
+#[main_thread]
+pub fn is_key_down(key: KeyboardKey) -> bool {
+    return native::IsKeyDown(key as i32)
+}
+
+/// Check if a key has been released once
+///
+/// The library's `IsKeyReleased`: `bool IsKeyReleased(int key)`.
+#[main_thread]
+pub fn is_key_released(key: KeyboardKey) -> bool {
+    return native::IsKeyReleased(key as i32)
+}
+
+/// Check if a key is NOT being pressed
+///
+/// The library's `IsKeyUp`: `bool IsKeyUp(int key)`.
+#[main_thread]
+pub fn is_key_up(key: KeyboardKey) -> bool {
+    return native::IsKeyUp(key as i32)
+}
+
+/// Get key pressed (keycode), call it multiple times for keys queued, returns 0 when the queue is empty
+///
+/// The library's `GetKeyPressed`: `int GetKeyPressed(void)`.
+#[main_thread]
+pub fn get_key_pressed() -> i32 {
+    return native::GetKeyPressed()
+}
+
+/// Get char pressed (unicode), call it multiple times for chars queued, returns 0 when the queue is empty
+///
+/// The library's `GetCharPressed`: `int GetCharPressed(void)`.
+#[main_thread]
+pub fn get_char_pressed() -> i32 {
+    return native::GetCharPressed()
+}
+
+/// Set internal gamepad mappings (SDL_GameControllerDB)
+///
+/// The library's `SetGamepadMappings`: `int SetGamepadMappings(const char *mappings)`.
+#[main_thread]
+pub fn set_gamepad_mappings(mappings: &str) -> i32 {
+    let mappings = String(mappings)
+    return native::SetGamepadMappings(mappings)
+}
+
+/// Check if a mouse button has been pressed once
+///
+/// The library's `IsMouseButtonPressed`: `bool IsMouseButtonPressed(int button)`.
+#[main_thread]
+pub fn is_mouse_button_pressed(button: MouseButton) -> bool {
+    return native::IsMouseButtonPressed(button as i32)
+}
+
+/// Check if a mouse button is being pressed
+///
+/// The library's `IsMouseButtonDown`: `bool IsMouseButtonDown(int button)`.
+#[main_thread]
+pub fn is_mouse_button_down(button: MouseButton) -> bool {
+    return native::IsMouseButtonDown(button as i32)
+}
+
+/// Check if a mouse button has been released once
+///
+/// The library's `IsMouseButtonReleased`: `bool IsMouseButtonReleased(int button)`.
+#[main_thread]
+pub fn is_mouse_button_released(button: MouseButton) -> bool {
+    return native::IsMouseButtonReleased(button as i32)
+}
+
+/// Check if a mouse button is NOT being pressed
+///
+/// The library's `IsMouseButtonUp`: `bool IsMouseButtonUp(int button)`.
+#[main_thread]
+pub fn is_mouse_button_up(button: MouseButton) -> bool {
+    return native::IsMouseButtonUp(button as i32)
+}
+
+/// Get mouse position X
+///
+/// The library's `GetMouseX`: `int GetMouseX(void)`.
+#[main_thread]
+pub fn get_mouse_x() -> i32 {
+    return native::GetMouseX()
+}
+
+/// Get mouse position Y
+///
+/// The library's `GetMouseY`: `int GetMouseY(void)`.
+#[main_thread]
+pub fn get_mouse_y() -> i32 {
+    return native::GetMouseY()
+}
+
+/// Get mouse position XY
+///
+/// The library's `GetMousePosition`: `Vector2 GetMousePosition(void)`.
+#[main_thread]
+pub fn get_mouse_position() -> Vector2 {
+    return vector2_from_c(native::GetMousePosition())
+}
+
+/// Get mouse delta between frames
+///
+/// The library's `GetMouseDelta`: `Vector2 GetMouseDelta(void)`.
+#[main_thread]
+pub fn get_mouse_delta() -> Vector2 {
+    return vector2_from_c(native::GetMouseDelta())
+}
+
+/// Set mouse position XY
+///
+/// The library's `SetMousePosition`: `void SetMousePosition(int x, int y)`.
+#[main_thread]
+pub fn set_mouse_position(x: i32, y: i32) {
+    window()
+    native::SetMousePosition(x, y)
+}
+
+/// Set mouse offset
+///
+/// The library's `SetMouseOffset`: `void SetMouseOffset(int offsetX, int offsetY)`.
+#[main_thread]
+pub fn set_mouse_offset(offset_x: i32, offset_y: i32) {
+    native::SetMouseOffset(offset_x, offset_y)
+}
+
+/// Set mouse scaling
+///
+/// The library's `SetMouseScale`: `void SetMouseScale(float scaleX, float scaleY)`.
+#[main_thread]
+pub fn set_mouse_scale(scale_x: f32, scale_y: f32) {
+    native::SetMouseScale(scale_x, scale_y)
+}
+
+/// Get mouse wheel movement for X or Y, whichever is larger
+///
+/// The library's `GetMouseWheelMove`: `float GetMouseWheelMove(void)`.
+#[main_thread]
+pub fn get_mouse_wheel_move() -> f32 {
+    return native::GetMouseWheelMove()
+}
+
+/// Get mouse wheel movement for both X and Y
+///
+/// The library's `GetMouseWheelMoveV`: `Vector2 GetMouseWheelMoveV(void)`.
+#[main_thread]
+pub fn get_mouse_wheel_move_v() -> Vector2 {
+    return vector2_from_c(native::GetMouseWheelMoveV())
+}
+
+/// Set mouse cursor
+///
+/// The library's `SetMouseCursor`: `void SetMouseCursor(int cursor)`.
+#[main_thread]
+pub fn set_mouse_cursor(cursor: MouseCursor) {
+    window()
+    native::SetMouseCursor(cursor as i32)
+}
+
+/// Get touch position X for touch point 0 (relative to screen size)
+///
+/// The library's `GetTouchX`: `int GetTouchX(void)`.
+#[main_thread]
+pub fn get_touch_x() -> i32 {
+    return native::GetTouchX()
+}
+
+/// Get touch position Y for touch point 0 (relative to screen size)
+///
+/// The library's `GetTouchY`: `int GetTouchY(void)`.
+#[main_thread]
+pub fn get_touch_y() -> i32 {
+    return native::GetTouchY()
+}
+
+/// Get touch position XY for a touch point index (relative to screen size)
+///
+/// The library's `GetTouchPosition`: `Vector2 GetTouchPosition(int index)`.
+#[main_thread]
+pub fn get_touch_position(index: usize) -> Vector2 {
+    return vector2_from_c(native::GetTouchPosition(touch_index(index)))
+}
+
+/// Get touch point identifier for given index
+///
+/// The library's `GetTouchPointId`: `int GetTouchPointId(int index)`.
+#[main_thread]
+pub fn get_touch_point_id(index: usize) -> i32 {
+    return native::GetTouchPointId(touch_index(index))
+}
+
+/// Get number of touch points
+///
+/// The library's `GetTouchPointCount`: `int GetTouchPointCount(void)`.
+#[main_thread]
+pub fn get_touch_point_count() -> usize {
+    return counted(native::GetTouchPointCount())
+}
+
+/// A touch point's index as raylib's `int`, which it checks against the top of its array.
+fn touch_index(index: usize) -> i32 {
+    if index > 2147483647 {
+        return 2147483647
+    }
+    return index as i32
+}
+
+/// Enable a set of gestures using flags
+///
+/// The library's `SetGesturesEnabled`: `void SetGesturesEnabled(unsigned int flags)`.
+#[main_thread]
+pub fn set_gestures_enabled(flags: Gesture) {
+    native::SetGesturesEnabled(flags as u32)
+}
+
+/// Check if a gesture have been detected
+///
+/// The library's `IsGestureDetected`: `bool IsGestureDetected(unsigned int gesture)`.
+#[main_thread]
+pub fn is_gesture_detected(gesture: Gesture) -> bool {
+    return native::IsGestureDetected(gesture as u32)
+}
+
+/// Get latest detected gesture
+///
+/// The library's `GetGestureDetected`: `int GetGestureDetected(void)`.
+#[main_thread]
+pub fn get_gesture_detected() -> Gesture {
+    return native::GetGestureDetected() as Gesture
+}
+
+/// Get gesture hold time in seconds
+///
+/// The library's `GetGestureHoldDuration`: `float GetGestureHoldDuration(void)`.
+#[main_thread]
+pub fn get_gesture_hold_duration() -> f32 {
+    return native::GetGestureHoldDuration()
+}
+
+/// Get gesture drag vector
+///
+/// The library's `GetGestureDragVector`: `Vector2 GetGestureDragVector(void)`.
+#[main_thread]
+pub fn get_gesture_drag_vector() -> Vector2 {
+    return vector2_from_c(native::GetGestureDragVector())
+}
+
+/// Get gesture drag angle
+///
+/// The library's `GetGestureDragAngle`: `float GetGestureDragAngle(void)`.
+#[main_thread]
+pub fn get_gesture_drag_angle() -> f32 {
+    return native::GetGestureDragAngle()
+}
+
+/// Get gesture pinch delta
+///
+/// The library's `GetGesturePinchVector`: `Vector2 GetGesturePinchVector(void)`.
+#[main_thread]
+pub fn get_gesture_pinch_vector() -> Vector2 {
+    return vector2_from_c(native::GetGesturePinchVector())
+}
+
+/// Get gesture pinch angle
+///
+/// The library's `GetGesturePinchAngle`: `float GetGesturePinchAngle(void)`.
+#[main_thread]
+pub fn get_gesture_pinch_angle() -> f32 {
+    return native::GetGesturePinchAngle()
+}
+
+/// Set texture and rectangle to be used on shapes drawing
+///
+/// The library's `SetShapesTexture`: `void SetShapesTexture(Texture texture, Rectangle source)`.
+/// raylib draws every shape from then on with `source` of `texture`, which it keeps: a
+/// texture dropped while it does gives raylib back its own first.
+#[main_thread]
+pub fn set_shapes_texture(texture: &Texture, source: Rectangle) {
+    native::SetShapesTexture(texture.m, rectangle_to_c(source))
+}
+
+/// Get texture source rectangle that is used for shapes drawing
+///
+/// The library's `GetShapesTextureRectangle`: `Rectangle GetShapesTextureRectangle(void)`.
+#[main_thread]
+pub fn get_shapes_texture_rectangle() -> Rectangle {
+    return rectangle_from_c(native::GetShapesTextureRectangle())
+}
+
+/// Get (evaluate) spline point: Linear
+///
+/// The library's `GetSplinePointLinear`: `Vector2 GetSplinePointLinear(Vector2 startPos, Vector2 endPos, float t)`.
+#[main_thread]
+pub fn get_spline_point_linear(start_pos: Vector2, end_pos: Vector2, t: f32) -> Vector2 {
+    return vector2_from_c(native::GetSplinePointLinear(vector2_to_c(start_pos), vector2_to_c(end_pos), t))
+}
+
+/// Get (evaluate) spline point: B-Spline
+///
+/// The library's `GetSplinePointBasis`: `Vector2 GetSplinePointBasis(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, float t)`.
+#[main_thread]
+pub fn get_spline_point_basis(
+    p1: Vector2,
+    p2: Vector2,
+    p3: Vector2,
+    p4: Vector2,
+    t: f32
+) -> Vector2 {
+    return vector2_from_c(native::GetSplinePointBasis(vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3), vector2_to_c(p4), t))
+}
+
+/// Get (evaluate) spline point: Catmull-Rom
+///
+/// The library's `GetSplinePointCatmullRom`: `Vector2 GetSplinePointCatmullRom(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, float t)`.
+#[main_thread]
+pub fn get_spline_point_catmull_rom(
+    p1: Vector2,
+    p2: Vector2,
+    p3: Vector2,
+    p4: Vector2,
+    t: f32
+) -> Vector2 {
+    return vector2_from_c(native::GetSplinePointCatmullRom(vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3), vector2_to_c(p4), t))
+}
+
+/// Get (evaluate) spline point: Quadratic Bezier
+///
+/// The library's `GetSplinePointBezierQuad`: `Vector2 GetSplinePointBezierQuad(Vector2 p1, Vector2 c2, Vector2 p3, float t)`.
+#[main_thread]
+pub fn get_spline_point_bezier_quad(p1: Vector2, c2: Vector2, p3: Vector2, t: f32) -> Vector2 {
+    return vector2_from_c(native::GetSplinePointBezierQuad(vector2_to_c(p1), vector2_to_c(c2), vector2_to_c(p3), t))
+}
+
+/// Get (evaluate) spline point: Cubic Bezier
+///
+/// The library's `GetSplinePointBezierCubic`: `Vector2 GetSplinePointBezierCubic(Vector2 p1, Vector2 c2, Vector2 c3, Vector2 p4, float t)`.
+#[main_thread]
+pub fn get_spline_point_bezier_cubic(
+    p1: Vector2,
+    c2: Vector2,
+    c3: Vector2,
+    p4: Vector2,
+    t: f32
+) -> Vector2 {
+    return vector2_from_c(native::GetSplinePointBezierCubic(vector2_to_c(p1), vector2_to_c(c2), vector2_to_c(c3), vector2_to_c(p4), t))
+}
+
+/// Check collision between two rectangles
+///
+/// The library's `CheckCollisionRecs`: `bool CheckCollisionRecs(Rectangle rec1, Rectangle rec2)`.
+#[main_thread]
+pub fn check_collision_recs(rec1: Rectangle, rec2: Rectangle) -> bool {
+    return native::CheckCollisionRecs(rectangle_to_c(rec1), rectangle_to_c(rec2))
+}
+
+/// Check collision between two circles
+///
+/// The library's `CheckCollisionCircles`: `bool CheckCollisionCircles(Vector2 center1, float radius1, Vector2 center2, float radius2)`.
+#[main_thread]
+pub fn check_collision_circles(
+    center1: Vector2,
+    radius1: f32,
+    center2: Vector2,
+    radius2: f32
+) -> bool {
+    return native::CheckCollisionCircles(vector2_to_c(center1), radius1, vector2_to_c(center2), radius2)
+}
+
+/// Check collision between circle and rectangle
+///
+/// The library's `CheckCollisionCircleRec`: `bool CheckCollisionCircleRec(Vector2 center, float radius, Rectangle rec)`.
+#[main_thread]
+pub fn check_collision_circle_rec(center: Vector2, radius: f32, rec: Rectangle) -> bool {
+    return native::CheckCollisionCircleRec(vector2_to_c(center), radius, rectangle_to_c(rec))
+}
+
+/// Check if circle collides with a line created betweeen two points [p1] and [p2]
+///
+/// The library's `CheckCollisionCircleLine`: `bool CheckCollisionCircleLine(Vector2 center, float radius, Vector2 p1, Vector2 p2)`.
+#[main_thread]
+pub fn check_collision_circle_line(center: Vector2, radius: f32, p1: Vector2, p2: Vector2) -> bool {
+    return native::CheckCollisionCircleLine(vector2_to_c(center), radius, vector2_to_c(p1), vector2_to_c(p2))
+}
+
+/// Check if point is inside rectangle
+///
+/// The library's `CheckCollisionPointRec`: `bool CheckCollisionPointRec(Vector2 point, Rectangle rec)`.
+#[main_thread]
+pub fn check_collision_point_rec(point: Vector2, rec: Rectangle) -> bool {
+    return native::CheckCollisionPointRec(vector2_to_c(point), rectangle_to_c(rec))
+}
+
+/// Check if point is inside circle
+///
+/// The library's `CheckCollisionPointCircle`: `bool CheckCollisionPointCircle(Vector2 point, Vector2 center, float radius)`.
+#[main_thread]
+pub fn check_collision_point_circle(point: Vector2, center: Vector2, radius: f32) -> bool {
+    return native::CheckCollisionPointCircle(vector2_to_c(point), vector2_to_c(center), radius)
+}
+
+/// Check if point is inside a triangle
+///
+/// The library's `CheckCollisionPointTriangle`: `bool CheckCollisionPointTriangle(Vector2 point, Vector2 p1, Vector2 p2, Vector2 p3)`.
+#[main_thread]
+pub fn check_collision_point_triangle(
+    point: Vector2,
+    p1: Vector2,
+    p2: Vector2,
+    p3: Vector2
+) -> bool {
+    return native::CheckCollisionPointTriangle(vector2_to_c(point), vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3))
+}
+
+/// Check if point belongs to line created between two points [p1] and [p2] with defined margin in pixels [threshold]
+///
+/// The library's `CheckCollisionPointLine`: `bool CheckCollisionPointLine(Vector2 point, Vector2 p1, Vector2 p2, int threshold)`.
+#[main_thread]
+pub fn check_collision_point_line(
+    point: Vector2,
+    p1: Vector2,
+    p2: Vector2,
+    threshold: i32
+) -> bool {
+    return native::CheckCollisionPointLine(vector2_to_c(point), vector2_to_c(p1), vector2_to_c(p2), threshold)
+}
+
+/// Get collision rectangle for two rectangles collision
+///
+/// The library's `GetCollisionRec`: `Rectangle GetCollisionRec(Rectangle rec1, Rectangle rec2)`.
+#[main_thread]
+pub fn get_collision_rec(rec1: Rectangle, rec2: Rectangle) -> Rectangle {
+    return rectangle_from_c(native::GetCollisionRec(rectangle_to_c(rec1), rectangle_to_c(rec2)))
+}
+
+/// Check if two colors are equal
+///
+/// The library's `ColorIsEqual`: `bool ColorIsEqual(Color col1, Color col2)`.
+#[main_thread]
+pub fn color_is_equal(col1: Color, col2: Color) -> bool {
+    return native::ColorIsEqual(color_to_c(col1), color_to_c(col2))
+}
+
+/// Get color with alpha applied, alpha goes from 0.0f to 1.0f
+///
+/// The library's `Fade`: `Color Fade(Color color, float alpha)`.
+#[main_thread]
+pub fn fade(color: Color, alpha: f32) -> Color {
+    return color_from_c(native::Fade(color_to_c(color), alpha))
+}
+
+/// Get hexadecimal value for a Color (0xRRGGBBAA)
+///
+/// The library's `ColorToInt`: `int ColorToInt(Color color)`.
+#[main_thread]
+pub fn color_to_int(color: Color) -> i32 {
+    return native::ColorToInt(color_to_c(color))
+}
+
+/// Get Color normalized as float [0..1]
+///
+/// The library's `ColorNormalize`: `Vector4 ColorNormalize(Color color)`.
+#[main_thread]
+pub fn color_normalize(color: Color) -> Vector4 {
+    return vector4_from_c(native::ColorNormalize(color_to_c(color)))
+}
+
+/// Get Color from normalized values [0..1]
+///
+/// The library's `ColorFromNormalized`: `Color ColorFromNormalized(Vector4 normalized)`.
+#[main_thread]
+pub fn color_from_normalized(normalized: Vector4) -> Color {
+    return color_from_c(native::ColorFromNormalized(vector4_to_c(normalized)))
+}
+
+/// Get HSV values for a Color, hue [0..360], saturation/value [0..1]
+///
+/// The library's `ColorToHSV`: `Vector3 ColorToHSV(Color color)`.
+#[main_thread]
+pub fn color_to_hsv(color: Color) -> Vector3 {
+    return vector3_from_c(native::ColorToHSV(color_to_c(color)))
+}
+
+/// Get a Color from HSV values, hue [0..360], saturation/value [0..1]
+///
+/// The library's `ColorFromHSV`: `Color ColorFromHSV(float hue, float saturation, float value)`.
+#[main_thread]
+pub fn color_from_hsv(hue: f32, saturation: f32, value: f32) -> Color {
+    return color_from_c(native::ColorFromHSV(hue, saturation, value))
+}
+
+/// Get color multiplied with another color
+///
+/// The library's `ColorTint`: `Color ColorTint(Color color, Color tint)`.
+#[main_thread]
+pub fn color_tint(color: Color, tint: Color) -> Color {
+    return color_from_c(native::ColorTint(color_to_c(color), color_to_c(tint)))
+}
+
+/// Get color with brightness correction, brightness factor goes from -1.0f to 1.0f
+///
+/// The library's `ColorBrightness`: `Color ColorBrightness(Color color, float factor)`.
+#[main_thread]
+pub fn color_brightness(color: Color, factor: f32) -> Color {
+    return color_from_c(native::ColorBrightness(color_to_c(color), factor))
+}
+
+/// Get color with contrast correction, contrast values between -1.0f and 1.0f
+///
+/// The library's `ColorContrast`: `Color ColorContrast(Color color, float contrast)`.
+#[main_thread]
+pub fn color_contrast(color: Color, contrast: f32) -> Color {
+    return color_from_c(native::ColorContrast(color_to_c(color), contrast))
+}
+
+/// Get color with alpha applied, alpha goes from 0.0f to 1.0f
+///
+/// The library's `ColorAlpha`: `Color ColorAlpha(Color color, float alpha)`.
+#[main_thread]
+pub fn color_alpha(color: Color, alpha: f32) -> Color {
+    return color_from_c(native::ColorAlpha(color_to_c(color), alpha))
+}
+
+/// Get src alpha-blended into dst color with tint
+///
+/// The library's `ColorAlphaBlend`: `Color ColorAlphaBlend(Color dst, Color src, Color tint)`.
+#[main_thread]
+pub fn color_alpha_blend(dst: Color, src: Color, tint: Color) -> Color {
+    return color_from_c(native::ColorAlphaBlend(color_to_c(dst), color_to_c(src), color_to_c(tint)))
+}
+
+/// Get color lerp interpolation between two colors, factor [0.0f..1.0f]
+///
+/// The library's `ColorLerp`: `Color ColorLerp(Color color1, Color color2, float factor)`.
+#[main_thread]
+pub fn color_lerp(color1: Color, color2: Color, factor: f32) -> Color {
+    return color_from_c(native::ColorLerp(color_to_c(color1), color_to_c(color2), factor))
+}
+
+/// Get Color structure from hexadecimal value
+///
+/// The library's `GetColor`: `Color GetColor(unsigned int hexValue)`.
+#[main_thread]
+pub fn get_color(hex_value: u32) -> Color {
+    return color_from_c(native::GetColor(hex_value))
+}
+
+/// Get pixel data size in bytes for certain format
+///
+/// The library's `GetPixelDataSize`: `int GetPixelDataSize(int width, int height, int format)`.
+#[main_thread]
+pub fn get_pixel_data_size(width: i32, height: i32, format: PixelFormat) -> i32 {
+    return native::GetPixelDataSize(width, height, format as i32)
+}
+
+/// Set vertical line spacing when drawing with line-breaks
+///
+/// The library's `SetTextLineSpacing`: `void SetTextLineSpacing(int spacing)`.
+#[main_thread]
+pub fn set_text_line_spacing(spacing: i32) {
+    native::SetTextLineSpacing(spacing)
+}
+
+/// Measure string width for default font
+///
+/// The library's `MeasureText`: `int MeasureText(const char *text, int fontSize)`.
+#[main_thread]
+pub fn measure_text(text: &str, font_size: i32) -> i32 {
+    let text = String(text)
+    return native::MeasureText(text, font_size)
+}
+
+/// Get total number of codepoints in a UTF-8 encoded string
+///
+/// The library's `GetCodepointCount`: `int GetCodepointCount(const char *text)`.
+#[main_thread]
+pub fn get_codepoint_count(text: &str) -> i32 {
+    let text = String(text)
+    return native::GetCodepointCount(text)
+}
+
+/// Check if two text string are equal
+///
+/// The library's `TextIsEqual`: `bool TextIsEqual(const char *text1, const char *text2)`.
+#[main_thread]
+pub fn text_is_equal(text1: &str, text2: &str) -> bool {
+    let text1 = String(text1)
+    let text2 = String(text2)
+    return native::TextIsEqual(text1, text2)
+}
+
+/// Get text length, checks for '\0' ending
+///
+/// The library's `TextLength`: `unsigned int TextLength(const char *text)`.
+#[main_thread]
+pub fn text_length(text: &str) -> u32 {
+    let text = String(text)
+    return native::TextLength(text)
+}
+
+/// Find first text occurrence within a string, -1 if not found
+///
+/// The library's `TextFindIndex`: `int TextFindIndex(const char *text, const char *search)`.
+#[main_thread]
+pub fn text_find_index(text: &str, search: &str) -> i32 {
+    let text = String(text)
+    let search = String(search)
+    return native::TextFindIndex(text, search)
+}
+
+/// Get integer value from text
+///
+/// The library's `TextToInteger`: `int TextToInteger(const char *text)`.
+#[main_thread]
+pub fn text_to_integer(text: &str) -> i32 {
+    let text = String(text)
+    return native::TextToInteger(text)
+}
+
+/// Get float value from text
+///
+/// The library's `TextToFloat`: `float TextToFloat(const char *text)`.
+#[main_thread]
+pub fn text_to_float(text: &str) -> f32 {
+    let text = String(text)
+    return native::TextToFloat(text)
+}
+
+/// Check collision between two spheres
+///
+/// The library's `CheckCollisionSpheres`: `bool CheckCollisionSpheres(Vector3 center1, float radius1, Vector3 center2, float radius2)`.
+#[main_thread]
+pub fn check_collision_spheres(
+    center1: Vector3,
+    radius1: f32,
+    center2: Vector3,
+    radius2: f32
+) -> bool {
+    return native::CheckCollisionSpheres(vector3_to_c(center1), radius1, vector3_to_c(center2), radius2)
+}
+
+/// Check collision between two bounding boxes
+///
+/// The library's `CheckCollisionBoxes`: `bool CheckCollisionBoxes(BoundingBox box1, BoundingBox box2)`.
+#[main_thread]
+pub fn check_collision_boxes(box1: BoundingBox, box2: BoundingBox) -> bool {
+    return native::CheckCollisionBoxes(bounding_box_to_c(box1), bounding_box_to_c(box2))
+}
+
+/// Check collision between box and sphere
+///
+/// The library's `CheckCollisionBoxSphere`: `bool CheckCollisionBoxSphere(BoundingBox box, Vector3 center, float radius)`.
+#[main_thread]
+pub fn check_collision_box_sphere(box: BoundingBox, center: Vector3, radius: f32) -> bool {
+    return native::CheckCollisionBoxSphere(bounding_box_to_c(box), vector3_to_c(center), radius)
+}
+
+/// Get collision info between ray and sphere
+///
+/// The library's `GetRayCollisionSphere`: `RayCollision GetRayCollisionSphere(Ray ray, Vector3 center, float radius)`.
+#[main_thread]
+pub fn get_ray_collision_sphere(ray: Ray, center: Vector3, radius: f32) -> RayCollision {
+    return ray_collision_from_c(native::GetRayCollisionSphere(ray_to_c(ray), vector3_to_c(center), radius))
+}
+
+/// Get collision info between ray and box
+///
+/// The library's `GetRayCollisionBox`: `RayCollision GetRayCollisionBox(Ray ray, BoundingBox box)`.
+#[main_thread]
+pub fn get_ray_collision_box(ray: Ray, box: BoundingBox) -> RayCollision {
+    return ray_collision_from_c(native::GetRayCollisionBox(ray_to_c(ray), bounding_box_to_c(box)))
+}
+
+/// Get collision info between ray and triangle
+///
+/// The library's `GetRayCollisionTriangle`: `RayCollision GetRayCollisionTriangle(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3)`.
+#[main_thread]
+pub fn get_ray_collision_triangle(ray: Ray, p1: Vector3, p2: Vector3, p3: Vector3) -> RayCollision {
+    return ray_collision_from_c(native::GetRayCollisionTriangle(ray_to_c(ray), vector3_to_c(p1), vector3_to_c(p2), vector3_to_c(p3)))
+}
+
+/// Get collision info between ray and quad
+///
+/// The library's `GetRayCollisionQuad`: `RayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4)`.
+#[main_thread]
+pub fn get_ray_collision_quad(
+    ray: Ray,
+    p1: Vector3,
+    p2: Vector3,
+    p3: Vector3,
+    p4: Vector3
+) -> RayCollision {
+    return ray_collision_from_c(native::GetRayCollisionQuad(ray_to_c(ray), vector3_to_c(p1), vector3_to_c(p2), vector3_to_c(p3), vector3_to_c(p4)))
+}
+
+/// Default size for new audio streams
+///
+/// The library's `SetAudioStreamBufferSizeDefault`: `void SetAudioStreamBufferSizeDefault(int size)`.
+#[main_thread]
+pub fn set_audio_stream_buffer_size_default(size: i32) {
+    // An `unsigned int` size: a negative one is a size no allocation gives, unchecked.
+    if size < 0 {
+        panic!("an audio stream's buffer size is 0, the default, or more")
+    }
+    native::SetAudioStreamBufferSizeDefault(size)
+}
+
+// --- Awaiting review ------------------------------------------------
+//
+// What the types alone cannot show to be safe, grouped by the type each touches. Each
+// body is the call it would make, kept as a comment until the review writes it.
+
+// --- AudioStream
+
+// --- AutomationEvent
+
+// --- AutomationEventList
+
+// --- Camera3D
+
+/// Update camera position for selected mode
+///
+/// The library's `UpdateCamera`: `void UpdateCamera(Camera3D *camera, int mode)`.
+#[main_thread]
+pub fn update_camera(camera: &mut Camera3D, mode: CameraMode) {
+    let mut c = camera3d_to_c(camera)
+    native::UpdateCamera(&mut c, mode as i32)
+    camera = camera3d_from_c(c)
+}
+
+/// Update camera movement/rotation
+///
+/// The library's `UpdateCameraPro`: `void UpdateCameraPro(Camera3D *camera, Vector3 movement, Vector3 rotation, float zoom)`.
+#[main_thread]
+pub fn update_camera_pro(camera: &mut Camera3D, movement: Vector3, rotation: Vector3, zoom: f32) {
+    let mut c = camera3d_to_c(camera)
+    native::UpdateCameraPro(&mut c, vector3_to_c(movement), vector3_to_c(rotation), zoom)
+    camera = camera3d_from_c(c)
+}
+
+// --- Color
+
+// --- FilePathList
+
+/// Load directory filepaths, files and directories, no subdirs scan
+///
+/// The library's `LoadDirectoryFiles`: `FilePathList LoadDirectoryFiles(const char *dirPath)`.
+/// The library's `UnloadDirectoryFiles`: `void UnloadDirectoryFiles(FilePathList files)`.
+/// The paths of the files and folders in `dir_path`.
+#[main_thread]
+pub fn load_directory_files(dir_path: &str) !-> List<String> {
+    let dir_path = String(dir_path)
+    directory(dir_path) or return
+    return paths_of(native::LoadDirectoryFiles(dir_path), false)
+}
+
+/// Load directory filepaths with extension filtering and subdir scan; some filters available: "*.*", "FILES*", "DIRS*"
+///
+/// The library's `LoadDirectoryFilesEx`: `FilePathList LoadDirectoryFilesEx(const char *basePath, const char *filter, bool scanSubdirs)`.
+/// The paths under `base_path` that `filter` takes, `".png;.jpg"` or `"DIR"`, in its folders
+/// too where `scan_subdirs`.
+#[main_thread]
+pub fn load_directory_files_ex(base_path: &str, filter: &str, scan_subdirs: bool) !-> List<String> {
+    let base_path = String(base_path)
+    let filter = String(filter)
+    directory(base_path) or return
+    return paths_of(native::LoadDirectoryFilesEx(base_path, filter, scan_subdirs), false)
+}
+
+/// `dir_path` is a directory: raylib lists a missing one as an empty one.
+#[main_thread]
+fn directory(dir_path: &cstr) !-> void {
+    if !native::DirectoryExists(dir_path) {
+        return error(RaylibError::NotFound, "{}: no such directory", dir_path as &str)
+    }
+}
+
+// --- Font
+
+// --- GlyphInfo
+
+// --- Image
+
+// --- Material
+
+// --- Mesh
+
+// --- Model
+
+// --- ModelAnimation
+
+// --- Music
+
+// --- Shader
+
+// --- Sound
+
+// --- Texture
+
+// --- Vector2
+
+/// Check if point is within a polygon described by array of vertices
+///
+/// The library's `CheckCollisionPointPoly`: `bool CheckCollisionPointPoly(Vector2 point, const Vector2 *points, int pointCount)`.
+#[main_thread]
+pub fn check_collision_point_poly(point: Vector2, points: &[]Vector2) -> bool {
+    return native::CheckCollisionPointPoly(vector2_to_c(point), points2(points), count(points.len))
+}
+
+/// Check the collision between two lines defined by two points each, returns collision point by reference
+///
+/// The library's `CheckCollisionLines`: `bool CheckCollisionLines(Vector2 startPos1, Vector2 endPos1, Vector2 startPos2, Vector2 endPos2, Vector2 *collisionPoint)`.
+/// Where the two lines cross, or `none` where they do not.
+#[main_thread]
+pub fn check_collision_lines(
+    start_pos1: Vector2,
+    end_pos1: Vector2,
+    start_pos2: Vector2,
+    end_pos2: Vector2
+) -> Vector2? {
+    let mut at = native::Vector2{ x: 0.0, y: 0.0 }
+    if !native::CheckCollisionLines(vector2_to_c(start_pos1), vector2_to_c(end_pos1), vector2_to_c(start_pos2), vector2_to_c(end_pos2), &mut at) {
+        return none
+    }
+    return vector2_from_c(at)
+}
+
+// --- Vector3
+
+// --- VrDeviceInfo
+
+/// VrDeviceInfo, Head-Mounted-Display device parameters
+pub struct VrDeviceInfo {
+    /// Horizontal resolution in pixels
+    pub h_resolution: i32
+    /// Vertical resolution in pixels
+    pub v_resolution: i32
+    /// Horizontal size in meters
+    pub h_screen_size: f32
+    /// Vertical size in meters
+    pub v_screen_size: f32
+    /// Distance between eye and display in meters
+    pub eye_to_screen_distance: f32
+    /// Lens separation distance in meters
+    pub lens_separation_distance: f32
+    /// IPD (distance between pupils) in meters
+    pub interpupillary_distance: f32
+    /// Lens distortion constant parameters
+    pub lens_distortion_values: [4]f32
+    /// Chromatic aberration correction parameters
+    pub chroma_ab_correction: [4]f32
+}
+
+fn vr_device_info_to_c(v: VrDeviceInfo) -> native::VrDeviceInfo {
+    let mut c = native::VrDeviceInfo{
+        hResolution: v.h_resolution,
+        vResolution: v.v_resolution,
+        hScreenSize: v.h_screen_size,
+        vScreenSize: v.v_screen_size,
+        eyeToScreenDistance: v.eye_to_screen_distance,
+        lensSeparationDistance: v.lens_separation_distance,
+        interpupillaryDistance: v.interpupillary_distance,
+    }
+    for i in 0..4 {
+        c.lensDistortionValues[i] = v.lens_distortion_values[i]
+        c.chromaAbCorrection[i] = v.chroma_ab_correction[i]
+    }
+    return c
+}
+
+/// VrStereoConfig, VR stereo rendering configuration for simulator
+pub struct VrStereoConfig {
+    /// VR projection matrices (per eye)
+    pub projection: [2]Matrix
+    /// VR view offset matrices (per eye)
+    pub view_offset: [2]Matrix
+    /// VR left lens center
+    pub left_lens_center: [2]f32
+    /// VR right lens center
+    pub right_lens_center: [2]f32
+    /// VR left screen center
+    pub left_screen_center: [2]f32
+    /// VR right screen center
+    pub right_screen_center: [2]f32
+    /// VR distortion scale
+    pub scale: [2]f32
+    /// VR distortion scale in
+    pub scale_in: [2]f32
+}
+
+fn vr_stereo_config_to_c(v: VrStereoConfig) -> native::VrStereoConfig {
+    let mut c = native::VrStereoConfig{}
+    for i in 0..2 {
+        c.projection[i] = matrix_to_c(v.projection[i])
+        c.viewOffset[i] = matrix_to_c(v.view_offset[i])
+        c.leftLensCenter[i] = v.left_lens_center[i]
+        c.rightLensCenter[i] = v.right_lens_center[i]
+        c.leftScreenCenter[i] = v.left_screen_center[i]
+        c.rightScreenCenter[i] = v.right_screen_center[i]
+        c.scale[i] = v.scale[i]
+        c.scaleIn[i] = v.scale_in[i]
+    }
+    return c
+}
+
+fn vr_stereo_config_from_c(c: native::VrStereoConfig) -> VrStereoConfig {
+    let mut v = VrStereoConfig{}
+    for i in 0..2 {
+        v.projection[i] = matrix_from_c(c.projection[i])
+        v.view_offset[i] = matrix_from_c(c.viewOffset[i])
+        v.left_lens_center[i] = c.leftLensCenter[i]
+        v.right_lens_center[i] = c.rightLensCenter[i]
+        v.left_screen_center[i] = c.leftScreenCenter[i]
+        v.right_screen_center[i] = c.rightScreenCenter[i]
+        v.scale[i] = c.scale[i]
+        v.scale_in[i] = c.scaleIn[i]
+    }
+    return v
+}
+
+/// Load VR stereo config for VR simulator device parameters
+///
+/// The library's `LoadVrStereoConfig`: `VrStereoConfig LoadVrStereoConfig(VrDeviceInfo device)`.
+#[main_thread]
+pub fn load_vr_stereo_config(device: VrDeviceInfo) -> VrStereoConfig {
+    return vr_stereo_config_from_c(native::LoadVrStereoConfig(vr_device_info_to_c(device)))
+}
+
+// --- VrStereoConfig
+
+/// Unload VR stereo config
+///
+/// The library's `UnloadVrStereoConfig`: `void UnloadVrStereoConfig(VrStereoConfig config)`.
+#[main_thread]
+pub fn unload_vr_stereo_config(config: VrStereoConfig) {
+    native::UnloadVrStereoConfig(vr_stereo_config_to_c(config))
+}
+
+// --- Wave
+
+// --- callbacks
+
+// --- pointers
+
+/// Load random values sequence, no values repeated
+///
+/// The library's `LoadRandomSequence`: `int *LoadRandomSequence(unsigned int count, int min, int max)`.
+/// The library's `UnloadRandomSequence`: `void UnloadRandomSequence(int *sequence)`.
+/// `count` different values from `min` to `max`, or none at all where the range holds fewer.
+#[main_thread]
+pub fn load_random_sequence(count: u32, min: i32, max: i32) -> List<i32> {
+    // `abs(max - min) + 1` in `int`, as `GetRandomValue`.
+    let span = max as i64 - min as i64
+    if span > 2147483646 || span < -2147483646 {
+        panic!("raylib draws a random sequence from a range narrower than an i32's")
+    }
+    let mut out = List<i32>()
+    let p = native::LoadRandomSequence(count, min, max)
+    if p == null {
+        return out
+    }
+    unsafe {
+        for v in p[0..count as usize] {
+            out.push(v)
+        }
+    }
+    native::UnloadRandomSequence(p)
+    return out
+}
+
+/// Load file data as byte array (read)
+///
+/// The library's `LoadFileData`: `unsigned char *LoadFileData(const char *fileName, int *dataSize)`.
+/// The library's `UnloadFileData`: `void UnloadFileData(unsigned char *data)`.
+/// The file's bytes, empty where it cannot be read.
+#[main_thread]
+pub fn load_file_data(file_name: &str) !-> List<u8> {
+    let file_name = String(file_name)
+    existing(file_name) or return
+    let mut size: i32 = 0
+    let p = native::LoadFileData(file_name, &mut size)
+    // raylib gives none for an empty file as for one it cannot read.
+    if p == null && native::GetFileLength(file_name) != 0 {
+        return error(RaylibError::Unreadable, "{}: could not read it", file_name.as_str())
+    }
+    return bytes_of(p, size)
+}
+
+/// Save data to file from byte array (write), returns true on success
+///
+/// The library's `SaveFileData`: `bool SaveFileData(const char *fileName, void *data, int dataSize)`.
+#[main_thread]
+pub fn save_file_data(file_name: &str, data: &[]u8) !-> void {
+    let file_name = String(file_name)
+    let bytes = unsafe {
+        data.ptr as ^mut void
+    }
+    written(native::SaveFileData(file_name, bytes, count(data.len)), file_name) or return
+}
+
+/// Export data to code (.h), returns true on success
+///
+/// The library's `ExportDataAsCode`: `bool ExportDataAsCode(const unsigned char *data, int dataSize, const char *fileName)`.
+/// A panic for no data, whose last byte raylib writes apart, reading `data[-1]`.
+#[main_thread]
+pub fn export_data_as_code(data: &[]u8, file_name: &str) !-> void {
+    let file_name = String(file_name)
+    if data.len == 0 {
+        panic!("raylib writes one byte of data as code at least")
+    }
+    written(native::ExportDataAsCode(data.ptr, count(data.len), file_name), file_name) or return
+}
+
+/// Load text data from file (read), returns a '\0' terminated string
+///
+/// The library's `LoadFileText`: `char *LoadFileText(const char *fileName)`.
+/// The library's `UnloadFileText`: `void UnloadFileText(char *text)`.
+/// The file's text, a byte that is not UTF-8 read as `?`: an error where it is not there or
+/// cannot be read.
+#[main_thread]
+pub fn load_file_text(file_name: &str) !-> String {
+    let file_name = String(file_name)
+    existing(file_name) or return
+    let p = native::LoadFileText(file_name)
+    if p == null && native::GetFileLength(file_name) != 0 {
+        return error(RaylibError::Unreadable, "{}: could not read it", file_name.as_str())
+    }
+    let text = copied_chars(p)
+    if p != null {
+        native::UnloadFileText(p)
+    }
+    return text
+}
+
+/// Compress data (DEFLATE algorithm), memory must be MemFree()
+///
+/// The library's `CompressData`: `unsigned char *CompressData(const unsigned char *data, int dataSize, int *compDataSize)`.
+/// `data` compressed with DEFLATE.
+#[main_thread]
+pub fn compress_data(data: &[]u8) -> List<u8> {
+    let mut size: i32 = 0
+    let p = native::CompressData(data.ptr, count(data.len), &mut size)
+    return bytes_of(p, size)
+}
+
+/// Decompress data (DEFLATE algorithm), memory must be MemFree()
+///
+/// The library's `DecompressData`: `unsigned char *DecompressData(const unsigned char *compData, int compDataSize, int *dataSize)`.
+/// `data` decompressed from DEFLATE: an error where it is not DEFLATE.
+#[main_thread]
+pub fn decompress_data(comp_data: &[]u8) !-> List<u8> {
+    let mut size: i32 = 0
+    let p = native::DecompressData(comp_data.ptr, count(comp_data.len), &mut size)
+    if p == null {
+        return error(RaylibError::Unreadable, "the data is not DEFLATE data raylib reads")
+    }
+    return bytes_of(p, size)
+}
+
+/// Encode data to Base64 string (includes NULL terminator), memory must be MemFree()
+///
+/// The library's `EncodeDataBase64`: `char *EncodeDataBase64(const unsigned char *data, int dataSize, int *outputSize)`.
+#[main_thread]
+pub fn encode_data_base64(data: &[]u8) -> String {
+    let mut size: i32 = 0
+    let p = native::EncodeDataBase64(data.ptr, count(data.len), &mut size)
+    let text = copied_chars(p)
+    if p != null {
+        unsafe {
+            native::MemFree(p as ^mut void)
+        }
+    }
+    return text
+}
+
+/// Decode Base64 string (expected NULL terminated), memory must be MemFree()
+///
+/// The library's `DecodeDataBase64`: `unsigned char *DecodeDataBase64(const char *text, int *outputSize)`.
+/// An error where `text` is not Base64.
+#[main_thread]
+pub fn decode_data_base64(text: &str) !-> List<u8> {
+    let text = String(text)
+    let mut size: i32 = 0
+    let p = native::DecodeDataBase64(text, &mut size)
+    if p == null && text.as_str().byte_len != 0 {
+        return error(RaylibError::Unreadable, "the text is not Base64 raylib reads")
+    }
+    return bytes_of(p, size)
+}
+
+/// Compute CRC32 hash code
+///
+/// The library's `ComputeCRC32`: `unsigned int ComputeCRC32(unsigned char *data, int dataSize)`.
+#[main_thread]
+pub fn compute_crc32(data: &[]u8) -> u32 {
+    let bytes = unsafe {
+        data.ptr as ^mut u8
+    }
+    return native::ComputeCRC32(bytes, count(data.len))
+}
+
+/// Compute MD5 hash code, returns static int[4] (16 bytes)
+///
+/// The library's `ComputeMD5`: `unsigned int *ComputeMD5(unsigned char *data, int dataSize)`.
+/// The MD5 of `data`, in the four words raylib gives.
+#[main_thread]
+pub fn compute_md5(data: &[]u8) -> [4]u32 {
+    let bytes = unsafe {
+        data.ptr as ^mut u8
+    }
+    let h = native::ComputeMD5(bytes, count(data.len))
+    unsafe {
+        return [h[0], h[1], h[2], h[3]]
+    }
+}
+
+/// Compute SHA1 hash code, returns static int[5] (20 bytes)
+///
+/// The library's `ComputeSHA1`: `unsigned int *ComputeSHA1(unsigned char *data, int dataSize)`.
+/// The SHA-1 of `data`, in the five words raylib gives.
+#[main_thread]
+pub fn compute_sha1(data: &[]u8) -> [5]u32 {
+    let bytes = unsafe {
+        data.ptr as ^mut u8
+    }
+    let h = native::ComputeSHA1(bytes, count(data.len))
+    unsafe {
+        return [h[0], h[1], h[2], h[3], h[4]]
+    }
+}
+
+/// Compute SHA256 hash code, returns static int[8] (32 bytes)
+///
+/// The library's `ComputeSHA256`: `unsigned int *ComputeSHA256(unsigned char *data, int dataSize)`.
+/// The SHA-256 of `data`, in the eight words raylib gives.
+#[main_thread]
+pub fn compute_sha256(data: &[]u8) -> [8]u32 {
+    let bytes = unsafe {
+        data.ptr as ^mut u8
+    }
+    let h = native::ComputeSHA256(bytes, count(data.len))
+    unsafe {
+        return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]]
+    }
+}
+
+/// Get Color from a source pixel pointer of certain format
+///
+/// The library's `GetPixelColor`: `Color GetPixelColor(void *srcPtr, int format)`.
+/// The colour of the first pixel of `src`, in `format`, uncompressed.
+#[main_thread]
+pub fn get_pixel_color(src: &[]u8, format: PixelFormat) -> Color {
+    format_at(format as i32, true)
+    pixel_bytes(src.len, 1, 1, format as i32)
+    let bytes = unsafe {
+        src.ptr as ^mut void
+    }
+    return color_from_c(native::GetPixelColor(bytes, format as i32))
+}
+
+/// Set color formatted into destination pixel pointer
+///
+/// The library's `SetPixelColor`: `void SetPixelColor(void *dstPtr, Color color, int format)`.
+/// Write `color` as the first pixel of `dst`, in `format`, uncompressed.
+#[main_thread]
+pub fn set_pixel_color(dst: &mut []u8, color: Color, format: PixelFormat) {
+    format_at(format as i32, true)
+    pixel_bytes(dst.len, 1, 1, format as i32)
+    let bytes = unsafe {
+        dst.ptr as ^mut void
+    }
+    native::SetPixelColor(bytes, color_to_c(color), format as i32)
+}
+
+// --- text
+
+/// Get pointer to extension for a filename string (includes dot: '.png')
+///
+/// The library's `GetFileExtension`: `const char *GetFileExtension(const char *fileName)`.
+#[main_thread]
+pub fn get_file_extension(file_name: &str) -> String {
+    let file_name = String(file_name)
+    return copied(native::GetFileExtension(file_name))
+}
+
+/// Get pointer to filename for a path string
+///
+/// The library's `GetFileName`: `const char *GetFileName(const char *filePath)`.
+#[main_thread]
+pub fn get_file_name(file_path: &str) -> String {
+    let file_path = String(file_path)
+    return copied(native::GetFileName(file_path))
+}
+
+/// Get filename string without extension (uses static string)
+///
+/// The library's `GetFileNameWithoutExt`: `const char *GetFileNameWithoutExt(const char *filePath)`.
+#[main_thread]
+pub fn get_file_name_without_ext(file_path: &str) -> String {
+    let file_path = String(file_path)
+    return copied(native::GetFileNameWithoutExt(file_path))
+}
+
+/// Get full path for a given fileName with path (uses static string)
+///
+/// The library's `GetDirectoryPath`: `const char *GetDirectoryPath(const char *filePath)`.
+#[main_thread]
+pub fn get_directory_path(file_path: &str) -> String {
+    let file_path = String(file_path)
+    short_path(file_path)
+    return copied(native::GetDirectoryPath(file_path))
+}
+
+/// Get previous directory path for a given path (uses static string)
+///
+/// The library's `GetPrevDirectoryPath`: `const char *GetPrevDirectoryPath(const char *dirPath)`.
+#[main_thread]
+pub fn get_prev_directory_path(dir_path: &str) -> String {
+    let dir_path = String(dir_path)
+    short_path(dir_path)
+    return copied(native::GetPrevDirectoryPath(dir_path))
+}
+
+/// Get current working directory (uses static string)
+///
+/// The library's `GetWorkingDirectory`: `const char *GetWorkingDirectory(void)`.
+#[main_thread]
+pub fn get_working_directory() -> String {
+    return copied(native::GetWorkingDirectory())
+}
+
+/// Get the directory of the running application (uses static string)
+///
+/// The library's `GetApplicationDirectory`: `const char *GetApplicationDirectory(void)`.
+#[main_thread]
+pub fn get_application_directory() -> String {
+    return copied(native::GetApplicationDirectory())
+}
+
+/// Get name of a QWERTY key on the current keyboard layout (eg returns string 'q' for KEY_A on an AZERTY keyboard)
+///
+/// The library's `GetKeyName`: `const char *GetKeyName(int key)`.
+#[main_thread]
+pub fn get_key_name(key: KeyboardKey) -> String {
+    window()
+    return copied(native::GetKeyName(key as i32))
+}

@@ -1,0 +1,357 @@
+/// A shader program on the GPU, freed when it goes out of scope (`UnloadShader`). The
+/// default shader is never freed: the library keeps it.
+///
+/// One that outlives the window it was made in is not freed: the context that held it is gone.
+pub struct Shader {
+    pub(module) m: native::Shader
+    /// The window it was made in (`gpu_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl Shader {
+    pub fn id(&self) -> u32 {
+        return m.id
+    }
+
+    /// Load shader from files and bind default locations
+    ///
+    /// The library's `LoadShader`: `Shader LoadShader(const char *vsFileName, const char *fsFileName)`.
+    /// A shader from a vertex and a fragment stage's files. `load_vertex` and `load_fragment`
+    /// load one of them, with raylib's own for the other. An error where a file is not there,
+    /// the shader does not compile, or no window is open: raylib's own gives its default
+    /// shader then, which draws as if nothing were wrong.
+    #[main_thread]
+    pub fn load(vs_file_name: &str, fs_file_name: &str) !-> Shader {
+        let vs_file_name = String(vs_file_name)
+        let fs_file_name = String(fs_file_name)
+        gpu_open("a shader") or return
+        existing(vs_file_name) or return
+        existing(fs_file_name) or return
+        return compiled(native::LoadShader(vs_file_name, fs_file_name))
+    }
+
+    /// Load shader from files and bind default locations
+    ///
+    /// The library's `LoadShader`: `Shader LoadShader(const char *vsFileName, const char *fsFileName)`.
+    /// A shader from a vertex stage's file and raylib's own fragment stage, C's
+    /// `LoadShader(vsFileName, NULL)`, as `load`.
+    #[main_thread]
+    pub fn load_vertex(vs_file_name: &str) !-> Shader {
+        let vs_file_name = String(vs_file_name)
+        gpu_open("a shader") or return
+        existing(vs_file_name) or return
+        return compiled(native::LoadShader(vs_file_name, null))
+    }
+
+    /// Load shader from files and bind default locations
+    ///
+    /// The library's `LoadShader`: `Shader LoadShader(const char *vsFileName, const char *fsFileName)`.
+    /// A shader from raylib's own vertex stage and a fragment stage's file, C's
+    /// `LoadShader(NULL, fsFileName)`: the usual post-processing shader, as `load`.
+    #[main_thread]
+    pub fn load_fragment(fs_file_name: &str) !-> Shader {
+        let fs_file_name = String(fs_file_name)
+        gpu_open("a shader") or return
+        existing(fs_file_name) or return
+        return compiled(native::LoadShader(null, fs_file_name))
+    }
+
+    /// Load shader from code strings and bind default locations
+    ///
+    /// The library's `LoadShaderFromMemory`: `Shader LoadShaderFromMemory(const char *vsCode, const char *fsCode)`.
+    /// A shader from a vertex and a fragment stage's code: an error where it does not compile,
+    /// or no window is open. `load_vertex_from_memory` and `load_fragment_from_memory` load one
+    /// of them, with raylib's own for the other.
+    #[main_thread]
+    pub fn load_from_memory(vs_code: &str, fs_code: &str) !-> Shader {
+        let vs_code = String(vs_code)
+        let fs_code = String(fs_code)
+        gpu_open("a shader") or return
+        return compiled(native::LoadShaderFromMemory(vs_code, fs_code))
+    }
+
+    /// Load shader from code strings and bind default locations
+    ///
+    /// The library's `LoadShaderFromMemory`: `Shader LoadShaderFromMemory(const char *vsCode, const char *fsCode)`.
+    /// A shader from a vertex stage's code and raylib's own fragment stage, C's
+    /// `LoadShaderFromMemory(vsCode, NULL)`, as `load_from_memory`.
+    #[main_thread]
+    pub fn load_vertex_from_memory(vs_code: &str) !-> Shader {
+        let vs_code = String(vs_code)
+        gpu_open("a shader") or return
+        return compiled(native::LoadShaderFromMemory(vs_code, null))
+    }
+
+    /// Load shader from code strings and bind default locations
+    ///
+    /// The library's `LoadShaderFromMemory`: `Shader LoadShaderFromMemory(const char *vsCode, const char *fsCode)`.
+    /// A shader from raylib's own vertex stage and a fragment stage's code, C's
+    /// `LoadShaderFromMemory(NULL, fsCode)`, as `load_from_memory`.
+    #[main_thread]
+    pub fn load_fragment_from_memory(fs_code: &str) !-> Shader {
+        let fs_code = String(fs_code)
+        gpu_open("a shader") or return
+        return compiled(native::LoadShaderFromMemory(null, fs_code))
+    }
+    /// Check if a shader is valid (loaded on GPU)
+    ///
+    /// The library's `IsShaderValid`: `bool IsShaderValid(Shader shader)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsShaderValid(m)
+    }
+
+    /// Where the shader takes one of the values raylib sets on every draw, `.MATRIX_MVP`,
+    /// `.MAP_ALBEDO` and the rest, from its own names when it loaded: `none` for one it does
+    /// not take.
+    pub fn location(&self, index: ShaderLocationIndex) -> UniformLocation? {
+        let loc = unsafe {
+            m.locs[index as usize]
+        }
+        return uniform_of(m.id, loc)
+    }
+
+    /// Have raylib set one of its values in a uniform of another name, raylib's
+    /// `shader.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader, "viewPos")`, a location of
+    /// this shader's. A model given the shader before keeps the locations it had then.
+    #[main_thread]
+    pub fn set_location(&mut self, index: ShaderLocationIndex, location: UniformLocation) {
+        self.set_location_at(index as usize, location)
+    }
+
+    /// raylib's `Shader.locs[i]`, for any of its `RL_MAX_SHADER_LOCATIONS`, 32, the
+    /// `ShaderLocationIndex` names and the two past them: as `location`, by number. A panic
+    /// from 32 on.
+    pub fn location_at(&self, i: usize) -> UniformLocation? {
+        location_index(i)
+        let loc = unsafe {
+            m.locs[i]
+        }
+        return uniform_of(m.id, loc)
+    }
+
+    /// raylib's `shader.locs[i] = location`, as `set_location`, by number, from 0 to 31.
+    #[main_thread]
+    pub fn set_location_at(&mut self, i: usize, location: UniformLocation) {
+        location_index(i)
+        // The default shader's table is raylib's own, which every default draw reads.
+        if m.id == shim::dzrl_default_shader_id() {
+            panic!("the default shader's locations are raylib's")
+        }
+        self.own_location(location)
+        unsafe {
+            m.locs[i] = location.m_loc
+        }
+    }
+
+    /// Get shader uniform location
+    ///
+    /// The library's `GetShaderLocation`: `int GetShaderLocation(Shader shader, const char *uniformName)`.
+    /// Where the shader takes the uniform `uniform_name`, `none` where it has none of that name,
+    /// or the shader's compiler left it out for being unused.
+    #[main_thread]
+    pub fn location_of(&self, uniform_name: &str) -> UniformLocation? {
+        let uniform_name = String(uniform_name)
+        window()
+        return uniform_of(m.id, native::GetShaderLocation(m, uniform_name))
+    }
+
+    /// Get shader attribute location
+    ///
+    /// The library's `GetShaderLocationAttrib`: `int GetShaderLocationAttrib(Shader shader, const char *attribName)`.
+    /// Where the shader takes the vertex attribute `attrib_name`, `none` where it has none.
+    #[main_thread]
+    pub fn attrib_location_of(&self, attrib_name: &str) -> AttribLocation? {
+        let attrib_name = String(attrib_name)
+        window()
+        let loc = native::GetShaderLocationAttrib(m, attrib_name)
+        if loc < 0 {
+            return none
+        }
+        return AttribLocation(m.id, loc)
+    }
+
+    /// Set shader uniform value (matrix 4x4)
+    ///
+    /// The library's `SetShaderValueMatrix`: `void SetShaderValueMatrix(Shader shader, int locIndex, Matrix mat)`.
+    #[main_thread]
+    pub fn set_value_matrix(&self, location: UniformLocation, mat: Matrix) {
+        window()
+        self.own_location(location)
+        native::SetShaderValueMatrix(m, location.m_loc, matrix_to_c(mat))
+    }
+
+    /// Set shader uniform value and bind the texture (sampler2d)
+    ///
+    /// The library's `SetShaderValueTexture`: `void SetShaderValueTexture(Shader shader, int locIndex, Texture texture)`.
+    #[main_thread]
+    pub fn set_value_texture(&self, location: UniformLocation, texture: &Texture) {
+        window()
+        self.own_location(location)
+        native::SetShaderValueTexture(m, location.m_loc, texture.m)
+    }
+
+    /// Set shader uniform value
+    ///
+    /// The library's `SetShaderValue`: `void SetShaderValue(Shader shader, int locIndex, const void *value, int uniformType)`.
+    /// Set a uniform of floats, `.FLOAT` to `.VEC4`: as many of them
+    /// as `values` holds, an array uniform where it holds more than one.
+    #[main_thread]
+    pub fn set_value(
+        &self,
+        location: UniformLocation,
+        values: &[]f32,
+        uniform_type: ShaderUniformDataType
+    ) {
+        window()
+        self.own_location(location)
+        let n = uniform_count(values.len, uniform_type as i32, 0)
+        let bytes = unsafe {
+            values.ptr as ^void
+        }
+        native::SetShaderValueV(m, location.m_loc, bytes, uniform_type as i32, n)
+    }
+
+    /// Set shader uniform value vector
+    ///
+    /// The library's `SetShaderValueV`: `void SetShaderValueV(Shader shader, int locIndex, const void *value, int uniformType, int count)`.
+    /// Set a uniform of integers, `.INT` to `.IVEC4`, or a
+    /// `.SAMPLER2D`: as many as `values` holds, as `set_value`.
+    #[main_thread]
+    pub fn set_value_i32(
+        &self,
+        location: UniformLocation,
+        values: &[]i32,
+        uniform_type: ShaderUniformDataType
+    ) {
+        window()
+        self.own_location(location)
+        let n = uniform_count(values.len, uniform_type as i32, 4)
+        let bytes = unsafe {
+            values.ptr as ^void
+        }
+        native::SetShaderValueV(m, location.m_loc, bytes, uniform_type as i32, n)
+    }
+
+    /// A location of this shader's: OpenGL numbers each program's uniforms its own way, so
+    /// another's would set a uniform this one has under another number, or none.
+    fn own_location(&self, location: UniformLocation) {
+        if location.m_shader != m.id {
+            panic!("the location is shader {}'s, not this one's, {}", location.m_shader, m.id)
+        }
+    }
+}
+
+/// Where a shader takes a uniform, `shader.location_of("lightDir")`, or one of the values
+/// raylib sets on every draw, `shader.location(.MATRIX_MVP)`: the shader's, which its
+/// `set_value` and the rest take, and no other's.
+pub struct UniformLocation {
+    pub(module) m_shader: u32 = 0
+    pub(module) m_loc:    i32 = -1
+
+    pub(module) UniformLocation(shader: u32, loc: i32) {
+        m_shader = shader
+        m_loc = loc
+    }
+
+    /// OpenGL's number for it, in its shader.
+    pub fn value(&self) -> i32 {
+        return m_loc
+    }
+
+    /// The program id of the shader it is in.
+    pub fn shader_id(&self) -> u32 {
+        return m_shader
+    }
+}
+
+/// Where a shader takes a vertex attribute, `shader.attrib_location_of("vertexHeight")`.
+pub struct AttribLocation {
+    pub(module) m_shader: u32 = 0
+    pub(module) m_loc:    i32 = -1
+
+    pub(module) AttribLocation(shader: u32, loc: i32) {
+        m_shader = shader
+        m_loc = loc
+    }
+
+    /// OpenGL's number for it, in its shader, which rlgl's vertex attribute functions take.
+    pub fn value(&self) -> u32 {
+        return m_loc as u32
+    }
+
+    /// The program id of the shader it is in.
+    pub fn shader_id(&self) -> u32 {
+        return m_shader
+    }
+}
+
+/// Shader `shader`'s vertex attribute location `loc`, `none` for raylib's -1, one it does
+/// not take.
+pub fn attrib_of(shader: u32, loc: i32) -> AttribLocation? {
+    if loc < 0 {
+        return none
+    }
+    return AttribLocation(shader, loc)
+}
+
+/// Shader `shader`'s location `loc`, `none` for raylib's -1, a uniform it does not take.
+pub fn uniform_of(shader: u32, loc: i32) -> UniformLocation? {
+    if loc < 0 {
+        return none
+    }
+    return UniformLocation(shader, loc)
+}
+
+/// The location table of the shader `begin_shader_mode` gave rlgl, which reads it on every draw until
+/// another is set: a shader dropped while it is drawn with ends shader mode first, where
+/// raylib's `UnloadShader` would leave rlgl reading what it frees.
+pub static SHADER_IN_USE: ^mut i32 = null
+
+impl Drop for Shader {
+    /// Unload shader from GPU memory (VRAM)
+    ///
+    /// The library's `UnloadShader`: `void UnloadShader(Shader shader)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if gpu_alive(generation) {
+            if m.locs != null && m.locs == SHADER_IN_USE {
+                native::EndShaderMode()
+                SHADER_IN_USE = null
+            }
+            native::UnloadShader(m)
+        }
+    }
+}
+
+/// The shader raylib made, or an error where it gave its default one, as it does for one that
+/// does not compile.
+#[main_thread]
+fn compiled(m: native::Shader) !-> Shader {
+    if m.id == 0 || m.id == shim::dzrl_default_shader_id() {
+        return error(RaylibError::Unreadable, "the shader did not compile: raylib's log says why")
+    }
+    return Shader{ m: m, generation: gpu_generation() }
+}
+
+/// raylib's location table is `RL_MAX_SHADER_LOCATIONS` long, 32.
+fn location_index(i: usize) {
+    if i >= 32 {
+        panic!("a shader has 32 locations, 0 to 31")
+    }
+}
+
+/// How many uniforms of `uniform_type`, from `base` to `base + 3` numbers each (a sampler one),
+/// `n` numbers make: raylib reads as many as the type and count say, from a pointer.
+pub fn uniform_count(n: usize, uniform_type: i32, base: i32) -> i32 {
+    let mut each = uniform_type - base + 1
+    if base == 4 && uniform_type == 12 {
+        each = 1
+    } else if uniform_type < base || uniform_type > base + 3 {
+        panic!("this uniform type takes other numbers")
+    }
+    if n == 0 || n % each as usize != 0 {
+        panic!("the values are whole uniforms of the type")
+    }
+    return count(n / each as usize)
+}

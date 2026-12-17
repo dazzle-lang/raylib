@@ -1,0 +1,131 @@
+// A 3D scene seen through a camera that orbits it, and a cube picked with the mouse: a ray
+// from the cursor into the scene, tested against each cube's box. Space stops the camera
+// to aim; the nearest cube the ray meets is lit and named.
+//
+//   dz run examples/camera_3d
+//   dz run examples/camera_3d -- --frames 120
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+const GRID: i32 = 5
+
+const SPACING: f32 = 2.5
+
+const SIDE: f32 = 1.2
+
+/// The middle of the cube in column `col` and row `row` of the grid on the floor.
+fn cube_at(col: i32, row: i32) -> rl::Vector3 {
+    let offset = (GRID - 1) as f32 * SPACING / 2.0
+    return rl::Vector3{ x: col as f32 * SPACING - offset, y: SIDE / 2.0, z: row as f32 * SPACING - offset }
+}
+
+fn box_of(center: rl::Vector3) -> rl::BoundingBox {
+    let half = rl::Vector3{ x: SIDE / 2.0, y: SIDE / 2.0, z: SIDE / 2.0 }
+    return rl::BoundingBox{ min: center - half, max: center + half }
+}
+
+/// The cube the mouse is over, the nearest of those the ray meets, as its column and row.
+#[main_thread]
+fn picked(camera: rl::Camera3D) -> (i32, i32)? {
+    let ray = rl::get_screen_to_world_ray(rl::get_mouse_position(), camera)
+    let mut best: (i32, i32)? = none
+    let mut nearest: f32 = 1.0e30
+    for col in 0..GRID {
+        for row in 0..GRID {
+            let hit = rl::get_ray_collision_box(ray, box_of(cube_at(col, row)))
+            if hit.hit && hit.distance < nearest {
+                nearest = hit.distance
+                best = (col, row)
+            }
+        }
+    }
+    return best
+}
+
+/// The cubes, the picked one lit, and the floor's grid: drawn in whatever 3D mode it is given,
+/// as a function that draws in any of raylib's frames and modes takes it.
+#[main_thread]
+fn draw_world<view D: rl::Draw>(m: &D, picked_col: i32, picked_row: i32) {
+    for col in 0..GRID {
+        for row in 0..GRID {
+            let center = cube_at(col, row)
+            let lit = col == picked_col && row == picked_row
+            m.draw_cube(center, SIDE, SIDE, SIDE, if lit {
+                .RED
+            } else {
+                .GRAY
+            })
+            m.draw_cube_wires(center, SIDE, SIDE, SIDE, .DARKGRAY)
+            if lit {
+                m.draw_bounding_box(box_of(center), .LIME)
+            }
+        }
+    }
+    m.draw_grid(16, 1.0)
+}
+
+fn main() {
+    let limit = frames_to_run()
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: a 3D camera and picking") or { e ->
+        eprintln!("{}", e.message)
+        return
+    }
+    window.set_target_fps(60)
+
+    let mut camera = rl::Camera3D{
+        position: rl::Vector3{ x: 10.0, y: 9.0, z: 10.0 },
+        target: rl::Vector3::zero(),
+        up: rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+        fovy: 45.0,
+        projection: .PERSPECTIVE,
+    }
+    let mut orbiting = true
+
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        if rl::is_key_pressed(.SPACE) {
+            orbiting = !orbiting
+        }
+        if orbiting {
+            camera.yaw(0.4 * window.frame_time(), true)
+        }
+        let over = picked(camera)
+        let (picked_col, picked_row) = over or (-1, -1)
+
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        {
+            // 3D until `m` goes out of scope, at the end of this block.
+            let m = d.begin_mode_3d(camera)
+            draw_world(&m, picked_col, picked_row)
+        }
+
+        // A label over the picked cube, where its top is on the screen.
+        if over != none {
+            let top = cube_at(picked_col, picked_row) + rl::Vector3{ x: 0.0, y: SIDE, z: 0.0 }
+            let at = rl::get_world_to_screen(top, camera)
+            let label = format!("cube {}, {}", picked_col, picked_row)
+            let width = rl::measure_text(label, 20)
+            d.draw_text(label, at.x as i32 - width / 2, at.y as i32 - 20, 20, .MAROON)
+        }
+        let help = if orbiting {
+            "Space stops the camera"
+        } else {
+            "Space sets the camera orbiting again"
+        }
+        d.draw_text(help, 10, 10, 20, .DARKGRAY)
+        d.draw_fps(10, 420)
+        frame += 1
+    }
+}

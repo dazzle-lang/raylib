@@ -1,0 +1,119 @@
+// What a load, a save or a file call that fails gives: an error whose code says why, where
+// raylib gives an empty value, its default, or a copy left behind. `dz test`, with no window.
+
+/// A file beside the test's own executable, in the build, wherever `dz test` is run from.
+#[main_thread]
+fn beside(name: &str) -> String {
+    return format!("{}{}", get_application_directory(), name)
+}
+
+#[main_thread]
+fn image_error(file: &str) -> u32 {
+    let _image = Image::load(file) or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[test]
+fn an_image_that_is_not_there_or_not_an_image_is_an_error() {
+    assert(image_error(beside("no such image.png").as_str()) == RaylibError::NotFound as u32)
+    let junk = beside("dz_rl_junk.png")
+    save_file_text(junk.as_str(), "not a png") or panic!("not written")
+    assert(image_error(junk.as_str()) == RaylibError::Unreadable as u32)
+    let pixels: [4]Color = [.RED, .GREEN, .BLUE, .WHITE]
+    let good = beside("dz_rl_good.png")
+    Image::from_colors(&pixels, 2, 2).export(good.as_str()) or panic!("not exported")
+    let back = Image::load(good.as_str()) or panic!("not read back")
+    assert(back.width() == 2 && back.get_color(1, 1) == Color::WHITE)
+}
+
+#[main_thread]
+fn texture_error(file: &str) -> u32 {
+    let _texture = Texture::load(file) or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[main_thread]
+fn shader_error() -> u32 {
+    let _shader = Shader::load_fragment_from_memory("void main() {}") or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[main_thread]
+fn model_error(file: &str) -> u32 {
+    let _model = Model::load(file) or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[test]
+fn what_goes_to_the_gpu_needs_a_window() {
+    let no_window = RaylibError::NoWindow as u32
+    assert(texture_error(beside("dz_rl_good.png").as_str()) == no_window)
+    assert(shader_error() == no_window)
+    assert(model_error(beside("model.glb").as_str()) == no_window)
+}
+
+#[main_thread]
+fn sound_error(file: &str) -> u32 {
+    let _sound = Sound::load(file) or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[main_thread]
+fn wave_error(file: &str) -> u32 {
+    let _wave = Wave::load(file) or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[test]
+fn a_sound_needs_the_audio_device_and_a_wave_a_sound_file() {
+    assert(sound_error(beside("a.wav").as_str()) == RaylibError::NoAudioDevice as u32)
+    assert(wave_error(beside("no such sound.wav").as_str()) == RaylibError::NotFound as u32)
+    let junk = beside("dz_rl_junk.wav")
+    save_file_text(junk.as_str(), "not a wave") or panic!("not written")
+    assert(wave_error(junk.as_str()) == RaylibError::Unreadable as u32)
+}
+
+#[main_thread]
+fn data_error(file: &str) -> u32 {
+    let _data = load_file_data(file) or { e ->
+        return e.code
+    }
+    return 0
+}
+
+#[test]
+fn a_file_is_copied_and_moved_whole() {
+    let src = beside("dz_rl_src.txt")
+    let copy = beside("dz_rl_copies/copy.txt")
+    let moved = beside("dz_rl_moved.txt")
+    save_file_text(src.as_str(), "hello") or panic!("not written")
+    // raylib's own `FileCopy` gives 1 for this, and `FileMove` takes it for a failure.
+    file_copy(src.as_str(), copy.as_str()) or panic!("not copied")
+    let text = load_file_text(copy.as_str()) or panic!("not read back")
+    assert(text.as_str() == "hello")
+    file_move(copy.as_str(), moved.as_str()) or panic!("not moved")
+    assert(!file_exists(copy.as_str()) && file_exists(moved.as_str()))
+    // An empty file is copied too, where raylib's copies none.
+    let empty = beside("dz_rl_empty.txt")
+    let empty_copy = beside("dz_rl_empty_copy.txt")
+    save_file_data(empty.as_str(), List<u8>().as_slice()) or panic!("not written")
+    file_copy(empty.as_str(), empty_copy.as_str()) or panic!("not copied")
+    assert(file_exists(empty_copy.as_str()) && get_file_length(empty_copy.as_str()) == 0)
+    assert(data_error(beside("no such file.bin").as_str()) == RaylibError::NotFound as u32)
+    file_remove(moved.as_str()) or panic!("not removed")
+    file_remove(empty.as_str()) or panic!("not removed")
+    file_remove(empty_copy.as_str()) or panic!("not removed")
+    assert(!file_exists(moved.as_str()))
+}

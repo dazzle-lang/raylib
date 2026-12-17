@@ -1,0 +1,321 @@
+// Automation events: raylib records the input of each frame into a list, to play back later.
+// It keeps a pointer to the list it records into, so that list is the binding's while raylib
+// may write it. It reads a file of events, and plays one, trusting their numbers: a file's
+// are checked here as it is read, and an event before it is played.
+
+/// Input recorded frame by frame, to play back, freed when it goes out of scope
+/// (`UnloadAutomationEventList`). It holds up to 16384 events, raylib's
+/// `MAX_AUTOMATION_EVENTS`, past which raylib records none.
+pub struct AutomationEventList {
+    pub(module) m: native::AutomationEventList
+}
+
+/// One input event, as raylib records and plays it.
+pub struct AutomationEvent {
+    /// Event frame
+    pub frame: u32
+    /// Event type (AutomationEventType)
+    pub kind: u32
+    /// Event parameters (if required)
+    pub params: [4]i32
+}
+
+fn automation_event_to_c(e: AutomationEvent) -> native::AutomationEvent {
+    let mut c = native::AutomationEvent{ frame: e.frame, type: e.kind }
+    for k in 0..4 {
+        c.params[k] = e.params[k]
+    }
+    return c
+}
+
+fn automation_event_from_c(c: native::AutomationEvent) -> AutomationEvent {
+    let mut e = AutomationEvent{ frame: c.frame, kind: c.type }
+    for k in 0..4 {
+        e.params[k] = c.params[k]
+    }
+    return e
+}
+
+/// raylib's `MAX_AUTOMATION_EVENTS`, the room `LoadAutomationEventList` makes.
+const EVENT_ROOM: u32 = 16384
+
+const NO_EVENTS: native::AutomationEventList = native::AutomationEventList{ capacity: 0, count: 0, events: null }
+
+impl AutomationEventList {
+    /// An empty list, to record into. raylib allocates one in `LoadAutomationEventList` with
+    /// no file name, which the binding's `&cstr` cannot give: this is the same allocation.
+    #[main_thread]
+    pub fn new() -> AutomationEventList {
+        let p = native::MemAlloc(EVENT_ROOM * sizeof(native::AutomationEvent) as u32)
+        if p == null {
+            return AutomationEventList{ m: NO_EVENTS }
+        }
+        let events = unsafe {
+            p as ^mut native::AutomationEvent
+        }
+        return AutomationEventList{ m: native::AutomationEventList{ capacity: EVENT_ROOM, count: 0, events: events } }
+    }
+
+    /// Load automation events list from file, NULL for empty list, capacity = MAX_AUTOMATION_EVENTS
+    ///
+    /// The library's `LoadAutomationEventList`: `AutomationEventList LoadAutomationEventList(const char *fileName)`.
+    /// The events of a file `export` wrote: an error for one that is not there or cannot be
+    /// read, has a line that is no event, comment or count, an event raylib has not, a key,
+    /// button, gamepad, axis or touch past raylib's arrays, or more events than a list holds.
+    /// raylib reads such a file past its list, and a long line past its own.
+    #[main_thread]
+    pub fn load(file_name: &str) !-> AutomationEventList {
+        let file_name = String(file_name)
+        let text = load_file_text(file_name) or return
+        let mut list = AutomationEventList::new()
+        for line in text.lines() {
+            let t = line.trim()
+            if t.is_empty() || t.starts_with("#") || t.starts_with("c ") {
+                continue
+            }
+            let event = parsed_event(t) or {
+                return error(RaylibError::Unreadable, "{}: not an event raylib plays: {}", file_name.as_str(), t)
+            }
+            if list.m.count == list.m.capacity {
+                return error(RaylibError::Unreadable, "{}: more events than a list holds, {}", file_name.as_str(), list.m.capacity)
+            }
+            unsafe {
+                list.m.events[list.m.count] = automation_event_to_c(event)
+            }
+            list.m.count += 1
+        }
+        return list
+    }
+
+    /// Export automation events list as text file
+    ///
+    /// The library's `ExportAutomationEventList`: `bool ExportAutomationEventList(AutomationEventList list, const char *fileName)`.
+    /// Writes the events to a text file, which `load` reads back.
+    #[main_thread]
+    pub fn export(&self, file_name: &str) !-> void {
+        let file_name = String(file_name)
+        written(native::ExportAutomationEventList(m, file_name), file_name) or return
+    }
+
+    /// How many events it has.
+    pub fn len(&self) -> usize {
+        return m.count as usize
+    }
+
+    /// Event `i`; a panic past the last.
+    pub fn event(&self, i: usize) -> AutomationEvent {
+        if i >= m.count as usize {
+            panic!("the list has {} events", m.count)
+        }
+        let c = unsafe {
+            m.events[i]
+        }
+        return automation_event_from_c(c)
+    }
+
+    /// raylib's `AutomationEventList.capacity`: how many events it has room for, 16384, or 0
+    /// for a list whose room could not be allocated.
+    pub fn capacity(&self) -> usize {
+        return m.capacity as usize
+    }
+
+    /// raylib's `list.events[i] = event`; a panic past the last, and for an event
+    /// `play_automation_event` would refuse, so that every event of a list can be played.
+    pub fn set_event(&mut self, i: usize, event: AutomationEvent) {
+        if i >= m.count as usize {
+            panic!("the list has {} events", m.count)
+        }
+        playable_event(event)
+        unsafe {
+            m.events[i] = automation_event_to_c(event)
+        }
+    }
+
+    /// Add `event` after the last, raylib's `list.events[list.count++] = event`; a panic for a
+    /// list that is full, and for an event `play_automation_event` would refuse.
+    pub fn push(&mut self, event: AutomationEvent) {
+        if m.count >= m.capacity {
+            panic!("the list is full: it holds {} events", m.capacity)
+        }
+        playable_event(event)
+        unsafe {
+            m.events[m.count] = automation_event_to_c(event)
+        }
+        m.count += 1
+    }
+
+    /// Takes event `i` out, moving those after it down one; a panic past the last.
+    pub fn remove(&mut self, i: usize) -> AutomationEvent {
+        let out = self.event(i)
+        let mut k = i
+        while k + 1 < m.count as usize {
+            unsafe {
+                m.events[k] = m.events[k + 1]
+            }
+            k += 1
+        }
+        m.count -= 1
+        return out
+    }
+
+    /// Leaves it with no events, and room for as many as before.
+    pub fn clear(&mut self) {
+        m.count = 0
+    }
+
+    /// The list's own, leaving it empty: for raylib to hold.
+    pub(module) fn release(&mut self) -> native::AutomationEventList {
+        let out = m
+        m = NO_EVENTS
+        return out
+    }
+}
+
+impl Drop for AutomationEventList {
+    /// Unload automation events list from file
+    ///
+    /// The library's `UnloadAutomationEventList`: `void UnloadAutomationEventList(AutomationEventList list)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        native::UnloadAutomationEventList(m)
+    }
+}
+
+/// `e <frame> <type> <param0> <param1> <param2> <param3>`, then a comment, as
+/// `ExportAutomationEventList` writes each event.
+fn parsed_event(line: &str) -> AutomationEvent? {
+    let rest = line.strip_prefix("e ") or return none
+    let mut n: [6]i64 = [0, 0, 0, 0, 0, 0]
+    let mut i: usize = 0
+    for word in rest.split_whitespace() {
+        if i == 6 {
+            break
+        }
+        n[i] = word.parse_i64() or return none
+        i += 1
+    }
+    if i < 6 || n[0] < 0 || n[0] > 4294967295 || n[1] < 0 || n[1] > 23 {
+        return none
+    }
+    for k in 2..6 {
+        if n[k] < -2147483648 || n[k] > 2147483647 {
+            return none
+        }
+    }
+    let mut event = AutomationEvent{ frame: n[0] as u32, kind: n[1] as u32 }
+    for k in 0..4 {
+        event.params[k] = n[k + 2] as i32
+    }
+    if !playable(event) {
+        return none
+    }
+    return event
+}
+
+/// Whether raylib can play `event` without reaching past its arrays: a type it has, and each
+/// key, button, gamepad, axis and touch inside them (`rcore.c`'s `MAX_` sizes), and a size
+/// for a window above 0, which GLFW asserts.
+fn playable(event: AutomationEvent) -> bool {
+    let t = event.kind
+    let p: [4]i32 = [event.params[0], event.params[1], event.params[2], event.params[3]]
+    if t >= 1 && t <= 4 {
+        return below(p[0], 512)
+    }
+    if t == 5 || t == 6 {
+        return below(p[0], 8)
+    }
+    if t == 9 || t == 10 {
+        return below(p[0], 4)
+    }
+    if t == 11 || t == 12 {
+        return below(p[0], 4) && below(p[1], 32)
+    }
+    if t == 13 {
+        return below(p[0], 4) && below(p[1], 8)
+    }
+    if t >= 14 && t <= 16 {
+        return below(p[0], 8)
+    }
+    if t == 21 {
+        return p[0] > 0 && p[1] > 0
+    }
+    return t <= 23
+}
+
+fn playable_event(event: AutomationEvent) {
+    if !playable(event) {
+        panic!("raylib plays no such event: a type of 0 to 23, and keys, buttons, gamepads, axes and touches inside its arrays")
+    }
+}
+
+fn below(v: i32, n: i32) -> bool {
+    return v >= 0 && v < n
+}
+
+/// The list raylib records into, whose address it keeps: the binding's own, for as long as
+/// raylib may write it, and empty while no list is set.
+static RECORDING: native::AutomationEventList = native::AutomationEventList{ capacity: 0, count: 0, events: null }
+
+/// Set automation event list to record to
+///
+/// The library's `SetAutomationEventList`: `void SetAutomationEventList(AutomationEventList *list)`.
+/// Gives raylib `list` to record into, and hands back the list it had, if any. The binding
+/// holds it while raylib may write it: `take_automation_event_list` gives it back.
+#[main_thread]
+pub fn set_automation_event_list(list: AutomationEventList) -> AutomationEventList? {
+    let old = taken()
+    let mut given = list
+    RECORDING = given.release()
+    unsafe {
+        native::SetAutomationEventList(&mut RECORDING)
+    }
+    return old
+}
+
+/// Stops recording, and gives back the list raylib recorded into, or `none` if none is set.
+#[main_thread]
+pub fn take_automation_event_list() -> AutomationEventList? {
+    native::StopAutomationEventRecording()
+    unsafe {
+        native::SetAutomationEventList(null)
+    }
+    return taken()
+}
+
+#[main_thread]
+fn taken() -> AutomationEventList? {
+    if RECORDING.events == null {
+        return none
+    }
+    let out = AutomationEventList{ m: RECORDING }
+    RECORDING = NO_EVENTS
+    return out
+}
+
+/// Start recording automation events (AutomationEventList must be set)
+///
+/// The library's `StartAutomationEventRecording`: `void StartAutomationEventRecording(void)`.
+/// Records each frame's input, as each frame ends, into the list `set_automation_event_list`
+/// gave raylib; a panic with none set, which raylib would write through null.
+#[main_thread]
+pub fn start_automation_event_recording() {
+    if RECORDING.events == null {
+        panic!("raylib records into a list: call set_automation_event_list first")
+    }
+    native::StartAutomationEventRecording()
+}
+
+/// Play a recorded automation event
+///
+/// The library's `PlayAutomationEvent`: `void PlayAutomationEvent(AutomationEvent event)`.
+/// Plays `event` as if its input happened now, unless raylib is recording. A panic for an
+/// event raylib has not, or a key, button, gamepad, axis or touch past its arrays, which
+/// raylib writes past them, and for a window event with no window open.
+#[main_thread]
+pub fn play_automation_event(event: AutomationEvent) {
+    playable_event(event)
+    if event.kind >= 19 && event.kind <= 22 {
+        window()
+    }
+    native::PlayAutomationEvent(automation_event_to_c(event))
+}

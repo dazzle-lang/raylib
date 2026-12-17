@@ -1,0 +1,1555 @@
+// Drawing: what a frame draws, and the modes begun in it, each ended when it goes out of
+// scope. A frame and its modes are views, so they live in a function's locals and end in
+// the order they began: the compiler holds a mode to the frame it was begun in, a texture
+// mode to its target and a shader mode to its shader.
+
+/// What only raylib's frame and modes give: so `Draw` is theirs alone.
+pub struct DrawSeal {
+    m_sealed: bool = true
+
+    pub(module) DrawSeal() {}
+}
+
+/// What draws: a `Frame`, `window.begin_drawing()`, and each mode begun in one, which draw
+/// as it does: `let m = d.begin_mode_3d(camera)`, then `m.draw_cube(…)`. A function that
+/// draws in any of them takes `<view D: rl::Draw>(d: &D)`, or a `&rl::Frame` for a frame.
+pub trait Draw {
+    /// The proof the handle is raylib's.
+    fn seal(&self) -> DrawSeal
+
+    /// Begin 2D mode with custom camera (2D)
+    ///
+    /// The library's `BeginMode2D`: `void BeginMode2D(Camera2D camera)`.
+    /// Draw through `camera` until the mode goes out of scope (`EndMode2D`).
+    #[main_thread]
+    fn begin_mode_2d(&self, camera: Camera2D) -> Mode2D<Self> in self {
+        return Mode2D<Self>(&self, camera)
+    }
+
+    /// Begin 3D mode with custom camera (3D)
+    ///
+    /// The library's `BeginMode3D`: `void BeginMode3D(Camera3D camera)`.
+    /// Draw in 3D through `camera` until the mode goes out of scope (`EndMode3D`).
+    #[main_thread]
+    fn begin_mode_3d(&self, camera: Camera3D) -> Mode3D<Self> in self {
+        return Mode3D<Self>(&self, camera)
+    }
+
+    /// Begin drawing to render texture
+    ///
+    /// The library's `BeginTextureMode`: `void BeginTextureMode(RenderTexture target)`.
+    /// Draw into `target` until the mode goes out of scope (`EndTextureMode`).
+    /// `Window::begin_texture_mode` does so outside a frame.
+    #[main_thread]
+    fn begin_texture_mode(&self, target: &RenderTexture) -> TextureMode<Self> in (self, target) {
+        return TextureMode<Self>(&self, target)
+    }
+
+    /// Begin custom shader drawing
+    ///
+    /// The library's `BeginShaderMode`: `void BeginShaderMode(Shader shader)`.
+    /// Draw with `shader` until the mode goes out of scope (`EndShaderMode`), which keeps the
+    /// shader as long.
+    #[main_thread]
+    fn begin_shader_mode(&self, shader: &Shader) -> ShaderMode<Self> in (self, shader) {
+        return ShaderMode<Self>(&self, shader)
+    }
+
+    /// Begin blending mode (alpha, additive, multiplied, subtract, custom)
+    ///
+    /// The library's `BeginBlendMode`: `void BeginBlendMode(int mode)`.
+    /// Blend with `mode` until the mode goes out of scope (`EndBlendMode`).
+    #[main_thread]
+    fn begin_blend_mode(&self, mode: BlendMode) -> BlendModeScope<Self> in self {
+        return BlendModeScope<Self>(&self, mode)
+    }
+
+    /// Begin scissor mode (define screen area for following drawing)
+    ///
+    /// The library's `BeginScissorMode`: `void BeginScissorMode(int x, int y, int width, int height)`.
+    /// Draw only inside the rectangle until the mode goes out of scope (`EndScissorMode`).
+    #[main_thread]
+    fn begin_scissor_mode(
+        &self,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32
+    ) -> ScissorMode<Self> in self {
+        return ScissorMode<Self>(&self, x, y, width, height)
+    }
+
+    /// Begin stereo rendering (requires VR simulator)
+    ///
+    /// The library's `BeginVrStereoMode`: `void BeginVrStereoMode(VrStereoConfig config)`.
+    /// Draw for both eyes of `config` until the mode goes out of scope (`EndVrStereoMode`).
+    #[main_thread]
+    fn begin_vr_stereo_mode(&self, config: VrStereoConfig) -> VrStereoMode<Self> in self {
+        return VrStereoMode<Self>(&self, config)
+    }
+
+    /// Draw text using font and additional parameters
+    ///
+    /// The library's `DrawTextEx`: `void DrawTextEx(Font font, const char *text, Vector2 position, float fontSize, float spacing, Color tint)`.
+    #[main_thread]
+    fn draw_text_ex(
+        &self,
+        font: &Font,
+        text: &str,
+        position: Vector2,
+        font_size: f32,
+        spacing: f32,
+        tint: Color
+    ) {
+        let text = String(text)
+        window()
+        native::DrawTextEx(font.live(), text, vector2_to_c(position), font_size, spacing, color_to_c(tint))
+    }
+
+    /// Draw text using Font and pro parameters (rotation)
+    ///
+    /// The library's `DrawTextPro`: `void DrawTextPro(Font font, const char *text, Vector2 position, Vector2 origin, float rotation, float fontSize, float spacing, Color tint)`.
+    #[main_thread]
+    fn draw_text_pro(
+        &self,
+        font: &Font,
+        text: &str,
+        position: Vector2,
+        origin: Vector2,
+        rotation: f32,
+        font_size: f32,
+        spacing: f32,
+        tint: Color
+    ) {
+        let text = String(text)
+        window()
+        native::DrawTextPro(font.live(), text, vector2_to_c(position), vector2_to_c(origin), rotation, font_size, spacing, color_to_c(tint))
+    }
+
+    /// Draw one character (codepoint)
+    ///
+    /// The library's `DrawTextCodepoint`: `void DrawTextCodepoint(Font font, int codepoint, Vector2 position, float fontSize, Color tint)`.
+    #[main_thread]
+    fn draw_text_codepoint(
+        &self,
+        font: &Font,
+        codepoint: i32,
+        position: Vector2,
+        font_size: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawTextCodepoint(font.live(), codepoint, vector2_to_c(position), font_size, color_to_c(tint))
+    }
+
+    /// Draw multiple character (codepoint)
+    ///
+    /// The library's `DrawTextCodepoints`: `void DrawTextCodepoints(Font font, const int *codepoints, int codepointCount, Vector2 position, float fontSize, float spacing, Color tint)`.
+    #[main_thread]
+    fn draw_text_codepoints(
+        &self,
+        font: &Font,
+        codepoints: &[]i32,
+        position: Vector2,
+        font_size: f32,
+        spacing: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawTextCodepoints(font.live(), codepoints.ptr, count(codepoints.len), vector2_to_c(position), font_size, spacing, color_to_c(tint))
+    }
+
+    /// Draw a model (with texture if set)
+    ///
+    /// The library's `DrawModel`: `void DrawModel(Model model, Vector3 position, float scale, Color tint)`.
+    #[main_thread]
+    fn draw_model(&self, model: &Model, position: Vector3, scale: f32, tint: Color) {
+        window()
+        native::DrawModel(model.m, vector3_to_c(position), scale, color_to_c(tint))
+    }
+
+    /// Draw a model with extended parameters
+    ///
+    /// The library's `DrawModelEx`: `void DrawModelEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint)`.
+    #[main_thread]
+    fn draw_model_ex(
+        &self,
+        model: &Model,
+        position: Vector3,
+        rotation_axis: Vector3,
+        rotation_angle: f32,
+        scale: Vector3,
+        tint: Color
+    ) {
+        window()
+        native::DrawModelEx(model.m, vector3_to_c(position), vector3_to_c(rotation_axis), rotation_angle, vector3_to_c(scale), color_to_c(tint))
+    }
+
+    /// Draw a model wires (with texture if set)
+    ///
+    /// The library's `DrawModelWires`: `void DrawModelWires(Model model, Vector3 position, float scale, Color tint)`.
+    #[main_thread]
+    fn draw_model_wires(&self, model: &Model, position: Vector3, scale: f32, tint: Color) {
+        window()
+        native::DrawModelWires(model.m, vector3_to_c(position), scale, color_to_c(tint))
+    }
+
+    /// Draw a model wires (with texture if set) with extended parameters
+    ///
+    /// The library's `DrawModelWiresEx`: `void DrawModelWiresEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint)`.
+    #[main_thread]
+    fn draw_model_wires_ex(
+        &self,
+        model: &Model,
+        position: Vector3,
+        rotation_axis: Vector3,
+        rotation_angle: f32,
+        scale: Vector3,
+        tint: Color
+    ) {
+        window()
+        native::DrawModelWiresEx(model.m, vector3_to_c(position), vector3_to_c(rotation_axis), rotation_angle, vector3_to_c(scale), color_to_c(tint))
+    }
+
+    /// Draw a 3d mesh with material and transform
+    ///
+    /// The library's `DrawMesh`: `void DrawMesh(Mesh mesh, Material material, Matrix transform)`.
+    /// Draws an uploaded mesh: `upload` one made by `from_vertices` first.
+    #[main_thread]
+    fn draw_mesh(&self, mesh: &Mesh, material: &Material, transform: Matrix) {
+        draw_of(&mesh.m, material, transform)
+    }
+
+    /// Draw multiple mesh instances with material and different transforms
+    ///
+    /// The library's `DrawMeshInstanced`: `void DrawMeshInstanced(Mesh mesh, Material material, const Matrix *transforms, int instances)`.
+    /// Draw the mesh once for each transform, uploaded as `draw_mesh` needs it.
+    #[main_thread]
+    fn draw_mesh_instanced(&self, mesh: &Mesh, material: &Material, transforms: &[]Matrix) {
+        draw_instanced_of(&mesh.m, material, transforms)
+    }
+
+    /// As `draw_mesh`, for one of a model's meshes, `model.mesh(i)`: the mesh alone, placed
+    /// by `transform` alone, with a `Material` of the program's. `draw_model` draws it with
+    /// the model's own.
+    #[main_thread]
+    fn draw_model_mesh(&self, mesh: &ModelMesh, material: &Material, transform: Matrix) {
+        let m = mesh.at()
+        draw_of(&m, material, transform)
+    }
+
+    /// As `draw_mesh_instanced`, for one of a model's meshes.
+    #[main_thread]
+    fn draw_model_mesh_instanced(
+        &self,
+        mesh: &ModelMesh,
+        material: &Material,
+        transforms: &[]Matrix
+    ) {
+        let m = mesh.at()
+        draw_instanced_of(&m, material, transforms)
+    }
+
+    /// Draw a pixel using geometry [Can be slow, use with care]
+    ///
+    /// The library's `DrawPixel`: `void DrawPixel(int posX, int posY, Color color)`.
+    #[main_thread]
+    fn draw_pixel(&self, pos_x: i32, pos_y: i32, color: Color) {
+        window()
+        native::DrawPixel(pos_x, pos_y, color_to_c(color))
+    }
+
+    /// Draw a pixel using geometry (Vector version) [Can be slow, use with care]
+    ///
+    /// The library's `DrawPixelV`: `void DrawPixelV(Vector2 position, Color color)`.
+    #[main_thread]
+    fn draw_pixel_v(&self, position: Vector2, color: Color) {
+        window()
+        native::DrawPixelV(vector2_to_c(position), color_to_c(color))
+    }
+
+    /// Draw a line
+    ///
+    /// The library's `DrawLine`: `void DrawLine(int startPosX, int startPosY, int endPosX, int endPosY, Color color)`.
+    #[main_thread]
+    fn draw_line(
+        &self,
+        start_pos_x: i32,
+        start_pos_y: i32,
+        end_pos_x: i32,
+        end_pos_y: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawLine(start_pos_x, start_pos_y, end_pos_x, end_pos_y, color_to_c(color))
+    }
+
+    /// Draw a line (using gl lines)
+    ///
+    /// The library's `DrawLineV`: `void DrawLineV(Vector2 startPos, Vector2 endPos, Color color)`.
+    #[main_thread]
+    fn draw_line_v(&self, start_pos: Vector2, end_pos: Vector2, color: Color) {
+        window()
+        native::DrawLineV(vector2_to_c(start_pos), vector2_to_c(end_pos), color_to_c(color))
+    }
+
+    /// Draw a line (using triangles/quads)
+    ///
+    /// The library's `DrawLineEx`: `void DrawLineEx(Vector2 startPos, Vector2 endPos, float thick, Color color)`.
+    #[main_thread]
+    fn draw_line_ex(&self, start_pos: Vector2, end_pos: Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawLineEx(vector2_to_c(start_pos), vector2_to_c(end_pos), thick, color_to_c(color))
+    }
+
+    /// Draw line segment cubic-bezier in-out interpolation
+    ///
+    /// The library's `DrawLineBezier`: `void DrawLineBezier(Vector2 startPos, Vector2 endPos, float thick, Color color)`.
+    #[main_thread]
+    fn draw_line_bezier(&self, start_pos: Vector2, end_pos: Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawLineBezier(vector2_to_c(start_pos), vector2_to_c(end_pos), thick, color_to_c(color))
+    }
+
+    /// Draw a dashed line
+    ///
+    /// The library's `DrawLineDashed`: `void DrawLineDashed(Vector2 startPos, Vector2 endPos, int dashSize, int spaceSize, Color color)`.
+    #[main_thread]
+    fn draw_line_dashed(
+        &self,
+        start_pos: Vector2,
+        end_pos: Vector2,
+        dash_size: i32,
+        space_size: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawLineDashed(vector2_to_c(start_pos), vector2_to_c(end_pos), dash_size, space_size, color_to_c(color))
+    }
+
+    /// Draw a color-filled circle
+    ///
+    /// The library's `DrawCircle`: `void DrawCircle(int centerX, int centerY, float radius, Color color)`.
+    #[main_thread]
+    fn draw_circle(&self, center_x: i32, center_y: i32, radius: f32, color: Color) {
+        window()
+        native::DrawCircle(center_x, center_y, radius, color_to_c(color))
+    }
+
+    /// Draw a color-filled circle (Vector version)
+    ///
+    /// The library's `DrawCircleV`: `void DrawCircleV(Vector2 center, float radius, Color color)`.
+    #[main_thread]
+    fn draw_circle_v(&self, center: Vector2, radius: f32, color: Color) {
+        window()
+        native::DrawCircleV(vector2_to_c(center), radius, color_to_c(color))
+    }
+
+    /// Draw a gradient-filled circle
+    ///
+    /// The library's `DrawCircleGradient`: `void DrawCircleGradient(Vector2 center, float radius, Color inner, Color outer)`.
+    #[main_thread]
+    fn draw_circle_gradient(&self, center: Vector2, radius: f32, inner: Color, outer: Color) {
+        window()
+        native::DrawCircleGradient(vector2_to_c(center), radius, color_to_c(inner), color_to_c(outer))
+    }
+
+    /// Draw a piece of a circle
+    ///
+    /// The library's `DrawCircleSector`: `void DrawCircleSector(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color)`.
+    #[main_thread]
+    fn draw_circle_sector(
+        &self,
+        center: Vector2,
+        radius: f32,
+        start_angle: f32,
+        end_angle: f32,
+        segments: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCircleSector(vector2_to_c(center), radius, start_angle, end_angle, segments, color_to_c(color))
+    }
+
+    /// Draw circle sector outline
+    ///
+    /// The library's `DrawCircleSectorLines`: `void DrawCircleSectorLines(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color)`.
+    #[main_thread]
+    fn draw_circle_sector_lines(
+        &self,
+        center: Vector2,
+        radius: f32,
+        start_angle: f32,
+        end_angle: f32,
+        segments: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCircleSectorLines(vector2_to_c(center), radius, start_angle, end_angle, segments, color_to_c(color))
+    }
+
+    /// Draw circle outline
+    ///
+    /// The library's `DrawCircleLines`: `void DrawCircleLines(int centerX, int centerY, float radius, Color color)`.
+    #[main_thread]
+    fn draw_circle_lines(&self, center_x: i32, center_y: i32, radius: f32, color: Color) {
+        window()
+        native::DrawCircleLines(center_x, center_y, radius, color_to_c(color))
+    }
+
+    /// Draw circle outline (Vector version)
+    ///
+    /// The library's `DrawCircleLinesV`: `void DrawCircleLinesV(Vector2 center, float radius, Color color)`.
+    #[main_thread]
+    fn draw_circle_lines_v(&self, center: Vector2, radius: f32, color: Color) {
+        window()
+        native::DrawCircleLinesV(vector2_to_c(center), radius, color_to_c(color))
+    }
+
+    /// Draw ellipse
+    ///
+    /// The library's `DrawEllipse`: `void DrawEllipse(int centerX, int centerY, float radiusH, float radiusV, Color color)`.
+    #[main_thread]
+    fn draw_ellipse(
+        &self,
+        center_x: i32,
+        center_y: i32,
+        radius_h: f32,
+        radius_v: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawEllipse(center_x, center_y, radius_h, radius_v, color_to_c(color))
+    }
+
+    /// Draw ellipse (Vector version)
+    ///
+    /// The library's `DrawEllipseV`: `void DrawEllipseV(Vector2 center, float radiusH, float radiusV, Color color)`.
+    #[main_thread]
+    fn draw_ellipse_v(&self, center: Vector2, radius_h: f32, radius_v: f32, color: Color) {
+        window()
+        native::DrawEllipseV(vector2_to_c(center), radius_h, radius_v, color_to_c(color))
+    }
+
+    /// Draw ellipse outline
+    ///
+    /// The library's `DrawEllipseLines`: `void DrawEllipseLines(int centerX, int centerY, float radiusH, float radiusV, Color color)`.
+    #[main_thread]
+    fn draw_ellipse_lines(
+        &self,
+        center_x: i32,
+        center_y: i32,
+        radius_h: f32,
+        radius_v: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawEllipseLines(center_x, center_y, radius_h, radius_v, color_to_c(color))
+    }
+
+    /// Draw ellipse outline (Vector version)
+    ///
+    /// The library's `DrawEllipseLinesV`: `void DrawEllipseLinesV(Vector2 center, float radiusH, float radiusV, Color color)`.
+    #[main_thread]
+    fn draw_ellipse_lines_v(&self, center: Vector2, radius_h: f32, radius_v: f32, color: Color) {
+        window()
+        native::DrawEllipseLinesV(vector2_to_c(center), radius_h, radius_v, color_to_c(color))
+    }
+
+    /// Draw ring
+    ///
+    /// The library's `DrawRing`: `void DrawRing(Vector2 center, float innerRadius, float outerRadius, float startAngle, float endAngle, int segments, Color color)`.
+    #[main_thread]
+    fn draw_ring(
+        &self,
+        center: Vector2,
+        inner_radius: f32,
+        outer_radius: f32,
+        start_angle: f32,
+        end_angle: f32,
+        segments: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawRing(vector2_to_c(center), inner_radius, outer_radius, start_angle, end_angle, segments, color_to_c(color))
+    }
+
+    /// Draw ring outline
+    ///
+    /// The library's `DrawRingLines`: `void DrawRingLines(Vector2 center, float innerRadius, float outerRadius, float startAngle, float endAngle, int segments, Color color)`.
+    #[main_thread]
+    fn draw_ring_lines(
+        &self,
+        center: Vector2,
+        inner_radius: f32,
+        outer_radius: f32,
+        start_angle: f32,
+        end_angle: f32,
+        segments: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawRingLines(vector2_to_c(center), inner_radius, outer_radius, start_angle, end_angle, segments, color_to_c(color))
+    }
+
+    /// Draw a color-filled rectangle
+    ///
+    /// The library's `DrawRectangle`: `void DrawRectangle(int posX, int posY, int width, int height, Color color)`.
+    #[main_thread]
+    fn draw_rectangle(&self, pos_x: i32, pos_y: i32, width: i32, height: i32, color: Color) {
+        window()
+        native::DrawRectangle(pos_x, pos_y, width, height, color_to_c(color))
+    }
+
+    /// Draw a color-filled rectangle (Vector version)
+    ///
+    /// The library's `DrawRectangleV`: `void DrawRectangleV(Vector2 position, Vector2 size, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_v(&self, position: Vector2, size: Vector2, color: Color) {
+        window()
+        native::DrawRectangleV(vector2_to_c(position), vector2_to_c(size), color_to_c(color))
+    }
+
+    /// Draw a color-filled rectangle
+    ///
+    /// The library's `DrawRectangleRec`: `void DrawRectangleRec(Rectangle rec, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_rec(&self, rec: Rectangle, color: Color) {
+        window()
+        native::DrawRectangleRec(rectangle_to_c(rec), color_to_c(color))
+    }
+
+    /// Draw a color-filled rectangle with pro parameters
+    ///
+    /// The library's `DrawRectanglePro`: `void DrawRectanglePro(Rectangle rec, Vector2 origin, float rotation, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_pro(&self, rec: Rectangle, origin: Vector2, rotation: f32, color: Color) {
+        window()
+        native::DrawRectanglePro(rectangle_to_c(rec), vector2_to_c(origin), rotation, color_to_c(color))
+    }
+
+    /// Draw a vertical-gradient-filled rectangle
+    ///
+    /// The library's `DrawRectangleGradientV`: `void DrawRectangleGradientV(int posX, int posY, int width, int height, Color top, Color bottom)`.
+    #[main_thread]
+    fn draw_rectangle_gradient_v(
+        &self,
+        pos_x: i32,
+        pos_y: i32,
+        width: i32,
+        height: i32,
+        top: Color,
+        bottom: Color
+    ) {
+        window()
+        native::DrawRectangleGradientV(pos_x, pos_y, width, height, color_to_c(top), color_to_c(bottom))
+    }
+
+    /// Draw a horizontal-gradient-filled rectangle
+    ///
+    /// The library's `DrawRectangleGradientH`: `void DrawRectangleGradientH(int posX, int posY, int width, int height, Color left, Color right)`.
+    #[main_thread]
+    fn draw_rectangle_gradient_h(
+        &self,
+        pos_x: i32,
+        pos_y: i32,
+        width: i32,
+        height: i32,
+        left: Color,
+        right: Color
+    ) {
+        window()
+        native::DrawRectangleGradientH(pos_x, pos_y, width, height, color_to_c(left), color_to_c(right))
+    }
+
+    /// Draw a gradient-filled rectangle with custom vertex colors
+    ///
+    /// The library's `DrawRectangleGradientEx`: `void DrawRectangleGradientEx(Rectangle rec, Color topLeft, Color bottomLeft, Color bottomRight, Color topRight)`.
+    #[main_thread]
+    fn draw_rectangle_gradient_ex(
+        &self,
+        rec: Rectangle,
+        top_left: Color,
+        bottom_left: Color,
+        bottom_right: Color,
+        top_right: Color
+    ) {
+        window()
+        native::DrawRectangleGradientEx(rectangle_to_c(rec), color_to_c(top_left), color_to_c(bottom_left), color_to_c(bottom_right), color_to_c(top_right))
+    }
+
+    /// Draw rectangle outline
+    ///
+    /// The library's `DrawRectangleLines`: `void DrawRectangleLines(int posX, int posY, int width, int height, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_lines(&self, pos_x: i32, pos_y: i32, width: i32, height: i32, color: Color) {
+        window()
+        native::DrawRectangleLines(pos_x, pos_y, width, height, color_to_c(color))
+    }
+
+    /// Draw rectangle outline with extended parameters
+    ///
+    /// The library's `DrawRectangleLinesEx`: `void DrawRectangleLinesEx(Rectangle rec, float lineThick, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_lines_ex(&self, rec: Rectangle, line_thick: f32, color: Color) {
+        window()
+        native::DrawRectangleLinesEx(rectangle_to_c(rec), line_thick, color_to_c(color))
+    }
+
+    /// Draw rectangle with rounded edges
+    ///
+    /// The library's `DrawRectangleRounded`: `void DrawRectangleRounded(Rectangle rec, float roundness, int segments, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_rounded(&self, rec: Rectangle, roundness: f32, segments: i32, color: Color) {
+        window()
+        native::DrawRectangleRounded(rectangle_to_c(rec), roundness, segments, color_to_c(color))
+    }
+
+    /// Draw rectangle lines with rounded edges
+    ///
+    /// The library's `DrawRectangleRoundedLines`: `void DrawRectangleRoundedLines(Rectangle rec, float roundness, int segments, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_rounded_lines(
+        &self,
+        rec: Rectangle,
+        roundness: f32,
+        segments: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawRectangleRoundedLines(rectangle_to_c(rec), roundness, segments, color_to_c(color))
+    }
+
+    /// Draw rectangle with rounded edges outline
+    ///
+    /// The library's `DrawRectangleRoundedLinesEx`: `void DrawRectangleRoundedLinesEx(Rectangle rec, float roundness, int segments, float lineThick, Color color)`.
+    #[main_thread]
+    fn draw_rectangle_rounded_lines_ex(
+        &self,
+        rec: Rectangle,
+        roundness: f32,
+        segments: i32,
+        line_thick: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawRectangleRoundedLinesEx(rectangle_to_c(rec), roundness, segments, line_thick, color_to_c(color))
+    }
+
+    /// Draw a color-filled triangle (vertex in counter-clockwise order!)
+    ///
+    /// The library's `DrawTriangle`: `void DrawTriangle(Vector2 v1, Vector2 v2, Vector2 v3, Color color)`.
+    #[main_thread]
+    fn draw_triangle(&self, v1: Vector2, v2: Vector2, v3: Vector2, color: Color) {
+        window()
+        native::DrawTriangle(vector2_to_c(v1), vector2_to_c(v2), vector2_to_c(v3), color_to_c(color))
+    }
+
+    /// Draw triangle outline (vertex in counter-clockwise order!)
+    ///
+    /// The library's `DrawTriangleLines`: `void DrawTriangleLines(Vector2 v1, Vector2 v2, Vector2 v3, Color color)`.
+    #[main_thread]
+    fn draw_triangle_lines(&self, v1: Vector2, v2: Vector2, v3: Vector2, color: Color) {
+        window()
+        native::DrawTriangleLines(vector2_to_c(v1), vector2_to_c(v2), vector2_to_c(v3), color_to_c(color))
+    }
+
+    /// Draw a regular polygon (Vector version)
+    ///
+    /// The library's `DrawPoly`: `void DrawPoly(Vector2 center, int sides, float radius, float rotation, Color color)`.
+    #[main_thread]
+    fn draw_poly(&self, center: Vector2, sides: i32, radius: f32, rotation: f32, color: Color) {
+        window()
+        native::DrawPoly(vector2_to_c(center), sides, radius, rotation, color_to_c(color))
+    }
+
+    /// Draw a polygon outline of n sides
+    ///
+    /// The library's `DrawPolyLines`: `void DrawPolyLines(Vector2 center, int sides, float radius, float rotation, Color color)`.
+    #[main_thread]
+    fn draw_poly_lines(
+        &self,
+        center: Vector2,
+        sides: i32,
+        radius: f32,
+        rotation: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawPolyLines(vector2_to_c(center), sides, radius, rotation, color_to_c(color))
+    }
+
+    /// Draw a polygon outline of n sides with extended parameters
+    ///
+    /// The library's `DrawPolyLinesEx`: `void DrawPolyLinesEx(Vector2 center, int sides, float radius, float rotation, float lineThick, Color color)`.
+    #[main_thread]
+    fn draw_poly_lines_ex(
+        &self,
+        center: Vector2,
+        sides: i32,
+        radius: f32,
+        rotation: f32,
+        line_thick: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawPolyLinesEx(vector2_to_c(center), sides, radius, rotation, line_thick, color_to_c(color))
+    }
+
+    /// Draw spline segment: Linear, 2 points
+    ///
+    /// The library's `DrawSplineSegmentLinear`: `void DrawSplineSegmentLinear(Vector2 p1, Vector2 p2, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_segment_linear(&self, p1: Vector2, p2: Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawSplineSegmentLinear(vector2_to_c(p1), vector2_to_c(p2), thick, color_to_c(color))
+    }
+
+    /// Draw spline segment: B-Spline, 4 points
+    ///
+    /// The library's `DrawSplineSegmentBasis`: `void DrawSplineSegmentBasis(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_segment_basis(
+        &self,
+        p1: Vector2,
+        p2: Vector2,
+        p3: Vector2,
+        p4: Vector2,
+        thick: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawSplineSegmentBasis(vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3), vector2_to_c(p4), thick, color_to_c(color))
+    }
+
+    /// Draw spline segment: Catmull-Rom, 4 points
+    ///
+    /// The library's `DrawSplineSegmentCatmullRom`: `void DrawSplineSegmentCatmullRom(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_segment_catmull_rom(
+        &self,
+        p1: Vector2,
+        p2: Vector2,
+        p3: Vector2,
+        p4: Vector2,
+        thick: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawSplineSegmentCatmullRom(vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3), vector2_to_c(p4), thick, color_to_c(color))
+    }
+
+    /// Draw spline segment: Quadratic Bezier, 2 points, 1 control point
+    ///
+    /// The library's `DrawSplineSegmentBezierQuadratic`: `void DrawSplineSegmentBezierQuadratic(Vector2 p1, Vector2 c2, Vector2 p3, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_segment_bezier_quadratic(
+        &self,
+        p1: Vector2,
+        c2: Vector2,
+        p3: Vector2,
+        thick: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawSplineSegmentBezierQuadratic(vector2_to_c(p1), vector2_to_c(c2), vector2_to_c(p3), thick, color_to_c(color))
+    }
+
+    /// Draw spline segment: Cubic Bezier, 2 points, 2 control points
+    ///
+    /// The library's `DrawSplineSegmentBezierCubic`: `void DrawSplineSegmentBezierCubic(Vector2 p1, Vector2 c2, Vector2 c3, Vector2 p4, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_segment_bezier_cubic(
+        &self,
+        p1: Vector2,
+        c2: Vector2,
+        c3: Vector2,
+        p4: Vector2,
+        thick: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawSplineSegmentBezierCubic(vector2_to_c(p1), vector2_to_c(c2), vector2_to_c(c3), vector2_to_c(p4), thick, color_to_c(color))
+    }
+
+    /// Draw a Texture2D
+    ///
+    /// The library's `DrawTexture`: `void DrawTexture(Texture texture, int posX, int posY, Color tint)`.
+    #[main_thread]
+    fn draw_texture(&self, texture: &Texture, pos_x: i32, pos_y: i32, tint: Color) {
+        window()
+        native::DrawTexture(texture.m, pos_x, pos_y, color_to_c(tint))
+    }
+
+    /// Draw a Texture2D with position defined as Vector2
+    ///
+    /// The library's `DrawTextureV`: `void DrawTextureV(Texture texture, Vector2 position, Color tint)`.
+    #[main_thread]
+    fn draw_texture_v(&self, texture: &Texture, position: Vector2, tint: Color) {
+        window()
+        native::DrawTextureV(texture.m, vector2_to_c(position), color_to_c(tint))
+    }
+
+    /// Draw a Texture2D with extended parameters
+    ///
+    /// The library's `DrawTextureEx`: `void DrawTextureEx(Texture texture, Vector2 position, float rotation, float scale, Color tint)`.
+    #[main_thread]
+    fn draw_texture_ex(
+        &self,
+        texture: &Texture,
+        position: Vector2,
+        rotation: f32,
+        scale: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawTextureEx(texture.m, vector2_to_c(position), rotation, scale, color_to_c(tint))
+    }
+
+    /// Draw a part of a texture defined by a rectangle
+    ///
+    /// The library's `DrawTextureRec`: `void DrawTextureRec(Texture texture, Rectangle source, Vector2 position, Color tint)`.
+    #[main_thread]
+    fn draw_texture_rec(
+        &self,
+        texture: &Texture,
+        source: Rectangle,
+        position: Vector2,
+        tint: Color
+    ) {
+        window()
+        native::DrawTextureRec(texture.m, rectangle_to_c(source), vector2_to_c(position), color_to_c(tint))
+    }
+
+    /// Draw a part of a texture defined by a rectangle with 'pro' parameters
+    ///
+    /// The library's `DrawTexturePro`: `void DrawTexturePro(Texture texture, Rectangle source, Rectangle dest, Vector2 origin, float rotation, Color tint)`.
+    #[main_thread]
+    fn draw_texture_pro(
+        &self,
+        texture: &Texture,
+        source: Rectangle,
+        dest: Rectangle,
+        origin: Vector2,
+        rotation: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawTexturePro(texture.m, rectangle_to_c(source), rectangle_to_c(dest), vector2_to_c(origin), rotation, color_to_c(tint))
+    }
+
+    /// Draws a texture (or part of it) that stretches or shrinks nicely
+    ///
+    /// The library's `DrawTextureNPatch`: `void DrawTextureNPatch(Texture texture, NPatchInfo nPatchInfo, Rectangle dest, Vector2 origin, float rotation, Color tint)`.
+    #[main_thread]
+    fn draw_texture_n_patch(
+        &self,
+        texture: &Texture,
+        n_patch_info: NPatchInfo,
+        dest: Rectangle,
+        origin: Vector2,
+        rotation: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawTextureNPatch(texture.m, n_patch_info_to_c(n_patch_info), rectangle_to_c(dest), vector2_to_c(origin), rotation, color_to_c(tint))
+    }
+
+    /// Draw current FPS
+    ///
+    /// The library's `DrawFPS`: `void DrawFPS(int posX, int posY)`.
+    #[main_thread]
+    fn draw_fps(&self, pos_x: i32, pos_y: i32) {
+        window()
+        native::DrawFPS(pos_x, pos_y)
+    }
+
+    /// Draw text (using default font)
+    ///
+    /// The library's `DrawText`: `void DrawText(const char *text, int posX, int posY, int fontSize, Color color)`.
+    #[main_thread]
+    fn draw_text(&self, text: &str, pos_x: i32, pos_y: i32, font_size: i32, color: Color) {
+        let text = String(text)
+        window()
+        native::DrawText(text, pos_x, pos_y, font_size, color_to_c(color))
+    }
+
+    /// Draw a line in 3D world space
+    ///
+    /// The library's `DrawLine3D`: `void DrawLine3D(Vector3 startPos, Vector3 endPos, Color color)`.
+    #[main_thread]
+    fn draw_line_3d(&self, start_pos: Vector3, end_pos: Vector3, color: Color) {
+        window()
+        native::DrawLine3D(vector3_to_c(start_pos), vector3_to_c(end_pos), color_to_c(color))
+    }
+
+    /// Draw a point in 3D space, actually a small line
+    ///
+    /// The library's `DrawPoint3D`: `void DrawPoint3D(Vector3 position, Color color)`.
+    #[main_thread]
+    fn draw_point_3d(&self, position: Vector3, color: Color) {
+        window()
+        native::DrawPoint3D(vector3_to_c(position), color_to_c(color))
+    }
+
+    /// Draw a circle in 3D world space
+    ///
+    /// The library's `DrawCircle3D`: `void DrawCircle3D(Vector3 center, float radius, Vector3 rotationAxis, float rotationAngle, Color color)`.
+    #[main_thread]
+    fn draw_circle_3d(
+        &self,
+        center: Vector3,
+        radius: f32,
+        rotation_axis: Vector3,
+        rotation_angle: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawCircle3D(vector3_to_c(center), radius, vector3_to_c(rotation_axis), rotation_angle, color_to_c(color))
+    }
+
+    /// Draw a color-filled triangle (vertex in counter-clockwise order!)
+    ///
+    /// The library's `DrawTriangle3D`: `void DrawTriangle3D(Vector3 v1, Vector3 v2, Vector3 v3, Color color)`.
+    #[main_thread]
+    fn draw_triangle_3d(&self, v1: Vector3, v2: Vector3, v3: Vector3, color: Color) {
+        window()
+        native::DrawTriangle3D(vector3_to_c(v1), vector3_to_c(v2), vector3_to_c(v3), color_to_c(color))
+    }
+
+    /// Draw cube
+    ///
+    /// The library's `DrawCube`: `void DrawCube(Vector3 position, float width, float height, float length, Color color)`.
+    #[main_thread]
+    fn draw_cube(&self, position: Vector3, width: f32, height: f32, length: f32, color: Color) {
+        window()
+        native::DrawCube(vector3_to_c(position), width, height, length, color_to_c(color))
+    }
+
+    /// Draw cube (Vector version)
+    ///
+    /// The library's `DrawCubeV`: `void DrawCubeV(Vector3 position, Vector3 size, Color color)`.
+    #[main_thread]
+    fn draw_cube_v(&self, position: Vector3, size: Vector3, color: Color) {
+        window()
+        native::DrawCubeV(vector3_to_c(position), vector3_to_c(size), color_to_c(color))
+    }
+
+    /// Draw cube wires
+    ///
+    /// The library's `DrawCubeWires`: `void DrawCubeWires(Vector3 position, float width, float height, float length, Color color)`.
+    #[main_thread]
+    fn draw_cube_wires(
+        &self,
+        position: Vector3,
+        width: f32,
+        height: f32,
+        length: f32,
+        color: Color
+    ) {
+        window()
+        native::DrawCubeWires(vector3_to_c(position), width, height, length, color_to_c(color))
+    }
+
+    /// Draw cube wires (Vector version)
+    ///
+    /// The library's `DrawCubeWiresV`: `void DrawCubeWiresV(Vector3 position, Vector3 size, Color color)`.
+    #[main_thread]
+    fn draw_cube_wires_v(&self, position: Vector3, size: Vector3, color: Color) {
+        window()
+        native::DrawCubeWiresV(vector3_to_c(position), vector3_to_c(size), color_to_c(color))
+    }
+
+    /// Draw sphere
+    ///
+    /// The library's `DrawSphere`: `void DrawSphere(Vector3 centerPos, float radius, Color color)`.
+    #[main_thread]
+    fn draw_sphere(&self, center_pos: Vector3, radius: f32, color: Color) {
+        window()
+        native::DrawSphere(vector3_to_c(center_pos), radius, color_to_c(color))
+    }
+
+    /// Draw sphere with extended parameters
+    ///
+    /// The library's `DrawSphereEx`: `void DrawSphereEx(Vector3 centerPos, float radius, int rings, int slices, Color color)`.
+    #[main_thread]
+    fn draw_sphere_ex(
+        &self,
+        center_pos: Vector3,
+        radius: f32,
+        rings: i32,
+        slices: i32,
+        color: Color
+    ) {
+        window()
+        // raylib counts to `rings + 2` in `int`.
+        if rings > 2147483645 {
+            panic!("a sphere has fewer rings than an i32 holds")
+        }
+        native::DrawSphereEx(vector3_to_c(center_pos), radius, rings, slices, color_to_c(color))
+    }
+
+    /// Draw sphere wires
+    ///
+    /// The library's `DrawSphereWires`: `void DrawSphereWires(Vector3 centerPos, float radius, int rings, int slices, Color color)`.
+    #[main_thread]
+    fn draw_sphere_wires(
+        &self,
+        center_pos: Vector3,
+        radius: f32,
+        rings: i32,
+        slices: i32,
+        color: Color
+    ) {
+        window()
+        // raylib counts to `rings + 2` in `int`.
+        if rings > 2147483645 {
+            panic!("a sphere has fewer rings than an i32 holds")
+        }
+        native::DrawSphereWires(vector3_to_c(center_pos), radius, rings, slices, color_to_c(color))
+    }
+
+    /// Draw a cylinder/cone
+    ///
+    /// The library's `DrawCylinder`: `void DrawCylinder(Vector3 position, float radiusTop, float radiusBottom, float height, int slices, Color color)`.
+    #[main_thread]
+    fn draw_cylinder(
+        &self,
+        position: Vector3,
+        radius_top: f32,
+        radius_bottom: f32,
+        height: f32,
+        slices: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCylinder(vector3_to_c(position), radius_top, radius_bottom, height, slices, color_to_c(color))
+    }
+
+    /// Draw a cylinder with base at startPos and top at endPos
+    ///
+    /// The library's `DrawCylinderEx`: `void DrawCylinderEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color)`.
+    #[main_thread]
+    fn draw_cylinder_ex(
+        &self,
+        start_pos: Vector3,
+        end_pos: Vector3,
+        start_radius: f32,
+        end_radius: f32,
+        sides: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCylinderEx(vector3_to_c(start_pos), vector3_to_c(end_pos), start_radius, end_radius, sides, color_to_c(color))
+    }
+
+    /// Draw a cylinder/cone wires
+    ///
+    /// The library's `DrawCylinderWires`: `void DrawCylinderWires(Vector3 position, float radiusTop, float radiusBottom, float height, int slices, Color color)`.
+    #[main_thread]
+    fn draw_cylinder_wires(
+        &self,
+        position: Vector3,
+        radius_top: f32,
+        radius_bottom: f32,
+        height: f32,
+        slices: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCylinderWires(vector3_to_c(position), radius_top, radius_bottom, height, slices, color_to_c(color))
+    }
+
+    /// Draw a cylinder wires with base at startPos and top at endPos
+    ///
+    /// The library's `DrawCylinderWiresEx`: `void DrawCylinderWiresEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color)`.
+    #[main_thread]
+    fn draw_cylinder_wires_ex(
+        &self,
+        start_pos: Vector3,
+        end_pos: Vector3,
+        start_radius: f32,
+        end_radius: f32,
+        sides: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCylinderWiresEx(vector3_to_c(start_pos), vector3_to_c(end_pos), start_radius, end_radius, sides, color_to_c(color))
+    }
+
+    /// Draw a capsule with the center of its sphere caps at startPos and endPos
+    ///
+    /// The library's `DrawCapsule`: `void DrawCapsule(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color)`.
+    #[main_thread]
+    fn draw_capsule(
+        &self,
+        start_pos: Vector3,
+        end_pos: Vector3,
+        radius: f32,
+        slices: i32,
+        rings: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCapsule(vector3_to_c(start_pos), vector3_to_c(end_pos), radius, slices, rings, color_to_c(color))
+    }
+
+    /// Draw capsule wireframe with the center of its sphere caps at startPos and endPos
+    ///
+    /// The library's `DrawCapsuleWires`: `void DrawCapsuleWires(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color)`.
+    #[main_thread]
+    fn draw_capsule_wires(
+        &self,
+        start_pos: Vector3,
+        end_pos: Vector3,
+        radius: f32,
+        slices: i32,
+        rings: i32,
+        color: Color
+    ) {
+        window()
+        native::DrawCapsuleWires(vector3_to_c(start_pos), vector3_to_c(end_pos), radius, slices, rings, color_to_c(color))
+    }
+
+    /// Draw a plane XZ
+    ///
+    /// The library's `DrawPlane`: `void DrawPlane(Vector3 centerPos, Vector2 size, Color color)`.
+    #[main_thread]
+    fn draw_plane(&self, center_pos: Vector3, size: Vector2, color: Color) {
+        window()
+        native::DrawPlane(vector3_to_c(center_pos), vector2_to_c(size), color_to_c(color))
+    }
+
+    /// Draw a ray line
+    ///
+    /// The library's `DrawRay`: `void DrawRay(Ray ray, Color color)`.
+    #[main_thread]
+    fn draw_ray(&self, ray: Ray, color: Color) {
+        window()
+        native::DrawRay(ray_to_c(ray), color_to_c(color))
+    }
+
+    /// Draw a grid (centered at (0, 0, 0))
+    ///
+    /// The library's `DrawGrid`: `void DrawGrid(int slices, float spacing)`.
+    #[main_thread]
+    fn draw_grid(&self, slices: i32, spacing: f32) {
+        window()
+        native::DrawGrid(slices, spacing)
+    }
+
+    /// Draw bounding box (wires)
+    ///
+    /// The library's `DrawBoundingBox`: `void DrawBoundingBox(BoundingBox box, Color color)`.
+    #[main_thread]
+    fn draw_bounding_box(&self, box: BoundingBox, color: Color) {
+        window()
+        native::DrawBoundingBox(bounding_box_to_c(box), color_to_c(color))
+    }
+
+    /// Draw a billboard texture
+    ///
+    /// The library's `DrawBillboard`: `void DrawBillboard(Camera3D camera, Texture texture, Vector3 position, float scale, Color tint)`.
+    #[main_thread]
+    fn draw_billboard(
+        &self,
+        camera: Camera3D,
+        texture: &Texture,
+        position: Vector3,
+        scale: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawBillboard(camera3d_to_c(camera), texture.m, vector3_to_c(position), scale, color_to_c(tint))
+    }
+
+    /// Draw a billboard texture defined by source
+    ///
+    /// The library's `DrawBillboardRec`: `void DrawBillboardRec(Camera3D camera, Texture texture, Rectangle source, Vector3 position, Vector2 size, Color tint)`.
+    #[main_thread]
+    fn draw_billboard_rec(
+        &self,
+        camera: Camera3D,
+        texture: &Texture,
+        source: Rectangle,
+        position: Vector3,
+        size: Vector2,
+        tint: Color
+    ) {
+        window()
+        native::DrawBillboardRec(camera3d_to_c(camera), texture.m, rectangle_to_c(source), vector3_to_c(position), vector2_to_c(size), color_to_c(tint))
+    }
+
+    /// Draw a billboard texture defined by source and rotation
+    ///
+    /// The library's `DrawBillboardPro`: `void DrawBillboardPro(Camera3D camera, Texture texture, Rectangle source, Vector3 position, Vector3 up, Vector2 size, Vector2 origin, float rotation, Color tint)`.
+    #[main_thread]
+    fn draw_billboard_pro(
+        &self,
+        camera: Camera3D,
+        texture: &Texture,
+        source: Rectangle,
+        position: Vector3,
+        up: Vector3,
+        size: Vector2,
+        origin: Vector2,
+        rotation: f32,
+        tint: Color
+    ) {
+        window()
+        native::DrawBillboardPro(camera3d_to_c(camera), texture.m, rectangle_to_c(source), vector3_to_c(position), vector3_to_c(up), vector2_to_c(size), vector2_to_c(origin), rotation, color_to_c(tint))
+    }
+
+    /// Draw lines sequence (using gl lines)
+    ///
+    /// The library's `DrawLineStrip`: `void DrawLineStrip(const Vector2 *points, int pointCount, Color color)`.
+    #[main_thread]
+    fn draw_line_strip(&self, points: &[]Vector2, color: Color) {
+        window()
+        native::DrawLineStrip(points2(points), count(points.len), color_to_c(color))
+    }
+
+    /// Draw a triangle fan defined by points (first vertex is the center)
+    ///
+    /// The library's `DrawTriangleFan`: `void DrawTriangleFan(const Vector2 *points, int pointCount, Color color)`.
+    #[main_thread]
+    fn draw_triangle_fan(&self, points: &[]Vector2, color: Color) {
+        window()
+        native::DrawTriangleFan(points2(points), count(points.len), color_to_c(color))
+    }
+
+    /// Draw a triangle strip defined by points
+    ///
+    /// The library's `DrawTriangleStrip`: `void DrawTriangleStrip(const Vector2 *points, int pointCount, Color color)`.
+    #[main_thread]
+    fn draw_triangle_strip(&self, points: &[]Vector2, color: Color) {
+        window()
+        native::DrawTriangleStrip(points2(points), count(points.len), color_to_c(color))
+    }
+
+    /// Draw spline: Linear, minimum 2 points
+    ///
+    /// The library's `DrawSplineLinear`: `void DrawSplineLinear(const Vector2 *points, int pointCount, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_linear(&self, points: &[]Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawSplineLinear(points2(points), count(points.len), thick, color_to_c(color))
+    }
+
+    /// Draw spline: B-Spline, minimum 4 points
+    ///
+    /// The library's `DrawSplineBasis`: `void DrawSplineBasis(const Vector2 *points, int pointCount, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_basis(&self, points: &[]Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawSplineBasis(points2(points), count(points.len), thick, color_to_c(color))
+    }
+
+    /// Draw spline: Catmull-Rom, minimum 4 points
+    ///
+    /// The library's `DrawSplineCatmullRom`: `void DrawSplineCatmullRom(const Vector2 *points, int pointCount, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_catmull_rom(&self, points: &[]Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawSplineCatmullRom(points2(points), count(points.len), thick, color_to_c(color))
+    }
+
+    /// Draw spline: Quadratic Bezier, minimum 3 points (1 control point): [p1, c2, p3, c4...]
+    ///
+    /// The library's `DrawSplineBezierQuadratic`: `void DrawSplineBezierQuadratic(const Vector2 *points, int pointCount, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_bezier_quadratic(&self, points: &[]Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawSplineBezierQuadratic(points2(points), count(points.len), thick, color_to_c(color))
+    }
+
+    /// Draw spline: Cubic Bezier, minimum 4 points (2 control points): [p1, c2, c3, p4, c5, c6...]
+    ///
+    /// The library's `DrawSplineBezierCubic`: `void DrawSplineBezierCubic(const Vector2 *points, int pointCount, float thick, Color color)`.
+    #[main_thread]
+    fn draw_spline_bezier_cubic(&self, points: &[]Vector2, thick: f32, color: Color) {
+        window()
+        native::DrawSplineBezierCubic(points2(points), count(points.len), thick, color_to_c(color))
+    }
+
+    /// Draw a triangle strip defined by points
+    ///
+    /// The library's `DrawTriangleStrip3D`: `void DrawTriangleStrip3D(const Vector3 *points, int pointCount, Color color)`.
+    #[main_thread]
+    fn draw_triangle_strip_3d(&self, points: &[]Vector3, color: Color) {
+        window()
+        let all = unsafe {
+            points.ptr as ^native::Vector3
+        }
+        native::DrawTriangleStrip3D(all, count(points.len), color_to_c(color))
+    }
+
+    /// Set background color (framebuffer clear color)
+    ///
+    /// The library's `ClearBackground`: `void ClearBackground(Color color)`.
+    #[main_thread]
+    fn clear_background(&self, color: Color) {
+        window()
+        native::ClearBackground(color_to_c(color))
+    }
+}
+
+/// A frame, `window.begin_drawing()`, ended when it goes out of scope (`EndDrawing`): what the
+/// window shows next, drawn by its `Draw` methods.
+pub view struct Frame {
+    m_window: &Window
+    tie @window = m_window
+
+    pub(module) Frame(window: &Window into @window) {
+        m_window = window
+    }
+}
+
+impl Draw for Frame {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl Drop for Frame {
+    /// End canvas drawing and swap buffers (double buffering)
+    ///
+    /// The library's `EndDrawing`: `void EndDrawing(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndDrawing()
+        }
+    }
+}
+
+/// 2D through a camera, `d.begin_mode_2d(camera)`, ended when it goes out of scope.
+pub view struct Mode2D<view P> {
+    m_parent: &P
+    tie @parent = m_parent
+
+    #[main_thread]
+    pub(module) Mode2D(parent: &P into @parent, camera: Camera2D) {
+        m_parent = parent
+        window()
+        native::BeginMode2D(camera2d_to_c(camera))
+    }
+}
+
+impl<view P> Draw for Mode2D<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for Mode2D<P> {
+    /// Ends 2D mode with custom camera
+    ///
+    /// The library's `EndMode2D`: `void EndMode2D(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndMode2D()
+        }
+    }
+}
+
+/// 3D through a camera, `d.begin_mode_3d(camera)`, ended when it goes out of scope.
+pub view struct Mode3D<view P> {
+    m_parent: &P
+    tie @parent = m_parent
+
+    #[main_thread]
+    pub(module) Mode3D(parent: &P into @parent, camera: Camera3D) {
+        m_parent = parent
+        window()
+        gl_pushing()
+        native::BeginMode3D(camera3d_to_c(camera))
+    }
+}
+
+impl<view P> Draw for Mode3D<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for Mode3D<P> {
+    /// Ends 3D mode and returns to default 2D orthographic mode
+    ///
+    /// The library's `EndMode3D`: `void EndMode3D(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            gl_popping()
+            native::EndMode3D()
+        }
+    }
+}
+
+/// Drawing into a render texture, `begin_texture_mode(&target)`, ended when it goes out of
+/// scope.
+pub view struct TextureMode<view P> {
+    m_parent: &P
+    m_target: &RenderTexture
+    tie @parent = m_parent
+    tie @target = m_target
+
+    #[main_thread]
+    pub(module) TextureMode(parent: &P into @parent, target: &RenderTexture into @target) {
+        m_parent = parent
+        m_target = target
+        window()
+        native::BeginTextureMode(render_texture_to_c(target))
+    }
+}
+
+impl<view P> Draw for TextureMode<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for TextureMode<P> {
+    /// Ends drawing to render texture
+    ///
+    /// The library's `EndTextureMode`: `void EndTextureMode(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndTextureMode()
+        }
+    }
+}
+
+/// Drawing with a shader, `d.begin_shader_mode(&shader)`, ended when it goes out of scope.
+pub view struct ShaderMode<view P> {
+    m_parent: &P
+    m_shader: &Shader
+    tie @parent = m_parent
+    tie @shader = m_shader
+
+    #[main_thread]
+    pub(module) ShaderMode(parent: &P into @parent, shader: &Shader into @shader) {
+        m_parent = parent
+        m_shader = shader
+        window()
+        native::BeginShaderMode(shader.m)
+        SHADER_IN_USE = shader.m.locs
+    }
+}
+
+impl<view P> Draw for ShaderMode<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for ShaderMode<P> {
+    /// End custom shader drawing (use default shader)
+    ///
+    /// The library's `EndShaderMode`: `void EndShaderMode(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndShaderMode()
+        }
+        SHADER_IN_USE = null
+    }
+}
+
+/// Drawing with a blend mode, `d.begin_blend_mode(.ADDITIVE)`, ended when it goes out of
+/// scope. Named for the scope, since `BlendMode` is raylib's enum of the modes.
+pub view struct BlendModeScope<view P> {
+    m_parent: &P
+    tie @parent = m_parent
+
+    #[main_thread]
+    pub(module) BlendModeScope(parent: &P into @parent, mode: BlendMode) {
+        m_parent = parent
+        window()
+        native::BeginBlendMode(mode as i32)
+    }
+}
+
+impl<view P> Draw for BlendModeScope<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for BlendModeScope<P> {
+    /// End blending mode (reset to default: alpha blending)
+    ///
+    /// The library's `EndBlendMode`: `void EndBlendMode(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndBlendMode()
+        }
+    }
+}
+
+/// Drawing inside a rectangle of the screen, `d.begin_scissor_mode(x, y, w, h)`, ended when it
+/// goes out of scope.
+pub view struct ScissorMode<view P> {
+    m_parent: &P
+    tie @parent = m_parent
+
+    #[main_thread]
+    pub(module) ScissorMode(parent: &P into @parent, x: i32, y: i32, width: i32, height: i32) {
+        m_parent = parent
+        window()
+        native::BeginScissorMode(x, y, width, height)
+    }
+}
+
+impl<view P> Draw for ScissorMode<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for ScissorMode<P> {
+    /// End scissor mode
+    ///
+    /// The library's `EndScissorMode`: `void EndScissorMode(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndScissorMode()
+        }
+    }
+}
+
+/// Drawing for a VR headset's two eyes, `d.begin_vr_stereo_mode(config)`, ended when it goes
+/// out of scope.
+pub view struct VrStereoMode<view P> {
+    m_parent: &P
+    tie @parent = m_parent
+
+    #[main_thread]
+    pub(module) VrStereoMode(parent: &P into @parent, config: VrStereoConfig) {
+        m_parent = parent
+        window()
+        native::BeginVrStereoMode(vr_stereo_config_to_c(config))
+    }
+}
+
+impl<view P> Draw for VrStereoMode<P> {
+    fn seal(&self) -> DrawSeal {
+        return DrawSeal()
+    }
+}
+
+impl<view P> Drop for VrStereoMode<P> {
+    /// End stereo rendering (requires VR simulator)
+    ///
+    /// The library's `EndVrStereoMode`: `void EndVrStereoMode(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if native::IsWindowReady() {
+            native::EndVrStereoMode()
+        }
+    }
+}

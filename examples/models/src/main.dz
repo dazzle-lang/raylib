@@ -1,0 +1,100 @@
+// Meshes raylib generates, each made a model that turns, coloured by its material and lit by
+// a shader of the program's own whose light the program moves through a uniform. The shader
+// is GLSL 330 on the desktop and GLSL ES 1.00 on the web, which draws with WebGL:
+//
+//   dz run examples/models
+//   dz run examples/models -- --frames 120
+//   dz build --target web examples/models
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+/// A shader that lights a material's colour from `lightDir`, half of it ambient.
+#[main_thread]
+fn lit_shader() !-> rl::Shader {
+    #if OS_WEB {
+        return rl::Shader::load_from_memory("#version 100\nattribute vec3 vertexPosition;\nattribute vec3 vertexNormal;\nuniform mat4 mvp;\nuniform mat4 matNormal;\nvarying vec3 normal;\nvoid main() { normal = normalize(vec3(matNormal * vec4(vertexNormal, 1.0))); gl_Position = mvp * vec4(vertexPosition, 1.0); }\n", "#version 100\nprecision mediump float;\nvarying vec3 normal;\nuniform vec4 colDiffuse;\nuniform vec3 lightDir;\nvoid main() { float d = max(dot(normalize(normal), -normalize(lightDir)), 0.0); gl_FragColor = vec4(colDiffuse.rgb * (0.35 + 0.65 * d), 1.0); }\n") or return
+    } #else {
+        return rl::Shader::load_from_memory("#version 330\nin vec3 vertexPosition;\nin vec3 vertexNormal;\nuniform mat4 mvp;\nuniform mat4 matNormal;\nout vec3 normal;\nvoid main() { normal = normalize(vec3(matNormal * vec4(vertexNormal, 1.0))); gl_Position = mvp * vec4(vertexPosition, 1.0); }\n", "#version 330\nin vec3 normal;\nuniform vec4 colDiffuse;\nuniform vec3 lightDir;\nout vec4 color;\nvoid main() { float d = max(dot(normalize(normal), -normalize(lightDir)), 0.0); color = vec4(colDiffuse.rgb * (0.35 + 0.65 * d), 1.0); }\n") or return
+    }
+}
+
+/// A model of `mesh`, in `color`, drawn with `shader`.
+#[main_thread]
+fn model_of(mesh: rl::Mesh, color: rl::Color, shader: &rl::Shader) -> rl::Model {
+    let mut model = rl::Model::from_mesh(mesh)
+    model.set_material_color(0, .ALBEDO, color)
+    model.set_shader(shader)
+    return model
+}
+
+/// The example, whose window and shader pass on their errors for `main` to say.
+#[main_thread]
+fn run(limit: i64) !-> void {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: models and a shader") or return
+    window.set_target_fps(60)
+
+    let shader = lit_shader() or return
+    let light = shader.location_of("lightDir") or {
+        return error("the shader takes no lightDir")
+    }
+    let mut models = List<rl::Model>()
+    models.push(model_of(rl::Mesh::gen_cube(1.6, 1.6, 1.6), .ORANGE, &shader))
+    models.push(model_of(rl::Mesh::gen_sphere(1.0, 24, 24), .SKYBLUE, &shader))
+    models.push(model_of(rl::Mesh::gen_torus(0.6, 0.6, 24, 24), .LIME, &shader))
+    models.push(model_of(rl::Mesh::gen_knot(0.8, 0.8, 64, 64), .PURPLE, &shader))
+    models.push(model_of(rl::Mesh::gen_cylinder(0.8, 1.6, 24), .MAROON, &shader))
+    let up = rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 }
+
+    let camera = rl::Camera3D{
+        position: rl::Vector3{ x: 0.0, y: 4.0, z: 9.0 },
+        target: rl::Vector3{ x: 0.0, y: 0.5, z: 0.0 },
+        up: up,
+        fovy: 45.0,
+        projection: .PERSPECTIVE,
+    }
+
+    let mut time: f32 = 0.0
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        time += window.frame_time()
+        // The light circles the scene from above; its direction is where it shines.
+        let dir = [time.cos(), -1.0, time.sin()]
+        shader.set_value(light, dir[..], .VEC3)
+        for i in 0..models.len() {
+            let axis = rl::Vector3{ x: 0.3, y: 1.0, z: 0.2 }.normalized()
+            let turn = rl::Quaternion::from_axis_angle(axis, time + i as f32)
+            models[i].set_transform(turn.to_matrix())
+        }
+
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        {
+            let m = d.begin_mode_3d(camera)
+            for i in 0..models.len() {
+                let x = (i as f32 - 2.0) * 2.6
+                m.draw_model(&models[i], rl::Vector3{ x: x, y: 1.0, z: 0.0 }, 1.0, .WHITE)
+            }
+            m.draw_grid(14, 1.0)
+        }
+        d.draw_text("Generated meshes, lit by the program's own shader", 10, 10, 20, .DARKGRAY)
+        d.draw_fps(10, 420)
+        frame += 1
+    }
+}
+
+fn main() {
+    run(frames_to_run()) or { e ->
+        eprintln!("{}", e.message)
+    }
+}

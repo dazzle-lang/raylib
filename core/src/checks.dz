@@ -1,0 +1,175 @@
+// What raylib 6.0 indexes, divides by or allocates with an argument and does not check,
+// which this binding checks in its place, panicking where raylib would reach past its
+// memory. Read against raylib's source, at the commit `dazzle.lock` pins, on 2026-12-15.
+
+/// raylib draws, and changes its window, through what `InitWindow` makes and `CloseWindow`
+/// frees, and checks neither: before a window, or after it closes, a draw reaches a null
+/// batch and a window call a null GLFW window.
+#[main_thread]
+pub fn window() {
+    if !native::IsWindowReady() {
+        panic!("raylib draws and changes its window while one is open: rl::Window::open first")
+    }
+}
+
+/// raylib allocates an image's pixels with `int` arithmetic, `width*height*bytes`, and checks
+/// neither the sizes nor what the allocation gives. Sizes are held where 16 bytes a pixel,
+/// the most a format has, still fits.
+pub fn pixels(width: i32, height: i32) {
+    if width <= 0 || height <= 0 || width as i64 * height as i64 * 16 > 2147483647 {
+        panic!("an image is 1 by 1 pixel at least, and 2^27 pixels at most")
+    }
+}
+
+/// A coordinate raylib turns into an `int` index: a NaN, or one out of an `int`'s range, is
+/// undefined in C.
+fn small(v: f32) -> bool {
+    return v > -1073741824.0 && v < 1073741824.0
+}
+
+/// A rectangle inside an image of `width` by `height`, which raylib reads row by row without
+/// clamping it (`ImageFromImage`).
+fn inside(rec: Rectangle, width: i32, height: i32) {
+    let placed = rec.x >= 0.0 && rec.y >= 0.0 && rec.width >= 1.0 && rec.height >= 1.0
+    if !placed || rec.x + rec.width > width as f32 || rec.y + rec.height > height as f32 {
+        panic!("the rectangle is not inside the image")
+    }
+}
+
+/// `bytes` holds `width` by `height` pixels of `format`, as `GetPixelDataSize` counts them,
+/// which raylib reads without a length.
+#[main_thread]
+fn pixel_bytes(bytes: usize, width: i32, height: i32, format: i32) {
+    let need = native::GetPixelDataSize(width, height, format)
+    if need <= 0 || bytes < need as usize {
+        panic!("too few bytes for the pixels raylib reads")
+    }
+}
+
+/// A length raylib takes as an `int`.
+pub fn count(n: usize) -> i32 {
+    if n > 2147483647 {
+        panic!("raylib counts in an i32")
+    }
+    return n as i32
+}
+
+/// The points as raylib's: a `Vector2` is laid out as raylib's (spec §7.3).
+fn points2(points: &[]Vector2) -> ^native::Vector2 in points@* {
+    unsafe {
+        return points.ptr as ^native::Vector2
+    }
+}
+
+/// A path raylib copies into a buffer of 256 bytes on Windows unchecked, after reading its
+/// second byte.
+fn short_path(path: &cstr) {
+    let n = (path as &str).byte_len
+    if n == 0 || n > 250 {
+        panic!("raylib takes a path of 1 to 250 bytes here")
+    }
+}
+
+/// Text raylib returns, copied before its next call writes over it, from its own buffers or
+/// the text it was given. `null` is no text, and a byte that is not UTF-8, from a file or the
+/// system, is read as `?`.
+pub fn copied(text: ^cstr) -> String {
+    if text == null {
+        return String("")
+    }
+    return utf8_of(unsafe {
+        text as &str
+    } as &[]u8)
+}
+
+/// C's `char *`, as `copied`.
+fn copied_chars(text: ^mut i8) -> String {
+    if text == null {
+        return String("")
+    }
+    unsafe {
+        let c = text as ^u8 as &cstr
+        return utf8_of(c as &str as &[]u8)
+    }
+}
+
+/// The bytes as text, each byte that is not UTF-8 as `?`.
+fn utf8_of(bytes: &[]u8) -> String {
+    return String::from_utf8(bytes) or ascii_of(bytes)
+}
+
+/// The bytes as text, each byte past ASCII as `?`.
+fn ascii_of(bytes: &[]u8) -> String {
+    let mut out = String("")
+    for b in bytes {
+        if b < 128 {
+            out.push(b as char)
+        } else {
+            out.push('?')
+        }
+    }
+    return out
+}
+
+/// Bytes raylib allocated, copied, and freed.
+pub fn bytes_of(p: ^mut u8, size: i32) -> List<u8> {
+    let mut out = List<u8>()
+    if p == null {
+        return out
+    }
+    unsafe {
+        for b in p[0..size as usize] {
+            out.push(b)
+        }
+    }
+    unsafe {
+        native::MemFree(p as ^mut void)
+    }
+    return out
+}
+
+/// The paths of a list raylib made, copied, and the list freed.
+#[main_thread]
+fn paths_of(list: native::FilePathList, dropped: bool) -> List<String> {
+    let mut out = List<String>()
+    unsafe {
+        for i in 0..list.count as usize {
+            out.push(copied_chars(list.paths[i]))
+        }
+    }
+    if dropped {
+        native::UnloadDroppedFiles(list)
+    } else {
+        native::UnloadDirectoryFiles(list)
+    }
+    return out
+}
+
+/// raylib's image formats, `.UNCOMPRESSED_GRAYSCALE` to
+/// `.COMPRESSED_ASTC_8x8_RGBA`.
+fn format_at(format: i32, uncompressed: bool) {
+    let last = if uncompressed {
+        13
+    } else {
+        24
+    }
+    if format < 1 || format > last {
+        panic!("no such raylib pixel format")
+    }
+}
+
+/// raylib locks its audio device to change a callback, a mutex `AudioDevice::open` makes.
+#[main_thread]
+fn audio_device() {
+    if !native::IsAudioDeviceReady() {
+        panic!("raylib changes its audio callbacks while its device is open: rl::AudioDevice::open first")
+    }
+}
+
+/// A count raylib keeps in an `int`, as a `usize`: 0 for none, never below.
+fn counted(n: i32) -> usize {
+    if n < 0 {
+        return 0
+    }
+    return n as usize
+}

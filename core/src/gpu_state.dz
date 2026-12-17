@@ -1,0 +1,45 @@
+// What rlgl keeps to itself and both the binding's drawing (`draw.dz`, `window.dz`) and its
+// rlgl, `rl::gl`, must agree on: how deep the program has pushed rlgl's matrix stack, and the
+// render batch it made active. `pub` for `gl`; no program reaches this module.
+
+/// rlgl's matrix stack, `RL_MAX_MATRIX_STACK_SIZE` matrices, which `rlPushMatrix` writes past
+/// unchecked. rlgl keeps its count to itself, so the binding counts the program's own pushes
+/// and leaves 4 for raylib's: 3D mode keeps one, and a draw that moves what it draws one more.
+pub static GL_PUSHED: i32 = 0
+
+const GL_PUSH_LIMIT: i32 = 28
+
+/// The render batch the program made active, whose memory rlgl keeps the address of.
+pub static GL_ACTIVE_BATCH: ^mut native::rlRenderBatch = null
+
+/// One push more of rlgl's matrix stack, by the program or by its 3D mode, which pushes one
+/// until it ends: a panic past 28.
+#[main_thread]
+pub fn gl_pushing() {
+    if GL_PUSHED >= GL_PUSH_LIMIT {
+        panic!("rlgl's matrix stack is full: a program pushes 28 deep at most, 3D modes counted")
+    }
+    GL_PUSHED += 1
+}
+
+/// One push fewer, as rlgl pops none past the first.
+#[main_thread]
+pub fn gl_popping() {
+    if GL_PUSHED > 0 {
+        GL_PUSHED -= 1
+    }
+}
+
+/// Where OpenGL writes a whole texture into a buffer rlgl sizes from the width and height it
+/// is given (`glGetTexImage`, desktop OpenGL), a panic unless they are the texture's.
+/// `Texture`'s are the program's to set, so `Image::from_texture` asks too.
+#[main_thread]
+pub fn texture_sized(id: u32, width: i32, height: i32) {
+    let v = native::rlGetVersion()
+    if v == native::RL_OPENGL_ES_20 as i32 || v == native::RL_OPENGL_ES_30 as i32 {
+        return
+    }
+    if shim::dzrl_texture_width(id) != width || shim::dzrl_texture_height(id) != height {
+        panic!("the texture is not the size given: OpenGL writes all of it")
+    }
+}

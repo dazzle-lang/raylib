@@ -1,0 +1,108 @@
+// raylib's audio device: a value of the program's, opened by `AudioDevice::open` and closed
+// when it goes out of scope, which sounds, music and streams play through.
+
+/// How many times the audio device has opened, which each sound, music and stream keeps as it
+/// is made: what was made for a device that has closed is never freed through the one open
+/// now, whose list of buffers it is not in.
+static AUDIO_GENERATION: u32 = 0
+
+/// The device open now's number, `AUDIO_GENERATION`, or 0 with none open.
+#[main_thread]
+fn audio_generation() -> u32 {
+    if !native::IsAudioDeviceReady() {
+        return 0
+    }
+    return AUDIO_GENERATION
+}
+
+/// Whether what was made for device `generation` can be freed: that device is the one open.
+/// One that outlives it is left to the process's end.
+#[main_thread]
+fn audio_alive(generation: u32) -> bool {
+    return generation != 0 && generation == AUDIO_GENERATION && native::IsAudioDeviceReady()
+}
+
+/// raylib's audio device, closed when it goes out of scope (`CloseAudioDevice`). raylib has one
+/// at a time. Declared before the sounds it plays, it closes after them.
+///
+/// ```dz
+/// let audio = rl::AudioDevice::open() or return
+/// let click = rl::Sound::load("click.wav") or return
+/// click.play()
+/// ```
+pub struct AudioDevice {
+    m_generation: u32 = 0
+
+    pub(module) AudioDevice(generation: u32) {
+        m_generation = generation
+    }
+}
+
+impl AudioDevice {
+    /// Initialize audio device and context
+    ///
+    /// The library's `InitAudioDevice`: `void InitAudioDevice(void)`.
+    /// An error where one is open already, or where the system gives none.
+    #[main_thread]
+    pub fn open() !-> AudioDevice {
+        if native::IsAudioDeviceReady() {
+            return error(RaylibError::NoAudioDevice, "raylib has one audio device at a time, and one is open")
+        }
+        native::InitAudioDevice()
+        if !native::IsAudioDeviceReady() {
+            return error(RaylibError::NoAudioDevice, "raylib could not open the audio device: its log says why")
+        }
+        AUDIO_GENERATION += 1
+        return AudioDevice(AUDIO_GENERATION)
+    }
+
+    /// Set master volume (listener)
+    ///
+    /// The library's `SetMasterVolume`: `void SetMasterVolume(float volume)`.
+    #[main_thread]
+    pub fn set_master_volume(&mut self, volume: f32) {
+        native::SetMasterVolume(volume)
+    }
+
+    /// Get master volume (listener)
+    ///
+    /// The library's `GetMasterVolume`: `float GetMasterVolume(void)`.
+    #[main_thread]
+    pub fn master_volume(&self) -> f32 {
+        return native::GetMasterVolume()
+    }
+
+    /// Attach audio stream processor to the entire audio pipeline, receives frames x 2 samples as 'float' (stereo)
+    ///
+    /// The library's `AttachAudioMixedProcessor`: `void AttachAudioMixedProcessor(void (*)(void *, unsigned int) processor)`.
+    /// raylib calls `processor` with every sound's samples once it has mixed them: a buffer of
+    /// `frames` frames of the device's two `f32` channels, to read or change. Processors run in
+    /// the order they were attached.
+    #[main_thread]
+    pub fn attach_mixed_processor(&mut self, processor: fn(^mut void, u32)) {
+        audio_device()
+        native::AttachAudioMixedProcessor(processor)
+    }
+
+    /// Detach audio stream processor from the entire audio pipeline
+    ///
+    /// The library's `DetachAudioMixedProcessor`: `void DetachAudioMixedProcessor(void (*)(void *, unsigned int) processor)`.
+    /// Stops raylib calling `processor` for the mixed samples, each time it was attached.
+    #[main_thread]
+    pub fn detach_mixed_processor(&mut self, processor: fn(^mut void, u32)) {
+        audio_device()
+        native::DetachAudioMixedProcessor(processor)
+    }
+}
+
+impl Drop for AudioDevice {
+    /// Close the audio device and context
+    ///
+    /// The library's `CloseAudioDevice`: `void CloseAudioDevice(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if audio_alive(m_generation) {
+            native::CloseAudioDevice()
+        }
+    }
+}

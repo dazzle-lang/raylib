@@ -1,0 +1,38 @@
+// The smallest raylib program: a window, a frame loop, and text drawn in it.
+//
+//   dz run examples/basic_window
+//
+// `dz run examples/basic_window -- --frames 120` draws that many frames and stops, as CI's
+// smoke run does; with no argument it runs until the window is closed.
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+fn main() {
+    let limit = frames_to_run()
+    // The window closes when `window` goes out of scope.
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: a window") or { e ->
+        eprintln!("{}", e.message)
+        return
+    }
+    window.set_target_fps(60)
+
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        // The frame is shown when `d` goes out of scope, at the end of the loop's turn.
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        d.draw_text("Congrats! You created your first window!", 190, 200, 20, .LIGHTGRAY)
+        frame += 1
+    }
+}

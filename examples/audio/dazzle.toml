@@ -1,0 +1,10 @@
+[module]
+name    = "audio"
+sources = ["src/**/*.dz"]
+
+[dependencies]
+std = { open = true }
+rl  = { path = "../.." }
+
+[build]
+output = "executable"

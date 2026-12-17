@@ -4,19 +4,25 @@
 // binding's part that `dz test` on the desktop does not reach.
 
 #[main_thread]
-fn lit_shader() -> rl::Shader {
+fn lit_shader() !-> rl::Shader {
     #if OS_WEB {
-        return rl::Shader::load_from_memory("#version 100\nattribute vec3 vertexPosition;\nattribute vec3 vertexNormal;\nuniform mat4 mvp;\nuniform mat4 matNormal;\nvarying vec3 normal;\nvoid main() { normal = normalize(vec3(matNormal * vec4(vertexNormal, 1.0))); gl_Position = mvp * vec4(vertexPosition, 1.0); }\n", "#version 100\nprecision mediump float;\nvarying vec3 normal;\nuniform vec4 colDiffuse;\nvoid main() { float d = max(dot(normal, normalize(vec3(0.4, 1.0, 0.3))), 0.0); gl_FragColor = vec4(colDiffuse.rgb * (0.3 + 0.7 * d), 1.0); }\n")
+        return rl::Shader::load_from_memory("#version 100\nattribute vec3 vertexPosition;\nattribute vec3 vertexNormal;\nuniform mat4 mvp;\nuniform mat4 matNormal;\nvarying vec3 normal;\nvoid main() { normal = normalize(vec3(matNormal * vec4(vertexNormal, 1.0))); gl_Position = mvp * vec4(vertexPosition, 1.0); }\n", "#version 100\nprecision mediump float;\nvarying vec3 normal;\nuniform vec4 colDiffuse;\nvoid main() { float d = max(dot(normal, normalize(vec3(0.4, 1.0, 0.3))), 0.0); gl_FragColor = vec4(colDiffuse.rgb * (0.3 + 0.7 * d), 1.0); }\n") or return
     } #else {
-        return rl::Shader::load_from_memory("#version 330\nin vec3 vertexPosition;\nin vec3 vertexNormal;\nuniform mat4 mvp;\nuniform mat4 matNormal;\nout vec3 normal;\nvoid main() { normal = normalize(vec3(matNormal * vec4(vertexNormal, 1.0))); gl_Position = mvp * vec4(vertexPosition, 1.0); }\n", "#version 330\nin vec3 normal;\nuniform vec4 colDiffuse;\nout vec4 color;\nvoid main() { float d = max(dot(normal, normalize(vec3(0.4, 1.0, 0.3))), 0.0); color = vec4(colDiffuse.rgb * (0.3 + 0.7 * d), 1.0); }\n")
+        return rl::Shader::load_from_memory("#version 330\nin vec3 vertexPosition;\nin vec3 vertexNormal;\nuniform mat4 mvp;\nuniform mat4 matNormal;\nout vec3 normal;\nvoid main() { normal = normalize(vec3(matNormal * vec4(vertexNormal, 1.0))); gl_Position = mvp * vec4(vertexPosition, 1.0); }\n", "#version 330\nin vec3 normal;\nuniform vec4 colDiffuse;\nout vec4 color;\nvoid main() { float d = max(dot(normal, normalize(vec3(0.4, 1.0, 0.3))), 0.0); color = vec4(colDiffuse.rgb * (0.3 + 0.7 * d), 1.0); }\n") or return
     }
 }
 
 fn main() {
-    rl::init_window(640, 360, "raylib for Dazzle, on the web")
-    rl::set_target_fps(60)
-    println!("{}", rl::gl_get_version().name())
-    let shader = lit_shader()
+    let mut window = rl::Window::open(640, 360, "raylib for Dazzle, on the web") or { e ->
+        eprintln!("{}", e.message)
+        return
+    }
+    window.set_target_fps(60)
+    println!("{}", rl::gl::get_version().name())
+    let shader = lit_shader() or { e ->
+        eprintln!("{}", e.message)
+        return
+    }
     let mut cube = rl::Model::from_mesh(rl::Mesh::gen_cube(2.0, 2.0, 2.0))
     cube.set_material_color(0, .ALBEDO, rl::Color::ORANGE)
     cube.set_shader(&shader)
@@ -27,30 +33,29 @@ fn main() {
         projection: .PERSPECTIVE,
     }
     let mut angle: f32 = 0.0
-    while !rl::window_should_close() {
-        let dt = rl::get_frame_time()
+    while !window.should_close() {
+        let dt = window.frame_time()
         angle += dt
         // raymath turns the cube, and rcamera orbits the camera around it.
         cube.set_transform(rl::Quaternion::from_axis_angle(.{ x: 0.0, y: 1.0, z: 0.0 }, angle).to_matrix())
         camera.yaw(0.2 * dt, true)
-        rl::begin_drawing()
-        rl::clear_background(.RAYWHITE)
-        rl::begin_mode3_d(camera)
-        cube.draw(.{ x: 0.0, y: 0.0, z: 0.0 }, 1.0, .WHITE)
-        rl::draw_grid(10, 1.0)
-        rl::end_mode3_d()
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        {
+            let m = d.begin_mode_3d(camera)
+            m.draw_model(&cube, .{ x: 0.0, y: 0.0, z: 0.0 }, 1.0, .WHITE)
+            m.draw_grid(10, 1.0)
+        }
         // rlgl draws a triangle in a corner, pushed and moved there, as WebGL has it.
-        rl::gl_push_matrix()
-        rl::gl_translatef(560.0, 280.0, 0.0)
-        rl::gl_begin(.TRIANGLES)
-        rl::gl_color4ub(230, 41, 55, 255)
-        rl::gl_vertex2f(0.0, 0.0)
-        rl::gl_vertex2f(30.0, 60.0)
-        rl::gl_vertex2f(60.0, 0.0)
-        rl::gl_end()
-        rl::gl_pop_matrix()
-        rl::draw_fps(10, 10)
-        rl::end_drawing()
+        rl::gl::push_matrix()
+        rl::gl::translatef(560.0, 280.0, 0.0)
+        rl::gl::begin(.TRIANGLES)
+        rl::gl::color4ub(230, 41, 55, 255)
+        rl::gl::vertex2f(0.0, 0.0)
+        rl::gl::vertex2f(30.0, 60.0)
+        rl::gl::vertex2f(60.0, 0.0)
+        rl::gl::end()
+        rl::gl::pop_matrix()
+        d.draw_fps(10, 10)
     }
-    rl::close_window()
 }

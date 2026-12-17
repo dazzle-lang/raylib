@@ -1,93 +1,82 @@
 [module]
 name    = "raylib"
-version = "0.3.3"
+version = "0.4.0"
 sources = ["src/**/*.dz"]
 
-# raylib 6.0's binding (spec §15.2), first written by `dz bind` from the header (D-0173).
-# Programs depend on it, `rl = { git = "https://github.com/dazzle-lang/raylib", version =
-# "0.3.3" }`, and call `rl::draw_text`; raylib itself is the private dependency `native`,
-# reached only through this module, which writes each type, constant and function a program
-# uses of it. `dz check` here lists each function still awaiting review. A program's own `dazzle.lock` pins the commits this module
-# and raylib are fetched at (spec §3.2).
+# raylib 6.0 for Dazzle: what programs depend on, `rl = { git =
+# "https://github.com/dazzle-lang/raylib", version = "0.4.0" }`. The binding is two modules
+# of this repository: `core/`, raylib and all of the binding but rlgl, whose names this one
+# exports as its own, `rl::Window`, `rl::Texture`; and `gl/`, rlgl, a public dependency,
+# `rl::gl::push_matrix()`. What `core` has that is not in `export` is the binding's own,
+# and no program reaches it. `tools/check_exports.py` says what is missing from the list.
 [dependencies]
-std    = { open = true }
-# The binding's own C: raylib hands its trace log callback a `va_list`, which this formats.
-shim   = { cpp = "dzraylib" }
-native = { cpp = "raylib" }
-# raymath, which raylib compiles into itself (`rcore.c` defines `RAYMATH_IMPLEMENTATION`):
-# its header alone, the math behind `Vector2`, `Vector3`, `Matrix` and `Quaternion`.
-rmath  = { cpp = "raymath" }
+std  = { open = true }
+gl   = { path = "gl", pub = true }
+core = { path = "core", export = [
+    "AttribLocation", "AudioDevice", "AudioStream", "AutomationEvent", "AutomationEventList",
+    "BlendMode", "BlendModeScope", "BoneInfo", "BoundingBox", "Camera2D", "Camera3D",
+    "CameraMode", "CameraProjection", "change_directory", "check_collision_box_sphere",
+    "check_collision_boxes", "check_collision_circle_line", "check_collision_circle_rec",
+    "check_collision_circles", "check_collision_lines", "check_collision_point_circle",
+    "check_collision_point_line", "check_collision_point_poly", "check_collision_point_rec",
+    "check_collision_point_triangle", "check_collision_recs", "check_collision_spheres",
+    "codepoint_to_utf8", "Color", "color_alpha", "color_alpha_blend", "color_brightness",
+    "color_contrast", "color_from_hsv", "color_from_normalized", "color_is_equal",
+    "color_lerp", "color_normalize", "color_tint", "color_to_hsv", "color_to_int",
+    "compress_data", "compute_crc32", "compute_md5", "compute_sha1", "compute_sha256",
+    "ConfigFlags", "CubemapLayout", "decode_data_base64", "decompress_data", "DEG2RAD",
+    "directory_exists", "Draw", "DrawSeal", "encode_data_base64", "export_data_as_code",
+    "fade", "file_copy", "file_exists", "file_move", "file_remove", "file_rename",
+    "file_text_find_index", "file_text_replace", "float_equals", "Font", "FontData",
+    "FontType", "Frame", "Gamepad", "GamepadAxis", "GamepadButton", "Gesture", "GlyphInfo",
+    "get_application_directory", "get_camera_matrix", "get_camera_matrix_2d",
+    "get_char_pressed", "get_codepoint", "get_codepoint_count", "get_codepoint_previous",
+    "get_collision_rec", "get_color", "get_directory_file_count",
+    "get_directory_file_count_ex", "get_directory_path", "get_file_extension",
+    "get_file_length", "get_file_mod_time", "get_file_name", "get_file_name_without_ext",
+    "get_gamepad_button_pressed", "get_gesture_detected", "get_gesture_drag_angle",
+    "get_gesture_drag_vector", "get_gesture_hold_duration", "get_gesture_pinch_angle",
+    "get_gesture_pinch_vector", "get_key_name", "get_key_pressed", "get_mouse_delta",
+    "get_mouse_position", "get_mouse_wheel_move", "get_mouse_wheel_move_v", "get_mouse_x",
+    "get_mouse_y", "get_pixel_color", "get_pixel_data_size", "get_prev_directory_path",
+    "get_random_value", "get_ray_collision_box", "get_ray_collision_quad",
+    "get_ray_collision_sphere", "get_ray_collision_triangle", "get_screen_to_world_2d",
+    "get_screen_to_world_ray", "get_screen_to_world_ray_ex", "get_shapes_texture_rectangle",
+    "get_spline_point_basis", "get_spline_point_bezier_cubic", "get_spline_point_bezier_quad",
+    "get_spline_point_catmull_rom", "get_spline_point_linear", "get_text_between",
+    "get_touch_point_count", "get_touch_point_id", "get_touch_position", "get_touch_x",
+    "get_touch_y", "get_working_directory", "get_world_to_screen", "get_world_to_screen_2d",
+    "get_world_to_screen_ex", "Image", "is_file_extension", "is_file_name_valid",
+    "is_gesture_detected", "is_key_down", "is_key_pressed", "is_key_pressed_repeat",
+    "is_key_released", "is_key_up", "is_mouse_button_down", "is_mouse_button_pressed",
+    "is_mouse_button_released", "is_mouse_button_up", "is_path_file", "KeyboardKey",
+    "load_codepoints", "load_directory_files", "load_directory_files_ex", "load_file_data",
+    "load_file_text", "load_random_sequence", "load_text_lines", "load_utf8",
+    "load_vr_stereo_config", "make_directory", "Material", "MaterialMap", "MaterialMapIndex",
+    "Matrix", "measure_text", "mem_alloc", "Mesh", "Mode2D", "Mode3D", "Model",
+    "ModelAnimations", "ModelMesh", "ModelMeshMut", "Monitor", "MouseButton", "MouseCursor",
+    "Music", "normalize", "NPatchInfo", "NPatchLayout", "open_url", "PI", "PixelFormat",
+    "play_automation_event", "Quaternion", "RAD2DEG", "Ray", "RayCollision", "RAYLIB_VERSION",
+    "RAYLIB_VERSION_MAJOR", "RAYLIB_VERSION_MINOR", "RAYLIB_VERSION_PATCH", "RaylibError",
+    "Rectangle", "remap", "RenderTexture", "save_file_data", "save_file_text", "ScissorMode",
+    "set_audio_stream_buffer_size_default", "set_automation_event_base_frame",
+    "set_automation_event_list", "set_gamepad_mappings", "set_gestures_enabled",
+    "set_load_file_data_callback", "set_load_file_text_callback", "set_mouse_cursor",
+    "set_mouse_offset", "set_mouse_position", "set_mouse_scale", "set_pixel_color",
+    "set_random_seed", "set_save_file_data_callback", "set_save_file_text_callback",
+    "set_shapes_texture", "set_text_line_spacing", "set_trace_log_callback",
+    "set_trace_log_level", "Shader", "ShaderAttributeDataType", "ShaderLocationIndex",
+    "ShaderMode", "ShaderUniformDataType", "Sound", "SoundAlias",
+    "start_automation_event_recording", "stop_automation_event_recording", "StreamView",
+    "take_automation_event_list", "text_append", "text_copy", "text_find_index", "text_insert",
+    "text_is_equal", "text_join", "text_length", "text_remove_spaces", "text_replace",
+    "text_replace_between", "text_split", "text_subtext", "text_to_camel", "text_to_float",
+    "text_to_integer", "text_to_lower", "text_to_pascal", "text_to_snake", "text_to_upper",
+    "Texture", "TextureFilter", "TextureMode", "TextureWrap", "TraceLogLevel", "Transform",
+    "UniformLocation", "unload_vr_stereo_config", "update_camera", "update_camera_pro",
+    "Vector2", "Vector3", "Vector4", "VrDeviceInfo", "VrStereoConfig", "VrStereoMode",
+    "wait_time", "Wave", "Window", "wrap"
+] }
 
 [build]
 output = "static-lib"
-
-# What every system builds. A desktop adds GLFW, which raylib carries in `rglfw.c`, and
-# OpenGL 3.3; the web has Emscripten's own GLFW and WebGL, which is OpenGL ES 2.
-[cpp.libs.raylib]
-git          = "https://github.com/raysan5/raylib"
-version      = "6.0"
-root         = "src"
-sources      = ["rcore.c", "rshapes.c", "rtextures.c", "rtext.c", "rmodels.c", "raudio.c"]
-include_dirs = ["."]
-# `rcamera.h` and `rlgl.h` are raylib's own camera and its layer over OpenGL, compiled into
-# it as raymath is (`rcore.c` defines `RCAMERA_IMPLEMENTATION` and `RLGL_IMPLEMENTATION`).
-# rcamera reads raylib's `Camera`, so both are read after `raylib.h`.
-import       = ["raylib.h", "rcamera.h", "rlgl.h"]
-# Vouches for raylib: a call that takes a pointer is safe, except these, which keep one past
-# the call: `InitWindow` and `SetWindowTitle` the title (`CORE.Window.title`, read again by
-# some backends), `SetAutomationEventList` the list it records into, and
-# `LoadMusicStreamFromMemory` the data it streams from. Text that lives as long as the
-# program, a literal, is still safe to give them (spec §15.1, §15.2, T-0615).
-keeps        = ["InitWindow", "SetWindowTitle", "SetAutomationEventList", "LoadMusicStreamFromMemory"]
-# raylib calls its file callbacks while it loads or saves a file, which only the main
-# thread does, as every raylib function is the main thread's.
-same_thread  = ["SetLoadFileDataCallback", "SetSaveFileDataCallback", "SetLoadFileTextCallback", "SetSaveFileTextCallback"]
-# raylib's allocators are `RL_CALLOC`, `RL_REALLOC` and `RL_FREE`, the C library's own,
-# which any thread may call.
-# rcamera's functions move or turn the camera they are given, and read nothing else.
-thread_safe  = ["MemAlloc", "MemRealloc", "MemFree", "GetCameraForward", "GetCameraUp",
-                "GetCameraRight", "CameraMoveForward", "CameraMoveUp", "CameraMoveRight",
-                "CameraMoveToTarget", "CameraYaw", "CameraPitch", "CameraRoll",
-                "GetCameraViewMatrix", "GetCameraProjectionMatrix"]
-
-# raymath's header, whose functions are pure: each reads only its arguments. It defines the
-# vector and matrix types as `raylib.h` does, under the same guards, so they are one C type.
-[cpp.libs.raymath]
-import       = ["raymath.h"]
-uses         = ["raylib"]
-thread_safe  = true
-# The three that take a pointer, `Vector3OrthoNormalize`, `QuaternionToAxisAngle` and
-# `MatrixDecompose`, write their results through it and keep nothing.
-keeps        = []
-
-# The binding's own C, against raylib's header (`c/dzraylib.h`).
-[cpp.libs.dzraylib]
-sources      = ["c/dzraylib.c"]
-include_dirs = ["c"]
-import       = ["dzraylib.h"]
-uses         = ["raylib"]
-
-[cpp.libs.raylib.target.windows]
-sources      = ["rglfw.c"]
-include_dirs = ["external/glfw/include"]
-defines      = ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"]
-link_libs    = ["opengl32", "gdi32", "winmm", "user32", "shell32"]
-
-[cpp.libs.raylib.target.linux]
-sources      = ["rglfw.c"]
-include_dirs = ["external/glfw/include"]
-defines      = ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33", "_GLFW_X11"]
-link_libs    = ["GL", "m", "pthread", "dl", "rt", "X11"]
-
-[cpp.libs.raylib.target.macos]
-sources      = ["rglfw.c"]
-include_dirs = ["external/glfw/include"]
-defines      = ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"]
-flags        = ["-x", "objective-c"]
-link_libs    = ["m", "pthread", "dl"]
-frameworks   = ["Cocoa", "IOKit", "CoreVideo", "CoreFoundation", "OpenGL"]
-
-# `glfw3` is Emscripten's GLFW 3, in JavaScript, over the page's canvas.
-[cpp.libs.raylib.target.web]
-defines   = ["PLATFORM_WEB", "GRAPHICS_API_OPENGL_ES2"]
-link_libs = ["glfw3"]

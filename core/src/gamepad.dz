@@ -1,0 +1,111 @@
+// raylib's gamepads: four of them, `MAX_GAMEPADS`, each reached as a `Gamepad`, which is one of
+// them by its making, so no call takes a number past them.
+
+/// One of raylib's four gamepads: `rl::Gamepad::at(0)`, the first.
+pub struct Gamepad {
+    pub(module) m_index: i32 = 0
+
+    pub(module) Gamepad(index: i32) {
+        m_index = index
+    }
+
+    /// raylib's `index`th gamepad, or `none` from 4 on: raylib has 4, 0 to 3.
+    pub fn at(index: usize) -> Gamepad? {
+        if index >= 4 {
+            return none
+        }
+        return Gamepad(index as i32)
+    }
+
+    /// Its number, 0 to 3.
+    pub fn index(&self) -> usize {
+        return m_index as usize
+    }
+}
+
+impl Gamepad {
+    /// Check if a gamepad is available
+    ///
+    /// The library's `IsGamepadAvailable`: `bool IsGamepadAvailable(int gamepad)`.
+    #[main_thread]
+    pub fn is_available(&self) -> bool {
+        return native::IsGamepadAvailable(m_index)
+    }
+
+    /// Get gamepad internal name id
+    ///
+    /// The library's `GetGamepadName`: `const char *GetGamepadName(int gamepad)`.
+    #[main_thread]
+    pub fn name(&self) -> String {
+        return copied(native::GetGamepadName(m_index))
+    }
+
+    /// Check if a gamepad button has been pressed once
+    ///
+    /// The library's `IsGamepadButtonPressed`: `bool IsGamepadButtonPressed(int gamepad, int button)`.
+    #[main_thread]
+    pub fn is_button_pressed(&self, button: GamepadButton) -> bool {
+        return native::IsGamepadButtonPressed(m_index, button as i32)
+    }
+
+    /// Check if a gamepad button is being pressed
+    ///
+    /// The library's `IsGamepadButtonDown`: `bool IsGamepadButtonDown(int gamepad, int button)`.
+    #[main_thread]
+    pub fn is_button_down(&self, button: GamepadButton) -> bool {
+        return native::IsGamepadButtonDown(m_index, button as i32)
+    }
+
+    /// Check if a gamepad button has been released once
+    ///
+    /// The library's `IsGamepadButtonReleased`: `bool IsGamepadButtonReleased(int gamepad, int button)`.
+    #[main_thread]
+    pub fn is_button_released(&self, button: GamepadButton) -> bool {
+        return native::IsGamepadButtonReleased(m_index, button as i32)
+    }
+
+    /// Check if a gamepad button is NOT being pressed
+    ///
+    /// The library's `IsGamepadButtonUp`: `bool IsGamepadButtonUp(int gamepad, int button)`.
+    #[main_thread]
+    pub fn is_button_up(&self, button: GamepadButton) -> bool {
+        return native::IsGamepadButtonUp(m_index, button as i32)
+    }
+
+    /// Get axis count for a gamepad
+    ///
+    /// The library's `GetGamepadAxisCount`: `int GetGamepadAxisCount(int gamepad)`.
+    #[main_thread]
+    pub fn axis_count(&self) -> usize {
+        return counted(native::GetGamepadAxisCount(m_index))
+    }
+
+    /// Get movement value for a gamepad axis
+    ///
+    /// The library's `GetGamepadAxisMovement`: `float GetGamepadAxisMovement(int gamepad, int axis)`.
+    #[main_thread]
+    pub fn axis_movement(&self, axis: GamepadAxis) -> f32 {
+        return native::GetGamepadAxisMovement(m_index, axis as i32)
+    }
+
+    /// Set gamepad vibration for both motors (duration in seconds)
+    ///
+    /// The library's `SetGamepadVibration`: `void SetGamepadVibration(int gamepad, float leftMotor, float rightMotor, float duration)`.
+    #[main_thread]
+    pub fn set_vibration(&self, left_motor: f32, right_motor: f32, duration: f32) {
+        native::SetGamepadVibration(m_index, left_motor, right_motor, duration)
+    }
+}
+
+/// Get the last gamepad button pressed
+///
+/// The library's `GetGamepadButtonPressed`: `int GetGamepadButtonPressed(void)`.
+/// The button pressed last, on any gamepad, or `none` for none.
+#[main_thread]
+pub fn get_gamepad_button_pressed() -> GamepadButton? {
+    let button = native::GetGamepadButtonPressed()
+    if button <= 0 {
+        return none
+    }
+    return GamepadButton::from_value(button as i64)
+}

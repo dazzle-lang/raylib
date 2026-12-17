@@ -1,0 +1,52 @@
+// How a load, a save or an export that fails says so: each is `!-> T`, and its error's `code`
+// is one of `RaylibError`'s, its message naming the file. raylib itself gives an empty value,
+// or its own default font or shader, and says why only in its log.
+
+/// What a failed load, save or export was, an `Error`'s `code`:
+/// `e.code == rl::RaylibError::NotFound as u32`.
+pub enum RaylibError : u32 {
+    /// The file is not there.
+    NotFound = 1
+    /// raylib could not read it, or make what was asked of it: a kind of file it does not
+    /// read, a broken one, or a shader that does not compile. Its log says more.
+    Unreadable
+    /// It goes to the GPU, and no window is open, whose context it would go into:
+    /// `rl::Window::open` first.
+    NoWindow
+    /// It is played, and the audio device is not open: `rl::AudioDevice::open` first.
+    NoAudioDevice
+    /// raylib could not write the file.
+    NotWritten
+}
+
+/// `file_name` is a file: raylib reads a missing one as it reads a broken one, and says which
+/// only in its log.
+#[main_thread]
+fn existing(file_name: &cstr) !-> void {
+    if !native::FileExists(file_name) {
+        return error(RaylibError::NotFound, "{}: no such file", file_name as &str)
+    }
+}
+
+/// A window is open, whose context `what` goes into.
+#[main_thread]
+fn gpu_open(what: const &str) !-> void {
+    if !native::IsWindowReady() {
+        return error(RaylibError::NoWindow, "{} needs an open window: rl::Window::open first", what)
+    }
+}
+
+/// The audio device is open, which `what` plays through.
+#[main_thread]
+fn audio_open(what: const &str) !-> void {
+    if !native::IsAudioDeviceReady() {
+        return error(RaylibError::NoAudioDevice, "{} needs the audio device: rl::AudioDevice::open first", what)
+    }
+}
+
+/// raylib wrote `file_name`, as it says by `written`.
+fn written(written: bool, file_name: &cstr) !-> void {
+    if !written {
+        return error(RaylibError::NotWritten, "{}: raylib could not write it", file_name as &str)
+    }
+}

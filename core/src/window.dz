@@ -1,0 +1,698 @@
+// raylib's window, and the OpenGL context everything on the GPU lives in: a value of the
+// program's, opened by `Window::open` and closed when it goes out of scope. Drawing happens
+// in a frame the window begins, `window.begin_drawing()`, and its modes (`draw.dz`).
+
+/// How many times a window has opened, which each resource on the GPU keeps as it is made:
+/// what was made in a window that has closed is never freed through the one open now, which
+/// numbers its textures and shaders from the start again.
+static GPU_GENERATION: u32 = 0
+
+/// The window open now's number, `GPU_GENERATION`, or 0 with none open: what a resource made
+/// now on the GPU keeps.
+#[main_thread]
+pub fn gpu_generation() -> u32 {
+    if !native::IsWindowReady() {
+        return 0
+    }
+    return GPU_GENERATION
+}
+
+/// Whether what was made on the GPU in window `generation` can be freed: that window is the
+/// one open. One that outlives it is left to the process's end, as the context that held it
+/// is gone.
+#[main_thread]
+pub fn gpu_alive(generation: u32) -> bool {
+    return generation != 0 && generation == GPU_GENERATION && native::IsWindowReady()
+}
+
+/// raylib's window and its OpenGL context, closed when it goes out of scope (`CloseWindow`).
+/// raylib has one window at a time.
+///
+/// ```dz
+/// let mut window = rl::Window::open(800, 450, "My game") or { e ->
+///     eprintln!("{}", e.message)
+///     return
+/// }
+/// window.set_target_fps(60)
+/// while !window.should_close() {
+///     let d = window.begin_drawing()
+///     d.clear_background(.RAYWHITE)
+///     d.draw_text("Hello", 190, 200, 20, .DARKGRAY)
+/// }
+/// ```
+pub struct Window {
+    m_generation: u32 = 0
+    /// Its title, which raylib keeps the address of (`CORE.Window.title`) and some of its
+    /// backends read again: the window's own, as long as it is open.
+    m_title: String
+    tie @title = m_title
+
+    pub(module) Window(title: &str) {
+        m_title = String(title)
+    }
+}
+
+impl Window {
+    /// Setup init configuration flags (view FLAGS)
+    ///
+    /// The library's `SetConfigFlags`: `void SetConfigFlags(unsigned int flags)`.
+    /// Initialize window and OpenGL context
+    ///
+    /// The library's `InitWindow`: `void InitWindow(int width, int height, const char *title)`.
+    /// A window `width` by `height` pixels, 0 for the monitor's size, with the `flags` that
+    /// raylib reads only as it opens one: `.{ .VSYNC_HINT, .MSAA_4X_HINT }`. An error where
+    /// one is open already, or where the system gives none. The window keeps its own copy of
+    /// `title`, which raylib reads as long as it is open.
+    #[main_thread]
+    pub fn open(width: i32, height: i32, title: &str, flags: ConfigFlags = .{}) !-> Window {
+        if native::IsWindowReady() {
+            return error("raylib has one window at a time, and one is open")
+        }
+        if width < 0 || height < 0 {
+            return error("a window of {} by {} pixels: 0 is the monitor's size, and less is none", width, height)
+        }
+        let mut window = Window(title)
+        native::SetConfigFlags(flags as u32)
+        // raylib keeps the title's address: the window's own copy, which lives as long as it.
+        unsafe {
+            native::InitWindow(width, height, window.m_title.as_cstr())
+        }
+        if !native::IsWindowReady() {
+            return error("raylib could not open a window of {} by {} pixels: its log says why", width, height)
+        }
+        GPU_GENERATION += 1
+        window.m_generation = GPU_GENERATION
+        return window
+    }
+
+    /// Setup canvas (framebuffer) to start drawing
+    ///
+    /// The library's `BeginDrawing`: `void BeginDrawing(void)`.
+    /// A frame to draw in, ended when it goes out of scope (`EndDrawing`), which shows it and
+    /// reads the input for the next: one a loop's turn.
+    #[main_thread]
+    pub fn begin_drawing(&mut self) -> Frame in self {
+        window()
+        native::BeginDrawing()
+        return Frame(&self)
+    }
+
+    /// Begin drawing to render texture
+    ///
+    /// The library's `BeginTextureMode`: `void BeginTextureMode(RenderTexture target)`.
+    /// Draw into `target` until the mode goes out of scope (`EndTextureMode`), outside a
+    /// frame: as a program draws what the frame then shows.
+    #[main_thread]
+    pub fn begin_texture_mode(
+        &mut self,
+        target: &RenderTexture
+    ) -> TextureMode<Window> in (self, target) {
+        return TextureMode<Window>(&self, target)
+    }
+
+    /// Set icon for window (single image, RGBA 32bit)
+    ///
+    /// The library's `SetWindowIcon`: `void SetWindowIcon(Image image)`.
+    #[main_thread]
+    pub fn set_icon(&mut self, image: &Image) {
+        window()
+        native::SetWindowIcon(image.m)
+    }
+
+    /// Get native window handle
+    ///
+    /// The library's `GetWindowHandle`: `void *GetWindowHandle(void)`.
+    /// The window's handle for the system, an `HWND` on Windows, an X11 `Window` on Linux, an
+    /// `NSWindow` on macOS, for a program's own C: the window's as long as it is open.
+    #[main_thread]
+    pub fn handle(&self) -> ^mut void in self {
+        window()
+        // GLFW's window, which `CloseWindow` destroys: it lives as long as this.
+        return unsafe {
+            native::GetWindowHandle()
+        }
+    }
+
+    /// Check if application should close (KEY_ESCAPE pressed or windows close icon clicked)
+    ///
+    /// The library's `WindowShouldClose`: `bool WindowShouldClose(void)`.
+    #[main_thread]
+    pub fn should_close(&self) -> bool {
+        return native::WindowShouldClose()
+    }
+
+    /// Check if window is currently fullscreen
+    ///
+    /// The library's `IsWindowFullscreen`: `bool IsWindowFullscreen(void)`.
+    #[main_thread]
+    pub fn is_fullscreen(&self) -> bool {
+        return native::IsWindowFullscreen()
+    }
+
+    /// Check if window is currently hidden
+    ///
+    /// The library's `IsWindowHidden`: `bool IsWindowHidden(void)`.
+    #[main_thread]
+    pub fn is_hidden(&self) -> bool {
+        return native::IsWindowHidden()
+    }
+
+    /// Check if window is currently minimized
+    ///
+    /// The library's `IsWindowMinimized`: `bool IsWindowMinimized(void)`.
+    #[main_thread]
+    pub fn is_minimized(&self) -> bool {
+        return native::IsWindowMinimized()
+    }
+
+    /// Check if window is currently maximized
+    ///
+    /// The library's `IsWindowMaximized`: `bool IsWindowMaximized(void)`.
+    #[main_thread]
+    pub fn is_maximized(&self) -> bool {
+        return native::IsWindowMaximized()
+    }
+
+    /// Check if window is currently focused
+    ///
+    /// The library's `IsWindowFocused`: `bool IsWindowFocused(void)`.
+    #[main_thread]
+    pub fn is_focused(&self) -> bool {
+        return native::IsWindowFocused()
+    }
+
+    /// Check if window has been resized last frame
+    ///
+    /// The library's `IsWindowResized`: `bool IsWindowResized(void)`.
+    #[main_thread]
+    pub fn is_resized(&self) -> bool {
+        return native::IsWindowResized()
+    }
+
+    /// Check if one specific window flag is enabled
+    ///
+    /// The library's `IsWindowState`: `bool IsWindowState(unsigned int flag)`.
+    #[main_thread]
+    pub fn is_state(&self, flag: ConfigFlags) -> bool {
+        return native::IsWindowState(flag as u32)
+    }
+
+    /// Set window configuration state using flags
+    ///
+    /// The library's `SetWindowState`: `void SetWindowState(unsigned int flags)`.
+    #[main_thread]
+    pub fn set_state(&mut self, flags: ConfigFlags) {
+        native::SetWindowState(flags as u32)
+    }
+
+    /// Clear window configuration state flags
+    ///
+    /// The library's `ClearWindowState`: `void ClearWindowState(unsigned int flags)`.
+    #[main_thread]
+    pub fn clear_state(&mut self, flags: ConfigFlags) {
+        native::ClearWindowState(flags as u32)
+    }
+
+    /// Toggle window state: fullscreen/windowed, resizes monitor to match window resolution
+    ///
+    /// The library's `ToggleFullscreen`: `void ToggleFullscreen(void)`.
+    #[main_thread]
+    pub fn toggle_fullscreen(&mut self) {
+        native::ToggleFullscreen()
+    }
+
+    /// Toggle window state: borderless windowed, resizes window to match monitor resolution
+    ///
+    /// The library's `ToggleBorderlessWindowed`: `void ToggleBorderlessWindowed(void)`.
+    #[main_thread]
+    pub fn toggle_borderless_windowed(&mut self) {
+        native::ToggleBorderlessWindowed()
+    }
+
+    /// Set window state: maximized, if resizable
+    ///
+    /// The library's `MaximizeWindow`: `void MaximizeWindow(void)`.
+    #[main_thread]
+    pub fn maximize(&mut self) {
+        window()
+        native::MaximizeWindow()
+    }
+
+    /// Set window state: minimized, if resizable
+    ///
+    /// The library's `MinimizeWindow`: `void MinimizeWindow(void)`.
+    #[main_thread]
+    pub fn minimize(&mut self) {
+        window()
+        native::MinimizeWindow()
+    }
+
+    /// Restore window from being minimized/maximized
+    ///
+    /// The library's `RestoreWindow`: `void RestoreWindow(void)`.
+    #[main_thread]
+    pub fn restore(&mut self) {
+        window()
+        native::RestoreWindow()
+    }
+
+    /// Set title for window
+    ///
+    /// The library's `SetWindowTitle`: `void SetWindowTitle(const char *title)`.
+    /// The window keeps its own copy of `title`, which raylib reads as long as it is open.
+    #[main_thread]
+    pub fn set_title(&mut self, title: &str) kills self@title {
+        window()
+        let kept = String(title)
+        // raylib keeps the address: the new copy, which the window keeps from now on.
+        unsafe {
+            native::SetWindowTitle(kept.as_cstr())
+        }
+        m_title = kept
+    }
+
+    /// Set window position on screen
+    ///
+    /// The library's `SetWindowPosition`: `void SetWindowPosition(int x, int y)`.
+    #[main_thread]
+    pub fn set_position(&mut self, x: i32, y: i32) {
+        window()
+        native::SetWindowPosition(x, y)
+    }
+
+    /// Set monitor for the current window
+    ///
+    /// The library's `SetWindowMonitor`: `void SetWindowMonitor(int monitor)`.
+    #[main_thread]
+    pub fn set_monitor(&mut self, monitor: Monitor) {
+        native::SetWindowMonitor(monitor.m_index)
+    }
+
+    /// Set window minimum dimensions (for FLAG_WINDOW_RESIZABLE)
+    ///
+    /// The library's `SetWindowMinSize`: `void SetWindowMinSize(int width, int height)`.
+    #[main_thread]
+    pub fn set_min_size(&mut self, width: i32, height: i32) {
+        window()
+        native::SetWindowMinSize(width, height)
+    }
+
+    /// Set window maximum dimensions (for FLAG_WINDOW_RESIZABLE)
+    ///
+    /// The library's `SetWindowMaxSize`: `void SetWindowMaxSize(int width, int height)`.
+    #[main_thread]
+    pub fn set_max_size(&mut self, width: i32, height: i32) {
+        window()
+        native::SetWindowMaxSize(width, height)
+    }
+
+    /// Set window dimensions
+    ///
+    /// The library's `SetWindowSize`: `void SetWindowSize(int width, int height)`.
+    #[main_thread]
+    pub fn set_size(&mut self, width: i32, height: i32) {
+        window()
+        // GLFW asserts a size is not negative, and X11 ends the program over one of 0.
+        if width < 1 || height < 1 {
+            panic!("a window is 1 by 1 pixel at least")
+        }
+        native::SetWindowSize(width, height)
+    }
+
+    /// Set window opacity [0.0f..1.0f]
+    ///
+    /// The library's `SetWindowOpacity`: `void SetWindowOpacity(float opacity)`.
+    #[main_thread]
+    pub fn set_opacity(&mut self, opacity: f32) {
+        window()
+        // raylib clamps it to 0..1, which a NaN passes, and GLFW asserts on it.
+        if opacity.is_nan() {
+            panic!("the opacity is NaN")
+        }
+        native::SetWindowOpacity(opacity)
+    }
+
+    /// Set window focused
+    ///
+    /// The library's `SetWindowFocused`: `void SetWindowFocused(void)`.
+    #[main_thread]
+    pub fn focus(&mut self) {
+        window()
+        native::SetWindowFocused()
+    }
+
+    /// Get current screen width
+    ///
+    /// The library's `GetScreenWidth`: `int GetScreenWidth(void)`.
+    #[main_thread]
+    pub fn width(&self) -> i32 {
+        return native::GetScreenWidth()
+    }
+
+    /// Get current screen height
+    ///
+    /// The library's `GetScreenHeight`: `int GetScreenHeight(void)`.
+    #[main_thread]
+    pub fn height(&self) -> i32 {
+        return native::GetScreenHeight()
+    }
+
+    /// Get current render width (it considers HiDPI)
+    ///
+    /// The library's `GetRenderWidth`: `int GetRenderWidth(void)`.
+    #[main_thread]
+    pub fn render_width(&self) -> i32 {
+        return native::GetRenderWidth()
+    }
+
+    /// Get current render height (it considers HiDPI)
+    ///
+    /// The library's `GetRenderHeight`: `int GetRenderHeight(void)`.
+    #[main_thread]
+    pub fn render_height(&self) -> i32 {
+        return native::GetRenderHeight()
+    }
+
+    /// Get number of connected monitors
+    ///
+    /// The library's `GetMonitorCount`: `int GetMonitorCount(void)`.
+    #[main_thread]
+    pub fn monitor_count(&self) -> usize {
+        let n = native::GetMonitorCount()
+        if n < 0 {
+            return 0
+        }
+        return n as usize
+    }
+
+    /// The `index`th of the system's monitors, as `monitor_count` counts them, or `none` past
+    /// the last.
+    #[main_thread]
+    pub fn monitor(&self, index: usize) -> Monitor? {
+        if index >= self.monitor_count() {
+            return none
+        }
+        return Monitor(index as i32)
+    }
+
+    /// Get current monitor where window is placed
+    ///
+    /// The library's `GetCurrentMonitor`: `int GetCurrentMonitor(void)`.
+    #[main_thread]
+    pub fn current_monitor(&self) -> Monitor {
+        return Monitor(native::GetCurrentMonitor())
+    }
+
+    /// Get window position XY on monitor
+    ///
+    /// The library's `GetWindowPosition`: `Vector2 GetWindowPosition(void)`.
+    #[main_thread]
+    pub fn position(&self) -> Vector2 {
+        return vector2_from_c(native::GetWindowPosition())
+    }
+
+    /// Get window scale DPI factor
+    ///
+    /// The library's `GetWindowScaleDPI`: `Vector2 GetWindowScaleDPI(void)`.
+    #[main_thread]
+    pub fn scale_dpi(&self) -> Vector2 {
+        return vector2_from_c(native::GetWindowScaleDPI())
+    }
+
+    /// Set clipboard text content
+    ///
+    /// The library's `SetClipboardText`: `void SetClipboardText(const char *text)`.
+    #[main_thread]
+    pub fn set_clipboard_text(&mut self, text: &str) {
+        let text = String(text)
+        native::SetClipboardText(text)
+    }
+
+    /// Get clipboard text content
+    ///
+    /// The library's `GetClipboardText`: `const char *GetClipboardText(void)`.
+    #[main_thread]
+    pub fn clipboard_text(&self) -> String {
+        window()
+        return copied(native::GetClipboardText())
+    }
+
+    /// Enable waiting for events on EndDrawing(), no automatic event polling
+    ///
+    /// The library's `EnableEventWaiting`: `void EnableEventWaiting(void)`.
+    #[main_thread]
+    pub fn enable_event_waiting(&mut self) {
+        native::EnableEventWaiting()
+    }
+
+    /// Disable waiting for events on EndDrawing(), automatic events polling
+    ///
+    /// The library's `DisableEventWaiting`: `void DisableEventWaiting(void)`.
+    #[main_thread]
+    pub fn disable_event_waiting(&mut self) {
+        native::DisableEventWaiting()
+    }
+
+    /// Shows cursor
+    ///
+    /// The library's `ShowCursor`: `void ShowCursor(void)`.
+    #[main_thread]
+    pub fn show_cursor(&mut self) {
+        window()
+        native::ShowCursor()
+    }
+
+    /// Hides cursor
+    ///
+    /// The library's `HideCursor`: `void HideCursor(void)`.
+    #[main_thread]
+    pub fn hide_cursor(&mut self) {
+        window()
+        native::HideCursor()
+    }
+
+    /// Check if cursor is not visible
+    ///
+    /// The library's `IsCursorHidden`: `bool IsCursorHidden(void)`.
+    #[main_thread]
+    pub fn is_cursor_hidden(&self) -> bool {
+        return native::IsCursorHidden()
+    }
+
+    /// Enables cursor (unlock cursor)
+    ///
+    /// The library's `EnableCursor`: `void EnableCursor(void)`.
+    #[main_thread]
+    pub fn enable_cursor(&mut self) {
+        window()
+        native::EnableCursor()
+    }
+
+    /// Disables cursor (lock cursor)
+    ///
+    /// The library's `DisableCursor`: `void DisableCursor(void)`.
+    #[main_thread]
+    pub fn disable_cursor(&mut self) {
+        window()
+        native::DisableCursor()
+    }
+
+    /// Check if cursor is on the screen
+    ///
+    /// The library's `IsCursorOnScreen`: `bool IsCursorOnScreen(void)`.
+    #[main_thread]
+    pub fn is_cursor_on_screen(&self) -> bool {
+        return native::IsCursorOnScreen()
+    }
+
+    /// Set target FPS (maximum)
+    ///
+    /// The library's `SetTargetFPS`: `void SetTargetFPS(int fps)`.
+    #[main_thread]
+    pub fn set_target_fps(&mut self, fps: i32) {
+        native::SetTargetFPS(fps)
+    }
+
+    /// Get time in seconds for last frame drawn (delta time)
+    ///
+    /// The library's `GetFrameTime`: `float GetFrameTime(void)`.
+    #[main_thread]
+    pub fn frame_time(&self) -> f32 {
+        return native::GetFrameTime()
+    }
+
+    /// Get elapsed time in seconds since InitWindow()
+    ///
+    /// The library's `GetTime`: `double GetTime(void)`.
+    #[main_thread]
+    pub fn time(&self) -> f64 {
+        return native::GetTime()
+    }
+
+    /// Get current FPS
+    ///
+    /// The library's `GetFPS`: `int GetFPS(void)`.
+    #[main_thread]
+    pub fn fps(&self) -> i32 {
+        return native::GetFPS()
+    }
+
+    /// Swap back buffer with front buffer (screen drawing)
+    ///
+    /// The library's `SwapScreenBuffer`: `void SwapScreenBuffer(void)`.
+    #[main_thread]
+    pub fn swap_screen_buffer(&mut self) {
+        window()
+        native::SwapScreenBuffer()
+    }
+
+    /// Register all input events
+    ///
+    /// The library's `PollInputEvents`: `void PollInputEvents(void)`.
+    #[main_thread]
+    pub fn poll_input_events(&mut self) {
+        window()
+        native::PollInputEvents()
+    }
+
+    /// Takes a screenshot of current screen (filename extension defines format)
+    ///
+    /// The library's `TakeScreenshot`: `void TakeScreenshot(const char *fileName)`.
+    #[main_thread]
+    pub fn take_screenshot(&self, file_name: &str) {
+        let file_name = String(file_name)
+        native::TakeScreenshot(file_name)
+    }
+
+    /// Set icon for window (multiple images, RGBA 32bit)
+    ///
+    /// The library's `SetWindowIcons`: `void SetWindowIcons(Image *images, int count)`.
+    #[main_thread]
+    pub fn set_icons(&mut self, images: &[]Image) {
+        window()
+        // An `Image` is raylib's, its one field (spec §7.3): the slice is raylib's array as it is.
+        let all = unsafe {
+            images.ptr as ^mut native::Image
+        }
+        native::SetWindowIcons(all, count(images.len))
+    }
+
+    /// Set a custom key to exit program (default is ESC)
+    ///
+    /// The library's `SetExitKey`: `void SetExitKey(int key)`.
+    #[main_thread]
+    pub fn set_exit_key(&mut self, key: KeyboardKey) {
+        native::SetExitKey(key as i32)
+    }
+
+    /// Check if a file has been dropped into window
+    ///
+    /// The library's `IsFileDropped`: `bool IsFileDropped(void)`.
+    #[main_thread]
+    pub fn is_file_dropped(&self) -> bool {
+        return native::IsFileDropped()
+    }
+
+    /// Load dropped filepaths
+    ///
+    /// The library's `LoadDroppedFiles`: `FilePathList LoadDroppedFiles(void)`.
+    /// The library's `UnloadDroppedFiles`: `void UnloadDroppedFiles(FilePathList files)`.
+    /// The paths of the files dropped on the window since this was last called.
+    #[main_thread]
+    pub fn dropped_files(&mut self) -> List<String> {
+        window()
+        return paths_of(native::LoadDroppedFiles(), true)
+    }
+}
+
+impl Drop for Window {
+    /// Close window and unload OpenGL context
+    ///
+    /// The library's `CloseWindow`: `void CloseWindow(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if gpu_alive(m_generation) {
+            native::CloseWindow()
+        }
+        // What rlgl kept of the context is gone with it.
+        GL_PUSHED = 0
+        GL_ACTIVE_BATCH = null
+        SHADER_IN_USE = null
+    }
+}
+
+/// One of the system's monitors, by raylib's number for it: `window.current_monitor()`,
+/// `window.monitor(i)`.
+pub struct Monitor {
+    pub(module) m_index: i32 = 0
+
+    pub(module) Monitor(index: i32) {
+        m_index = index
+    }
+
+    /// Its number, as `Window::monitor` takes it.
+    pub fn index(&self) -> usize {
+        if m_index < 0 {
+            return 0
+        }
+        return m_index as usize
+    }
+}
+
+impl Monitor {
+    /// Get specified monitor position
+    ///
+    /// The library's `GetMonitorPosition`: `Vector2 GetMonitorPosition(int monitor)`.
+    #[main_thread]
+    pub fn position(&self) -> Vector2 {
+        return vector2_from_c(native::GetMonitorPosition(m_index))
+    }
+
+    /// Get specified monitor width (current video mode used by monitor)
+    ///
+    /// The library's `GetMonitorWidth`: `int GetMonitorWidth(int monitor)`.
+    #[main_thread]
+    pub fn width(&self) -> i32 {
+        return native::GetMonitorWidth(m_index)
+    }
+
+    /// Get specified monitor height (current video mode used by monitor)
+    ///
+    /// The library's `GetMonitorHeight`: `int GetMonitorHeight(int monitor)`.
+    #[main_thread]
+    pub fn height(&self) -> i32 {
+        return native::GetMonitorHeight(m_index)
+    }
+
+    /// Get specified monitor physical width in millimetres
+    ///
+    /// The library's `GetMonitorPhysicalWidth`: `int GetMonitorPhysicalWidth(int monitor)`.
+    #[main_thread]
+    pub fn physical_width(&self) -> i32 {
+        return native::GetMonitorPhysicalWidth(m_index)
+    }
+
+    /// Get specified monitor physical height in millimetres
+    ///
+    /// The library's `GetMonitorPhysicalHeight`: `int GetMonitorPhysicalHeight(int monitor)`.
+    #[main_thread]
+    pub fn physical_height(&self) -> i32 {
+        return native::GetMonitorPhysicalHeight(m_index)
+    }
+
+    /// Get specified monitor refresh rate
+    ///
+    /// The library's `GetMonitorRefreshRate`: `int GetMonitorRefreshRate(int monitor)`.
+    #[main_thread]
+    pub fn refresh_rate(&self) -> i32 {
+        return native::GetMonitorRefreshRate(m_index)
+    }
+
+    /// Get the human-readable, UTF-8 encoded name of the specified monitor
+    ///
+    /// The library's `GetMonitorName`: `const char *GetMonitorName(int monitor)`.
+    #[main_thread]
+    pub fn name(&self) -> String {
+        return copied(native::GetMonitorName(m_index))
+    }
+}

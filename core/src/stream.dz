@@ -1,0 +1,296 @@
+/// A stream of samples the program writes while it plays, freed when it goes out of scope
+/// (`UnloadAudioStream`).
+///
+/// It is not freed once the audio device it was made for has closed: the device, which held
+/// it, is gone.
+pub struct AudioStream {
+    pub(module) m: native::AudioStream
+    /// The audio device it was made for (`audio_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl AudioStream {
+    pub fn sample_rate(&self) -> u32 {
+        return m.sampleRate
+    }
+
+    pub fn sample_size(&self) -> u32 {
+        return m.sampleSize
+    }
+
+    pub fn channels(&self) -> u32 {
+        return m.channels
+    }
+
+    /// Load audio stream (to stream raw audio pcm data)
+    ///
+    /// The library's `LoadAudioStream`: `AudioStream LoadAudioStream(unsigned int sampleRate, unsigned int sampleSize, unsigned int channels)`.
+    /// A stream of `sample_size` bits, 8, 16 or 32, and 1 or 2 channels.
+    #[main_thread]
+    pub fn load(sample_rate: u32, sample_size: u32, channels: u32) !-> AudioStream {
+        audio_open("an audio stream") or return
+        if sample_size != 8 && sample_size != 16 && sample_size != 32 {
+            panic!("a stream's samples are 8, 16 or 32 bits")
+        }
+        if channels < 1 || channels > 2 || sample_rate == 0 {
+            panic!("a stream has 1 or 2 channels and a sample rate above 0")
+        }
+        let stream = AudioStream{
+            m: native::LoadAudioStream(sample_rate, sample_size, channels),
+            generation: audio_generation(),
+        }
+        if !native::IsAudioStreamValid(stream.m) {
+            return error(RaylibError::Unreadable, "raylib could not make an audio stream: its log says why")
+        }
+        return stream
+    }
+
+    /// Checks if an audio stream is valid (buffers initialized)
+    ///
+    /// The library's `IsAudioStreamValid`: `bool IsAudioStreamValid(AudioStream stream)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsAudioStreamValid(m)
+    }
+
+    /// Update audio stream buffers with data
+    ///
+    /// The library's `UpdateAudioStream`: `void UpdateAudioStream(AudioStream stream, const void *data, int frameCount)`.
+    /// Write the next frames, `data` whole frames in the stream's format, as many as a half of its
+    /// buffer at most: raylib refuses more.
+    #[main_thread]
+    pub fn update(&self, data: &[]u8) {
+        let frame = (m.sampleSize / 8 * m.channels) as usize
+        if data.len % frame != 0 {
+            panic!("the data is whole frames of the stream's format")
+        }
+        let bytes = unsafe {
+            data.ptr as ^void
+        }
+        native::UpdateAudioStream(m, bytes, count(data.len / frame))
+    }
+
+    /// Check if any audio stream buffers requires refill
+    ///
+    /// The library's `IsAudioStreamProcessed`: `bool IsAudioStreamProcessed(AudioStream stream)`.
+    /// Whether a half of the buffer is played, and so ready for `update`.
+    #[main_thread]
+    pub fn is_processed(&self) -> bool {
+        return native::IsAudioStreamProcessed(m)
+    }
+
+    /// Play audio stream
+    ///
+    /// The library's `PlayAudioStream`: `void PlayAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn play(&self) {
+        native::PlayAudioStream(m)
+    }
+
+    /// Pause audio stream
+    ///
+    /// The library's `PauseAudioStream`: `void PauseAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn pause(&self) {
+        native::PauseAudioStream(m)
+    }
+
+    /// Resume audio stream
+    ///
+    /// The library's `ResumeAudioStream`: `void ResumeAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn resume(&self) {
+        native::ResumeAudioStream(m)
+    }
+
+    /// Check if audio stream is playing
+    ///
+    /// The library's `IsAudioStreamPlaying`: `bool IsAudioStreamPlaying(AudioStream stream)`.
+    #[main_thread]
+    pub fn is_playing(&self) -> bool {
+        return native::IsAudioStreamPlaying(m)
+    }
+
+    /// Stop audio stream
+    ///
+    /// The library's `StopAudioStream`: `void StopAudioStream(AudioStream stream)`.
+    #[main_thread]
+    pub fn stop(&self) {
+        native::StopAudioStream(m)
+    }
+
+    /// Set volume for audio stream (1.0 is max level)
+    ///
+    /// The library's `SetAudioStreamVolume`: `void SetAudioStreamVolume(AudioStream stream, float volume)`.
+    #[main_thread]
+    pub fn set_volume(&self, volume: f32) {
+        native::SetAudioStreamVolume(m, volume)
+    }
+
+    /// Set pitch for audio stream (1.0 is base level)
+    ///
+    /// The library's `SetAudioStreamPitch`: `void SetAudioStreamPitch(AudioStream stream, float pitch)`.
+    #[main_thread]
+    pub fn set_pitch(&self, pitch: f32) {
+        native::SetAudioStreamPitch(m, pitch)
+    }
+
+    /// Set pan for audio stream (-1.0 to 1.0 range, 0.0 is centered)
+    ///
+    /// The library's `SetAudioStreamPan`: `void SetAudioStreamPan(AudioStream stream, float pan)`.
+    #[main_thread]
+    pub fn set_pan(&self, pan: f32) {
+        native::SetAudioStreamPan(m, pan)
+    }
+}
+
+impl Drop for AudioStream {
+    /// Unload audio stream and free memory
+    ///
+    /// The library's `UnloadAudioStream`: `void UnloadAudioStream(AudioStream stream)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if audio_alive(generation) {
+            native::UnloadAudioStream(m)
+        }
+    }
+}
+
+// raylib calls an audio callback on the audio device's own thread, with a pointer to the
+// frames and their count and nothing to say whose: so the program's function is handed to
+// raylib as it is, a plain `fn`, which the compiler holds to running anywhere (spec §22.5),
+// and reaching the frames is its own `unsafe`. raylib locks its device to change the
+// callbacks, so each needs the device opened.
+
+impl AudioStream {
+    /// Audio thread callback to request new data
+    ///
+    /// The library's `SetAudioStreamCallback`: `void SetAudioStreamCallback(AudioStream stream, void (*)(void *, unsigned int) callback)`.
+    /// raylib calls `callback` for the stream's samples as the device needs them, in place of
+    /// `update`: with a buffer of `frames` frames, each of the stream's channels in its sample
+    /// size, to fill. `none` stops it. A panic with no audio device open.
+    #[main_thread]
+    pub fn set_callback(&self, callback: fn(^mut void, u32)?) {
+        audio_device()
+        native::SetAudioStreamCallback(m, callback)
+    }
+
+    /// Attach audio stream processor to stream, receives frames x 2 samples as 'float' (stereo)
+    ///
+    /// The library's `AttachAudioStreamProcessor`: `void AttachAudioStreamProcessor(AudioStream stream, void (*)(void *, unsigned int) processor)`.
+    /// raylib calls `processor` with the stream's samples as it mixes them: a buffer of
+    /// `frames` frames of the device's two `f32` channels, to read or change. Processors run
+    /// in the order they were attached. A panic with no audio device open, or for a stream
+    /// that is not valid.
+    #[main_thread]
+    pub fn attach_processor(&self, processor: fn(^mut void, u32)) {
+        audio_device()
+        valid_stream(m)
+        native::AttachAudioStreamProcessor(m, processor)
+    }
+
+    /// Detach audio stream processor from stream
+    ///
+    /// The library's `DetachAudioStreamProcessor`: `void DetachAudioStreamProcessor(AudioStream stream, void (*)(void *, unsigned int) processor)`.
+    /// Stops raylib calling `processor` for the stream, each time it was attached.
+    #[main_thread]
+    pub fn detach_processor(&self, processor: fn(^mut void, u32)) {
+        audio_device()
+        valid_stream(m)
+        native::DetachAudioStreamProcessor(m, processor)
+    }
+}
+
+/// The stream a sound, a sound alias or a music plays through, raylib's `sound.stream` and
+/// `music.stream`: a view of it, `sound.stream()`, which cannot outlive what it is the stream
+/// of, since raylib frees the stream with it. What raylib's stream functions do on it that the
+/// sound or music does not do itself: its format, which is the device's for a sound (raylib
+/// converts a sound's samples as it loads them), and the processors, which give a sound or a
+/// music an effect of its own. A view, not methods on each owner, since three types have one,
+/// and what it offers is the same for each.
+pub view struct StreamView {
+    m_stream: &native::AudioStream
+
+    tie @stream = m_stream
+
+    pub(module) StreamView(stream: &native::AudioStream into @stream) {
+        m_stream = stream
+    }
+
+    /// raylib's `AudioStream.sampleRate`: frames a second.
+    pub fn sample_rate(&self) -> u32 {
+        return m_stream.sampleRate
+    }
+
+    /// raylib's `AudioStream.sampleSize`: bits a sample, 8, 16 or 32.
+    pub fn sample_size(&self) -> u32 {
+        return m_stream.sampleSize
+    }
+
+    /// raylib's `AudioStream.channels`: samples a frame, 1 or 2.
+    pub fn channels(&self) -> u32 {
+        return m_stream.channels
+    }
+
+    /// As `AudioStream::is_valid`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsAudioStreamValid(m_stream)
+    }
+
+    /// As `AudioStream::is_playing`.
+    #[main_thread]
+    pub fn is_playing(&self) -> bool {
+        return native::IsAudioStreamPlaying(m_stream)
+    }
+
+    /// As `AudioStream::set_volume`, which is the sound's or the music's own `set_volume`.
+    #[main_thread]
+    pub fn set_volume(&self, volume: f32) {
+        native::SetAudioStreamVolume(m_stream, volume)
+    }
+
+    /// As `AudioStream::set_pitch`, which is the sound's or the music's own `set_pitch`.
+    #[main_thread]
+    pub fn set_pitch(&self, pitch: f32) {
+        native::SetAudioStreamPitch(m_stream, pitch)
+    }
+
+    /// As `AudioStream::set_pan`, which is the sound's or the music's own `set_pan`.
+    #[main_thread]
+    pub fn set_pan(&self, pan: f32) {
+        native::SetAudioStreamPan(m_stream, pan)
+    }
+
+    /// Attach audio stream processor to stream, receives frames x 2 samples as 'float' (stereo)
+    ///
+    /// The library's `AttachAudioStreamProcessor`: `void AttachAudioStreamProcessor(AudioStream stream, void (*)(void *, unsigned int) processor)`.
+    /// As `AudioStream::attach_processor`: raylib calls `processor` with the sound's or the
+    /// music's samples as it mixes them, two `f32` channels a frame, on the audio thread. A
+    /// panic with no audio device open, or for a sound or music that did not load. raylib
+    /// frees a stream without its processors: detach one before its sound or music goes.
+    #[main_thread]
+    pub fn attach_processor(&self, processor: fn(^mut void, u32)) {
+        audio_device()
+        valid_stream(m_stream)
+        native::AttachAudioStreamProcessor(m_stream, processor)
+    }
+
+    /// Detach audio stream processor from stream
+    ///
+    /// The library's `DetachAudioStreamProcessor`: `void DetachAudioStreamProcessor(AudioStream stream, void (*)(void *, unsigned int) processor)`.
+    /// As `AudioStream::detach_processor`.
+    #[main_thread]
+    pub fn detach_processor(&self, processor: fn(^mut void, u32)) {
+        audio_device()
+        valid_stream(m_stream)
+        native::DetachAudioStreamProcessor(m_stream, processor)
+    }
+}
+
+/// raylib reads a stream's buffer unchecked: one that failed to load has none.
+fn valid_stream(stream: native::AudioStream) {
+    if stream.buffer == null {
+        panic!("the stream is not valid: raylib reads its buffer, and it has none")
+    }
+}

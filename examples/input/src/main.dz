@@ -1,0 +1,126 @@
+// The keyboard, the mouse and typed text: a ball the arrow keys move, a cursor whose colour
+// is the mouse button held and whose size the wheel changes, and a line of text typed into
+// a box. The last key pressed is named, since raylib may give a key its enum does not name.
+//
+//   dz run examples/input
+//   dz run examples/input -- --frames 120
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+const SPEED: f32 = 240.0
+
+const MAX_TYPED: usize = 32
+
+/// Where the arrow keys, or WASD, push the ball this frame, as long as one.
+#[main_thread]
+fn direction() -> rl::Vector2 {
+    let mut d = rl::Vector2::zero()
+    if rl::is_key_down(.RIGHT) || rl::is_key_down(.D) {
+        d.x += 1.0
+    }
+    if rl::is_key_down(.LEFT) || rl::is_key_down(.A) {
+        d.x -= 1.0
+    }
+    if rl::is_key_down(.DOWN) || rl::is_key_down(.S) {
+        d.y += 1.0
+    }
+    if rl::is_key_down(.UP) || rl::is_key_down(.W) {
+        d.y -= 1.0
+    }
+    return d.normalized()
+}
+
+/// The cursor's colour: the mouse button held, if any.
+#[main_thread]
+fn cursor_color() -> rl::Color {
+    if rl::is_mouse_button_down(.LEFT) {
+        return .MAROON
+    }
+    if rl::is_mouse_button_down(.RIGHT) {
+        return .DARKBLUE
+    }
+    if rl::is_mouse_button_down(.MIDDLE) {
+        return .LIME
+    }
+    return .DARKGRAY
+}
+
+/// Adds what was typed this frame to `text`, and takes a character off for Backspace.
+#[main_thread]
+fn type_into(text: &mut String) kills text@text {
+    let mut code = rl::get_char_pressed()
+    while code > 0 {
+        if code >= 32 && text.len() < MAX_TYPED {
+            if let c = char::from_u32(code as u32) {
+                text.push(c)
+            }
+        }
+        code = rl::get_char_pressed()
+    }
+    if rl::is_key_pressed(.BACKSPACE) || rl::is_key_pressed_repeat(.BACKSPACE) {
+        text.pop() or ignore
+    }
+}
+
+fn main() {
+    let limit = frames_to_run()
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: input") or { e ->
+        eprintln!("{}", e.message)
+        return
+    }
+    window.set_target_fps(60)
+
+    let mut ball = rl::Vector2{ x: 400.0, y: 225.0 }
+    let mut radius: f32 = 12.0
+    let mut typed = String()
+    let mut last_key = String("none")
+
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        ball = ball + direction() * (SPEED * window.frame_time())
+        ball.x = ball.x.clamp(0.0, window.width() as f32)
+        ball.y = ball.y.clamp(0.0, window.height() as f32)
+        radius = (radius + rl::get_mouse_wheel_move() * 2.0).clamp(4.0, 60.0)
+        type_into(&mut typed)
+        let pressed = rl::get_key_pressed()
+        if pressed != 0 {
+            // A GLFW key raylib has no name for is still a key: say its number.
+            last_key = if let key = rl::KeyboardKey::from_value(pressed as i64) {
+                String(key.name())
+            } else {
+                format!("key {}", pressed)
+            }
+        }
+
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        d.draw_text("Arrow keys or WASD move the ball; the wheel sizes the cursor", 10, 10, 20, .DARKGRAY)
+        d.draw_circle_v(ball, 30.0, .MAROON)
+        d.draw_text(format!("last key: {}", last_key), 10, 40, 20, .GRAY)
+
+        let field = rl::Rectangle{ x: 200.0, y: 360.0, width: 400.0, height: 40.0 }
+        let hovered = field.contains(rl::get_mouse_position())
+        d.draw_rectangle_rec(field, .LIGHTGRAY)
+        d.draw_rectangle_lines_ex(field, 2.0, if hovered {
+            .RED
+        } else {
+            .DARKGRAY
+        })
+        d.draw_text(typed, 210, 370, 20, .MAROON)
+        d.draw_text(format!("{}/{} characters", typed.len(), MAX_TYPED), 200, 405, 10, .DARKGRAY)
+
+        d.draw_circle_v(rl::get_mouse_position(), radius, cursor_color())
+        frame += 1
+    }
+}

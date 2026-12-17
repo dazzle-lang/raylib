@@ -1,0 +1,758 @@
+/// A mesh: its vertices in memory and its buffers on the GPU, made by `Mesh::gen_cube` and
+/// the other `gen_` functions, which upload it, or by `Mesh::from_vertices` of the program's
+/// own arrays, which `upload` uploads; freed when it goes out of scope (`UnloadMesh`) or
+/// given to a model, `Model::from_mesh`, which frees it then.
+///
+/// An uploaded mesh's buffers are not freed once the window it was uploaded in has closed:
+/// the context that held them is gone. Its arrays in memory are freed whatever the window.
+pub struct Mesh {
+    pub(module) m: native::Mesh
+    /// The window it was uploaded in (`gpu_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl Mesh {
+    /// raylib's `Mesh.vertexCount`, which every array but the indices holds one for each of.
+    pub fn vertex_count(&self) -> usize {
+        return counted(m.vertexCount)
+    }
+
+    /// raylib's `Mesh.triangleCount`: a third of the indices where the mesh has them, and of
+    /// the vertices where it has none.
+    pub fn triangle_count(&self) -> usize {
+        return counted(m.triangleCount)
+    }
+
+    /// A mesh of the program's own vertices, each three a triangle until `set_indices` says
+    /// otherwise, in memory alone: give it its other arrays with `set_texcoords`,
+    /// `set_normals`, `set_colors`, `set_indices` and the rest, then `upload` it, as drawing
+    /// it needs. Needs no window until then. raylib's own C fills a `Mesh` with arrays from
+    /// `MemAlloc`; these are, so `UnloadMesh` frees them.
+    #[main_thread]
+    pub fn from_vertices(vertices: &[]Vector3) -> Mesh {
+        // raylib sizes a buffer of four floats a vertex, a tangent's, in an `int`.
+        if vertices.len == 0 || vertices.len > 134217727 {
+            panic!("a mesh has 1 to 2^27 - 1 vertices")
+        }
+        let mut m: native::Mesh
+        m.vertexCount = vertices.len as i32
+        m.triangleCount = m.vertexCount / 3
+        let n = vertices.len * 12
+        unsafe {
+            m.vertices = filled(null, vertices.ptr as ^void, n) as ^mut f32
+        }
+        return Mesh{ m: m, generation: gpu_generation() }
+    }
+
+    /// raylib's `Mesh.vertices`, copied: empty for a mesh that has none.
+    pub fn vertices(&self) -> List<Vector3> {
+        return vertices_of(&m)
+    }
+
+    /// raylib's `Mesh.texcoords`, copied: empty for a mesh that has none.
+    pub fn texcoords(&self) -> List<Vector2> {
+        return texcoords_of(&m)
+    }
+
+    /// raylib's `Mesh.texcoords2`, copied: empty for a mesh that has none.
+    pub fn texcoords2(&self) -> List<Vector2> {
+        return texcoords2_of(&m)
+    }
+
+    /// raylib's `Mesh.normals`, copied: empty for a mesh that has none.
+    pub fn normals(&self) -> List<Vector3> {
+        return normals_of(&m)
+    }
+
+    /// raylib's `Mesh.tangents`, copied: empty for a mesh that has none.
+    pub fn tangents(&self) -> List<Vector4> {
+        return tangents_of(&m)
+    }
+
+    /// raylib's `Mesh.colors`, copied: empty for a mesh that has none.
+    pub fn colors(&self) -> List<Color> {
+        return colors_of(&m)
+    }
+
+    /// raylib's `Mesh.indices`, copied, three a triangle: empty for a mesh that has none.
+    pub fn indices(&self) -> List<u16> {
+        return indices_of(&m)
+    }
+
+    /// raylib's `Mesh.boneCount`, which the file a model was loaded from sets, and which
+    /// raylib reads nowhere.
+    pub fn bone_count(&self) -> usize {
+        return counted(m.boneCount)
+    }
+
+    /// raylib's `Mesh.boneCount`.
+    pub fn set_bone_count(&mut self, bone_count: i32) {
+        if bone_count < 0 {
+            panic!("a bone count is 0 or more")
+        }
+        m.boneCount = bone_count
+    }
+
+    /// raylib's `Mesh.boneIndices`, copied, four for each vertex: the bones that pose it.
+    /// Empty for a mesh that has none.
+    pub fn bone_indices(&self) -> List<u8> {
+        return bone_indices_of(&m)
+    }
+
+    /// raylib's `Mesh.boneWeights`, copied, four for each vertex: how much each of its
+    /// `bone_indices` poses it. Empty for a mesh that has none.
+    pub fn bone_weights(&self) -> List<f32> {
+        return bone_weights_of(&m)
+    }
+
+    /// raylib's `Mesh.animVertices`, copied: the vertices as the last `update_animation` of
+    /// the mesh's model posed them. Empty for a mesh raylib does not pose.
+    pub fn anim_vertices(&self) -> List<Vector3> {
+        return anim_vertices_of(&m)
+    }
+
+    /// raylib's `Mesh.animNormals`, copied, as `anim_vertices`.
+    pub fn anim_normals(&self) -> List<Vector3> {
+        return anim_normals_of(&m)
+    }
+
+    /// raylib's `Mesh.vaoId`, the mesh's vertex array on the GPU: 0 before `upload`, and
+    /// where the graphics have none.
+    pub fn vao_id(&self) -> u32 {
+        return m.vaoId
+    }
+
+    /// raylib's `Mesh.vboId[index]`, the mesh's `index`th vertex buffer on the GPU, of 7:
+    /// 0 before `upload`, and for an array it had none of then.
+    pub fn vbo_id(&self, index: usize) -> u32 {
+        return vbo_of(&m, index)
+    }
+
+    /// Write the mesh's vertices, raylib's `Mesh.vertices`, one for each it has, to the GPU
+    /// too where it is uploaded.
+    #[main_thread]
+    pub fn set_vertices(&mut self, vertices: &[]Vector3) {
+        set_vertices_of(&mut m, vertices)
+    }
+
+    /// Write the mesh's texture coordinates, raylib's `Mesh.texcoords`, one for each vertex,
+    /// to the GPU too where it is uploaded: an uploaded mesh had them when it was uploaded.
+    #[main_thread]
+    pub fn set_texcoords(&mut self, texcoords: &[]Vector2) {
+        set_texcoords_of(&mut m, texcoords)
+    }
+
+    /// As `set_texcoords`, raylib's `Mesh.texcoords2`.
+    #[main_thread]
+    pub fn set_texcoords2(&mut self, texcoords: &[]Vector2) {
+        set_texcoords2_of(&mut m, texcoords)
+    }
+
+    /// As `set_vertices`, raylib's `Mesh.normals`: an uploaded mesh had them when it was
+    /// uploaded.
+    #[main_thread]
+    pub fn set_normals(&mut self, normals: &[]Vector3) {
+        set_normals_of(&mut m, normals)
+    }
+
+    /// As `set_texcoords`, raylib's `Mesh.tangents`; `gen_tangents` makes them of the
+    /// normals and texture coordinates.
+    #[main_thread]
+    pub fn set_tangents(&mut self, tangents: &[]Vector4) {
+        set_tangents_of(&mut m, tangents)
+    }
+
+    /// As `set_texcoords`, raylib's `Mesh.colors`.
+    #[main_thread]
+    pub fn set_colors(&mut self, colors: &[]Color) {
+        set_colors_of(&mut m, colors)
+    }
+
+    /// Write the mesh's indices, raylib's `Mesh.indices`, three a triangle, each one of its
+    /// vertices; and its triangle count, a third of them. An uploaded mesh had as many when
+    /// it was uploaded, and they reach the GPU too, but for on the web, whose WebGL keeps the
+    /// ones it was uploaded with.
+    #[main_thread]
+    pub fn set_indices(&mut self, indices: &[]u16) {
+        set_indices_of(&mut m, indices)
+    }
+
+    /// Write the mesh's bone indices, raylib's `Mesh.boneIndices`, four for each vertex, in
+    /// memory: raylib poses the vertices with them there, and the GPU holds none of them.
+    pub fn set_bone_indices(&mut self, bone_indices: &[]u8) {
+        set_bone_indices_of(&mut m, bone_indices, 256)
+    }
+
+    /// As `set_bone_indices`, raylib's `Mesh.boneWeights`.
+    pub fn set_bone_weights(&mut self, bone_weights: &[]f32) {
+        set_bone_weights_of(&mut m, bone_weights)
+    }
+
+    /// What raylib makes, uploaded: every `gen_` function needs the window.
+    #[main_thread]
+    pub(module) fn made(m: native::Mesh) -> Mesh {
+        return Mesh{ m: m, generation: gpu_generation() }
+    }
+
+    /// The mesh as it is, and this one left empty, for a model that frees it from now on.
+    pub(module) fn given(&mut self) -> native::Mesh {
+        let it = m
+        let empty: native::Mesh
+        m = empty
+        return it
+    }
+
+    /// Generate heightmap mesh from image data
+    ///
+    /// The library's `GenMeshHeightmap`: `Mesh GenMeshHeightmap(Image heightmap, Vector3 size)`.
+    /// A terrain from an image, its grey the height, `size` across.
+    #[main_thread]
+    pub fn gen_heightmap(heightmap: &Image, size: Vector3) -> Mesh {
+        window()
+        map_size(heightmap, 4096)
+        return Mesh::made(native::GenMeshHeightmap(heightmap.m, vector3_to_c(size)))
+    }
+
+    /// Generate cubes-based map mesh from image data
+    ///
+    /// The library's `GenMeshCubicmap`: `Mesh GenMeshCubicmap(Image cubicmap, Vector3 cubeSize)`.
+    /// Walls from an image, a cube where it is white.
+    #[main_thread]
+    pub fn gen_cubicmap(cubicmap: &Image, cube_size: Vector3) -> Mesh {
+        window()
+        map_size(cubicmap, 2048)
+        return Mesh::made(native::GenMeshCubicmap(cubicmap.m, vector3_to_c(cube_size)))
+    }
+
+    /// Generate polygonal mesh
+    ///
+    /// The library's `GenMeshPoly`: `Mesh GenMeshPoly(int sides, float radius)`.
+    #[main_thread]
+    pub fn gen_poly(sides: i32, radius: f32) -> Mesh {
+        window()
+        if sides < 3 || sides > 1000000 {
+            panic!("a polygon has 3 to 10^6 sides")
+        }
+        return Mesh::made(native::GenMeshPoly(sides, radius))
+    }
+
+    /// Generate plane mesh (with subdivisions)
+    ///
+    /// The library's `GenMeshPlane`: `Mesh GenMeshPlane(float width, float length, int resX, int resZ)`.
+    #[main_thread]
+    pub fn gen_plane(width: f32, length: f32, res_x: i32, res_z: i32) -> Mesh {
+        window()
+        resolution(res_x, res_z, 1)
+        return Mesh::made(native::GenMeshPlane(width, length, res_x, res_z))
+    }
+
+    /// Generate cuboid mesh
+    ///
+    /// The library's `GenMeshCube`: `Mesh GenMeshCube(float width, float height, float length)`.
+    #[main_thread]
+    pub fn gen_cube(width: f32, height: f32, length: f32) -> Mesh {
+        window()
+        return Mesh::made(native::GenMeshCube(width, height, length))
+    }
+
+    /// Generate sphere mesh (standard sphere)
+    ///
+    /// The library's `GenMeshSphere`: `Mesh GenMeshSphere(float radius, int rings, int slices)`.
+    #[main_thread]
+    pub fn gen_sphere(radius: f32, rings: i32, slices: i32) -> Mesh {
+        window()
+        resolution(rings, slices, 3)
+        return Mesh::made(native::GenMeshSphere(radius, rings, slices))
+    }
+
+    /// Generate half-sphere mesh (no bottom cap)
+    ///
+    /// The library's `GenMeshHemiSphere`: `Mesh GenMeshHemiSphere(float radius, int rings, int slices)`.
+    #[main_thread]
+    pub fn gen_hemi_sphere(radius: f32, rings: i32, slices: i32) -> Mesh {
+        window()
+        resolution(rings, slices, 3)
+        return Mesh::made(native::GenMeshHemiSphere(radius, rings, slices))
+    }
+
+    /// Generate cylinder mesh
+    ///
+    /// The library's `GenMeshCylinder`: `Mesh GenMeshCylinder(float radius, float height, int slices)`.
+    #[main_thread]
+    pub fn gen_cylinder(radius: f32, height: f32, slices: i32) -> Mesh {
+        window()
+        resolution(slices, 3, 3)
+        return Mesh::made(native::GenMeshCylinder(radius, height, slices))
+    }
+
+    /// Generate cone/pyramid mesh
+    ///
+    /// The library's `GenMeshCone`: `Mesh GenMeshCone(float radius, float height, int slices)`.
+    #[main_thread]
+    pub fn gen_cone(radius: f32, height: f32, slices: i32) -> Mesh {
+        window()
+        resolution(slices, 3, 3)
+        return Mesh::made(native::GenMeshCone(radius, height, slices))
+    }
+
+    /// Generate torus mesh
+    ///
+    /// The library's `GenMeshTorus`: `Mesh GenMeshTorus(float radius, float size, int radSeg, int sides)`.
+    #[main_thread]
+    pub fn gen_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Mesh {
+        window()
+        resolution(rad_seg, sides, 3)
+        return Mesh::made(native::GenMeshTorus(radius, size, rad_seg, sides))
+    }
+
+    /// Generate trefoil knot mesh
+    ///
+    /// The library's `GenMeshKnot`: `Mesh GenMeshKnot(float radius, float size, int radSeg, int sides)`.
+    #[main_thread]
+    pub fn gen_knot(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Mesh {
+        window()
+        resolution(rad_seg, sides, 3)
+        return Mesh::made(native::GenMeshKnot(radius, size, rad_seg, sides))
+    }
+
+    /// Update mesh vertex data in GPU for a specific buffer index
+    ///
+    /// The library's `UpdateMeshBuffer`: `void UpdateMeshBuffer(Mesh mesh, int index, const void *data, int dataSize, int offset)`.
+    /// Write `data` into the mesh's `index`th vertex buffer, `offset` bytes in: OpenGL refuses a
+    /// write past its end.
+    #[main_thread]
+    pub fn update_buffer(&self, index: usize, data: &[]u8, offset: usize) {
+        update_buffer_of(&m, index, data, offset)
+    }
+
+    /// Compute mesh bounding box limits
+    ///
+    /// The library's `GetMeshBoundingBox`: `BoundingBox GetMeshBoundingBox(Mesh mesh)`.
+    #[main_thread]
+    pub fn bounding_box(&self) -> BoundingBox {
+        return bounding_box_from_c(native::GetMeshBoundingBox(m))
+    }
+
+    /// Compute mesh tangents
+    ///
+    /// The library's `GenMeshTangents`: `void GenMeshTangents(Mesh *mesh)`.
+    #[main_thread]
+    pub fn gen_tangents(&mut self) {
+        window()
+        native::GenMeshTangents(&mut m)
+    }
+
+    /// Export mesh data to file, returns true on success
+    ///
+    /// The library's `ExportMesh`: `bool ExportMesh(Mesh mesh, const char *fileName)`.
+    #[main_thread]
+    pub fn export(&self, file_name: &str) !-> void {
+        let file_name = String(file_name)
+        written(native::ExportMesh(m, file_name), file_name) or return
+    }
+
+    /// Export mesh as code file (.h) defining multiple arrays of vertex attributes
+    ///
+    /// The library's `ExportMeshAsCode`: `bool ExportMeshAsCode(Mesh mesh, const char *fileName)`.
+    #[main_thread]
+    pub fn export_as_code(&self, file_name: &str) !-> void {
+        let file_name = String(file_name)
+        written(native::ExportMeshAsCode(m, file_name), file_name) or return
+    }
+
+    /// Get collision info between ray and mesh
+    ///
+    /// The library's `GetRayCollisionMesh`: `RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform)`.
+    /// Where `ray` meets the mesh, placed by `transform`.
+    #[main_thread]
+    pub fn ray_collision(&self, ray: Ray, transform: Matrix) -> RayCollision {
+        return ray_collision_from_c(native::GetRayCollisionMesh(ray_to_c(ray), m, matrix_to_c(transform)))
+    }
+}
+
+impl Drop for Mesh {
+    /// Unload mesh data from CPU and GPU
+    ///
+    /// The library's `UnloadMesh`: `void UnloadMesh(Mesh mesh)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if m.vboId == null {
+            // Never uploaded: its arrays alone, which `UnloadMesh` frees after reaching the
+            // GPU, with no window or none to reach.
+            free_arrays(&mut m)
+        } else if gpu_alive(generation) {
+            native::UnloadMesh(m)
+        } else {
+            // Its buffers went with the window they were made in: its memory alone.
+            unsafe {
+                native::MemFree(m.vboId as ^mut void)
+            }
+            free_arrays(&mut m)
+        }
+    }
+}
+
+/// Counts of the shapes raylib makes with par_shapes, which makes none for fewer than 3 (a
+/// plane 1) and which raylib reads all the same, and counts their vertices in `int`.
+fn resolution(a: i32, b: i32, least: i32) {
+    if a < least || b < least || a > 4096 || b > 4096 {
+        panic!("a mesh is made of 3 to 4096 rings, slices or sides each way (a plane 1)")
+    }
+}
+
+/// An image raylib makes a mesh of, its arrays sized in `int` from the image's pixels.
+fn map_size(image: &Image, most: i32) {
+    if image.m.width < 1 || image.m.height < 1 || image.m.width > most || image.m.height > most {
+        panic!("the image is too big to make a mesh of")
+    }
+}
+
+impl Mesh {
+    /// Upload mesh vertex data in GPU and provide VAO/VBO ids
+    ///
+    /// The library's `UploadMesh`: `void UploadMesh(Mesh *mesh, bool dynamic)`.
+    /// Uploads the mesh's arrays to the GPU, for `update_buffer` and the `set_` functions to
+    /// change often where `dynamic`: a mesh made by `from_vertices`, once it has its arrays.
+    /// Each made by a `gen_` function or a model's file is uploaded as it is made, and raylib
+    /// would upload one again where its graphics have no vertex arrays, leaking its first
+    /// buffers: so this uploads only a mesh with none.
+    #[main_thread]
+    pub fn upload(&mut self, dynamic: bool) {
+        if m.vboId != null {
+            return
+        }
+        window()
+        native::UploadMesh(&mut m, dynamic)
+        generation = gpu_generation()
+    }
+}
+
+// A mesh's arrays, read and written for `Mesh` and for a model's meshes alike (`ModelMesh`,
+// `ModelMeshMut`). raylib reads each by the mesh's counts alone: every array but the indices
+// holds `vertexCount` of its kind, and the indices `triangleCount * 3`, each one of the
+// vertices. The writes here keep that so, which is what makes the mesh safe to upload,
+// draw, export, pose or test a ray against.
+
+/// Copies of `n` values of `p`, a mesh's array, which may be null: none then.
+fn copies<T: Clone>(p: ^T, n: usize) -> List<T> {
+    let mut out = List<T>()
+    if p == null {
+        return out
+    }
+    unsafe {
+        for &v in p[0..n] {
+            out.push(v.clone())
+        }
+    }
+    return out
+}
+
+fn vertices_of(m: &native::Mesh) -> List<Vector3> {
+    // A `Vector3` is laid out as raylib's three floats (spec §7.3), as are the others.
+    return unsafe {
+        copies(m.vertices as ^Vector3, m.vertexCount as usize)
+    }
+}
+
+fn texcoords_of(m: &native::Mesh) -> List<Vector2> {
+    return unsafe {
+        copies(m.texcoords as ^Vector2, m.vertexCount as usize)
+    }
+}
+
+fn texcoords2_of(m: &native::Mesh) -> List<Vector2> {
+    return unsafe {
+        copies(m.texcoords2 as ^Vector2, m.vertexCount as usize)
+    }
+}
+
+fn normals_of(m: &native::Mesh) -> List<Vector3> {
+    return unsafe {
+        copies(m.normals as ^Vector3, m.vertexCount as usize)
+    }
+}
+
+fn tangents_of(m: &native::Mesh) -> List<Vector4> {
+    return unsafe {
+        copies(m.tangents as ^Vector4, m.vertexCount as usize)
+    }
+}
+
+fn colors_of(m: &native::Mesh) -> List<Color> {
+    return unsafe {
+        copies(m.colors as ^Color, m.vertexCount as usize)
+    }
+}
+
+fn indices_of(m: &native::Mesh) -> List<u16> {
+    return unsafe {
+        copies(m.indices as ^u16, m.triangleCount as usize * 3)
+    }
+}
+
+fn bone_indices_of(m: &native::Mesh) -> List<u8> {
+    return unsafe {
+        copies(m.boneIndices as ^u8, m.vertexCount as usize * 4)
+    }
+}
+
+fn bone_weights_of(m: &native::Mesh) -> List<f32> {
+    return unsafe {
+        copies(m.boneWeights as ^f32, m.vertexCount as usize * 4)
+    }
+}
+
+fn anim_vertices_of(m: &native::Mesh) -> List<Vector3> {
+    return unsafe {
+        copies(m.animVertices as ^Vector3, m.vertexCount as usize)
+    }
+}
+
+fn anim_normals_of(m: &native::Mesh) -> List<Vector3> {
+    return unsafe {
+        copies(m.animNormals as ^Vector3, m.vertexCount as usize)
+    }
+}
+
+/// `vboId[index]`, of `MAX_MESH_VERTEX_BUFFERS`, which is 7 in this build: two more, a
+/// skinned mesh's bones, are built only with `SUPPORT_GPU_SKINNING`, which the recipe leaves
+/// off.
+fn vbo_of(m: &native::Mesh, index: usize) -> u32 {
+    if index >= 7 {
+        panic!("a mesh has 7 vertex buffers, 0 to 6")
+    }
+    if m.vboId == null {
+        return 0
+    }
+    unsafe {
+        return m.vboId[index]
+    }
+}
+
+/// raylib reaches a mesh's vertex buffers on the GPU through `vboId`, null until it is
+/// uploaded.
+fn uploaded(m: &native::Mesh) {
+    if m.vboId == null {
+        panic!("the mesh is not uploaded: call `upload` first")
+    }
+}
+
+#[main_thread]
+fn update_buffer_of(m: &native::Mesh, index: usize, data: &[]u8, offset: usize) {
+    window()
+    uploaded(m)
+    // `mesh.vboId[index]`, `MAX_MESH_VERTEX_BUFFERS` of them, unchecked.
+    if index >= 7 {
+        panic!("a mesh has 7 vertex buffers, 0 to 6")
+    }
+    let bytes = unsafe {
+        data.ptr as ^void
+    }
+    native::UpdateMeshBuffer(m, index as i32, bytes, count(data.len), count(offset))
+}
+
+#[main_thread]
+fn draw_of(m: &native::Mesh, material: &Material, transform: Matrix) {
+    window()
+    // raylib reads `vboId[…]` where the graphics have no vertex arrays, and draws an empty
+    // vertex array where they do.
+    uploaded(m)
+    native::DrawMesh(m, material.m, matrix_to_c(transform))
+}
+
+#[main_thread]
+fn draw_instanced_of(m: &native::Mesh, material: &Material, transforms: &[]Matrix) {
+    window()
+    uploaded(m)
+    // A `Matrix` is laid out as raylib's (spec §7.3).
+    let all = unsafe {
+        transforms.ptr as ^native::Matrix
+    }
+    native::DrawMeshInstanced(m, material.m, all, count(transforms.len))
+}
+
+/// `bytes` of `src` copied over `old`, one of a mesh's arrays, or into a new one where it has
+/// none, from raylib's allocator, which `UnloadMesh` frees it with.
+fn filled(old: ^mut void, src: ^void, bytes: usize) -> ^mut void in old {
+    let mut p = old
+    if p == null {
+        p = native::MemAlloc(bytes as u32)
+        if p == null {
+            panic!("out of memory")
+        }
+    }
+    unsafe {
+        memcpy(p, src, bytes)
+    }
+    return unsafe {
+        p
+    }
+}
+
+/// An array of `len` for one of the mesh's, `per` for each vertex; and, where the mesh is
+/// uploaded, the vertex buffer `buffer` it goes to there, which `UploadMesh` made only for an
+/// array the mesh had then. A `buffer` below 0 is an array the GPU does not hold.
+fn fits(m: &native::Mesh, len: usize, per: usize, buffer: i32) {
+    if len != m.vertexCount as usize * per {
+        panic!("the array holds as many as the mesh has vertices")
+    }
+    if buffer >= 0 && vbo_of(m, buffer as usize) == 0 && m.vboId != null {
+        panic!("the mesh was uploaded without this array: give it one before `upload`")
+    }
+}
+
+/// The array just written, `p` of `bytes`, sent to the mesh's vertex buffer `buffer` where it
+/// is uploaded and the buffer is 0 or more.
+#[main_thread]
+fn sent(m: &native::Mesh, buffer: i32, p: ^mut void, bytes: usize) {
+    if buffer < 0 || m.vboId == null {
+        return
+    }
+    window()
+    native::UpdateMeshBuffer(m, buffer, p, bytes as i32, 0)
+}
+
+#[main_thread]
+fn set_vertices_of(m: &mut native::Mesh, vertices: &[]Vector3) {
+    // A posed mesh's buffer holds `animVertices`, which the next `update_animation` makes of
+    // these and sends.
+    let mut buffer = 0
+    if m.animVertices != null {
+        buffer = -1
+    }
+    fits(m, vertices.len, 1, buffer)
+    let n = vertices.len * 12
+    unsafe {
+        m.vertices = filled(m.vertices as ^mut void, vertices.ptr as ^void, n) as ^mut f32
+        sent(m, buffer, m.vertices as ^mut void, n)
+    }
+}
+
+#[main_thread]
+fn set_texcoords_of(m: &mut native::Mesh, texcoords: &[]Vector2) {
+    fits(m, texcoords.len, 1, 1)
+    let n = texcoords.len * 8
+    unsafe {
+        m.texcoords = filled(m.texcoords as ^mut void, texcoords.ptr as ^void, n) as ^mut f32
+        sent(m, 1, m.texcoords as ^mut void, n)
+    }
+}
+
+#[main_thread]
+fn set_texcoords2_of(m: &mut native::Mesh, texcoords: &[]Vector2) {
+    fits(m, texcoords.len, 1, 5)
+    let n = texcoords.len * 8
+    unsafe {
+        m.texcoords2 = filled(m.texcoords2 as ^mut void, texcoords.ptr as ^void, n) as ^mut f32
+        sent(m, 5, m.texcoords2 as ^mut void, n)
+    }
+}
+
+#[main_thread]
+fn set_normals_of(m: &mut native::Mesh, normals: &[]Vector3) {
+    // As the vertices: a posed mesh's buffer holds `animNormals`.
+    let mut buffer = 2
+    if m.animNormals != null {
+        buffer = -1
+    }
+    fits(m, normals.len, 1, buffer)
+    let n = normals.len * 12
+    unsafe {
+        m.normals = filled(m.normals as ^mut void, normals.ptr as ^void, n) as ^mut f32
+        sent(m, buffer, m.normals as ^mut void, n)
+    }
+}
+
+#[main_thread]
+fn set_tangents_of(m: &mut native::Mesh, tangents: &[]Vector4) {
+    fits(m, tangents.len, 1, 4)
+    let n = tangents.len * 16
+    unsafe {
+        m.tangents = filled(m.tangents as ^mut void, tangents.ptr as ^void, n) as ^mut f32
+        sent(m, 4, m.tangents as ^mut void, n)
+    }
+}
+
+#[main_thread]
+fn set_colors_of(m: &mut native::Mesh, colors: &[]Color) {
+    fits(m, colors.len, 1, 3)
+    let n = colors.len * 4
+    unsafe {
+        m.colors = filled(m.colors as ^mut void, colors.ptr as ^void, n) as ^mut u8
+        sent(m, 3, m.colors as ^mut void, n)
+    }
+}
+
+#[main_thread]
+fn set_indices_of(m: &mut native::Mesh, indices: &[]u16) {
+    // raylib sizes the index buffer, two bytes an index, in an `int`.
+    let n = indices.len
+    if n < 3 || n % 3 != 0 || n > 1073741823 {
+        panic!("a mesh's indices are three a triangle, for 1 to 2^30 / 3 triangles")
+    }
+    for i in indices {
+        if i as i32 >= m.vertexCount {
+            panic!("an index is past the mesh's vertices")
+        }
+    }
+    let had = m.triangleCount as usize * 3
+    if m.vboId != null {
+        // Its index buffer is as long as the indices it was uploaded with.
+        if vbo_of(m, 6) == 0 || n != had {
+            panic!("the mesh was uploaded with as many indices, or none: give them before `upload`")
+        }
+    } else if m.indices != null && n != had {
+        unsafe {
+            native::MemFree(m.indices as ^mut void)
+        }
+        m.indices = null
+    }
+    unsafe {
+        m.indices = filled(m.indices as ^mut void, indices.ptr as ^void, n * 2) as ^mut u16
+        m.triangleCount = (n / 3) as i32
+        sent(m, 6, m.indices as ^mut void, n * 2)
+    }
+}
+
+/// `bones`, how many bones the mesh is posed with: its model's, or 256 for a mesh of its own,
+/// which raylib poses with none.
+fn set_bone_indices_of(m: &mut native::Mesh, bone_indices: &[]u8, bones: i32) {
+    fits(m, bone_indices.len, 4, -1)
+    // raylib poses each vertex with `boneMatrices[boneIndices[…]]`, unchecked.
+    for b in bone_indices {
+        if b as i32 >= bones {
+            panic!("a bone index is past the model's bones")
+        }
+    }
+    unsafe {
+        let p = filled(m.boneIndices as ^mut void, bone_indices.ptr as ^void, bone_indices.len)
+        m.boneIndices = p as ^mut u8
+    }
+}
+
+fn set_bone_weights_of(m: &mut native::Mesh, bone_weights: &[]f32) {
+    fits(m, bone_weights.len, 4, -1)
+    unsafe {
+        let p = filled(m.boneWeights as ^mut void, bone_weights.ptr as ^void, bone_weights.len * 4)
+        m.boneWeights = p as ^mut f32
+    }
+}
+
+/// The arrays of a mesh never uploaded, each freed as `UnloadMesh` frees them.
+fn free_arrays(m: &mut native::Mesh) {
+    unsafe {
+        native::MemFree(m.vertices as ^mut void)
+        native::MemFree(m.texcoords as ^mut void)
+        native::MemFree(m.texcoords2 as ^mut void)
+        native::MemFree(m.normals as ^mut void)
+        native::MemFree(m.tangents as ^mut void)
+        native::MemFree(m.colors as ^mut void)
+        native::MemFree(m.indices as ^mut void)
+        native::MemFree(m.boneIndices as ^mut void)
+        native::MemFree(m.boneWeights as ^mut void)
+        native::MemFree(m.animVertices as ^mut void)
+        native::MemFree(m.animNormals as ^mut void)
+    }
+    let empty: native::Mesh
+    m = empty
+}

@@ -1,0 +1,137 @@
+// Sound made by the program: a scale of notes, each a sine wave that fades out, synthesized
+// into samples, made a `Wave` and then a `Sound`, played by the keys A to K or a click on a
+// key of the piano drawn on the screen. Nothing is read from a file.
+//
+//   dz run examples/audio
+//   dz run examples/audio -- --frames 120
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+const RATE: u32 = 44100
+
+const NOTE_SECONDS: f32 = 0.8
+
+const KEY_WIDTH: f32 = 80.0
+
+/// A note of `frequency` hertz: a sine with a soft start, fading out, as one channel.
+fn note_samples(frequency: f32) -> List<f32> {
+    let count = (RATE as f32 * NOTE_SECONDS) as usize
+    let mut samples = List<f32>()
+    for i in 0..count {
+        let t = i as f32 / RATE as f32
+        let attack = (t * 200.0).clamp(0.0, 1.0)
+        let fade = 1.0 - t / NOTE_SECONDS
+        let tone = (2.0 * rl::PI * frequency * t).sin() + 0.3 * (4.0 * rl::PI * frequency * t).sin()
+        samples.push(0.4 * attack * fade * fade * tone)
+    }
+    return samples
+}
+
+/// The C major scale from middle C, and the key that plays each note.
+fn scale() -> [8](f32, rl::KeyboardKey, const &str) {
+    return [
+        (261.63, .A, "C"),
+        (293.66, .S, "D"),
+        (329.63, .D, "E"),
+        (349.23, .F, "F"),
+        (392.0, .G, "G"),
+        (440.0, .H, "A"),
+        (493.88, .J, "B"),
+        (523.25, .K, "C"),
+    ]
+}
+
+/// The piano key a note is drawn as.
+fn key_rect(i: usize) -> rl::Rectangle {
+    return rl::Rectangle{ x: 80.0 + i as f32 * KEY_WIDTH, y: 140.0, width: KEY_WIDTH - 4.0, height: 220.0 }
+}
+
+/// The audio device, or `none`, said why, where the system gives none.
+#[main_thread]
+fn open_audio() -> rl::AudioDevice? {
+    return rl::AudioDevice::open() or { e ->
+        eprintln!("{}: the notes are silent", e.message)
+        return none
+    }
+}
+
+/// A sound of each note: none where the audio device did not open, so the piano is silent.
+#[main_thread]
+fn note_sounds(audio: &rl::AudioDevice?) !-> List<rl::Sound> {
+    let mut sounds = List<rl::Sound>()
+    if audio == none {
+        return sounds
+    }
+    for frequency, _, _ in scale() {
+        let samples = note_samples(frequency)
+        let wave = rl::Wave::from_samples(samples[..], RATE, 1)
+        sounds.push(rl::Sound::from_wave(&wave) or return)
+    }
+    return sounds
+}
+
+/// The example, whose window and sounds pass on their errors for `main` to say.
+#[main_thread]
+fn run(limit: i64) !-> void {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: synthesized sound") or return
+    window.set_target_fps(60)
+    // Closed when it goes out of scope, after the sounds declared after it.
+    let audio = open_audio()
+    let notes = scale()
+    let sounds = note_sounds(&audio) or return
+
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        let mouse = rl::get_mouse_position()
+        let clicked = rl::is_mouse_button_pressed(.LEFT)
+        for i in 0..sounds.len() {
+            let (_, key, _) = notes[i]
+            if rl::is_key_pressed(key) || clicked && key_rect(i).contains(mouse) {
+                sounds[i].play()
+            }
+        }
+
+        let d = window.begin_drawing()
+        d.clear_background(.RAYWHITE)
+        d.draw_text("Play with the keys A to K, or click a key", 80, 60, 20, .DARKGRAY)
+        for i in 0..notes.len() {
+            let (_, key, name) = notes[i]
+            let rect = key_rect(i)
+            let down = rl::is_key_down(key) || rl::is_mouse_button_down(.LEFT) && rect.contains(mouse)
+            let playing = i < sounds.len() && sounds[i].is_playing()
+            d.draw_rectangle_rec(rect, if playing {
+                rl::Color::GOLD.fade(if down {
+                    1.0
+                } else {
+                    0.5
+                })
+            } else {
+                .WHITE
+            })
+            d.draw_rectangle_lines_ex(rect, 2.0, .DARKGRAY)
+            d.draw_text(name, rect.x as i32 + 30, 320, 20, .DARKGRAY)
+            d.draw_text(key.name(), rect.x as i32 + 30, 150, 20, .GRAY)
+        }
+        if sounds.len() == 0 {
+            d.draw_text("No audio device: the notes are silent", 80, 400, 20, .RED)
+        }
+        frame += 1
+    }
+}
+
+fn main() {
+    run(frames_to_run()) or { e ->
+        eprintln!("{}", e.message)
+    }
+}

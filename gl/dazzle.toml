@@ -1,0 +1,17 @@
+[module]
+name    = "raylib::gl"
+version = "0.4.0"
+sources = ["src/**/*.dz"]
+
+# rlgl, raylib's layer over OpenGL, as programs reach it: `rl::gl::push_matrix()`, through the
+# repository's root, whose public dependency this is. It is written over `core`, the rest of
+# the binding, whose names it opens; the types its signatures name are exported, so
+# `rl::gl::Matrix` is `rl::Matrix`.
+[dependencies]
+std    = { open = true }
+core   = { path = "../core", open = true, export = ["Matrix", "PixelFormat", "BlendMode", "ShaderUniformDataType", "ShaderAttributeDataType", "UniformLocation", "AttribLocation"] }
+native = { via = "core::native" }
+shim   = { via = "core::shim" }
+
+[build]
+output = "static-lib"

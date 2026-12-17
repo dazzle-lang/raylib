@@ -1,6 +1,7 @@
 # The binding, built and tested by `dz` as Dazzle's own CI builds Dazzle's programs: on
 # Linux with gcc, macOS with clang, Windows with clang and with MSVC, every warning in the
-# generated C an error; and a program over it built for the web, by Emscripten.
+# generated C an error, with every example under `examples/`; and a program over it built
+# for the web, by Emscripten.
 #
 # `dz` is built from Dazzle's `master`, which the binding needs (README), so a change there
 # that breaks the binding shows here too: the weekly run is for that.
@@ -125,15 +126,30 @@ jobs:
         run: |
           $dz = Join-Path $env:GITHUB_WORKSPACE "dazzle/target/debug/dz"
           if ($IsWindows) { $dz += ".exe" }
-          $files = (Get-ChildItem src -Filter *.dz).FullName
+          # The binding's three modules: the root, `core/` and `gl/` (README, "How it is built").
+          $files = @((Get-ChildItem src, core/src, gl/src -Filter *.dz).FullName)
           & $dz fmt --check @files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $python = if ($IsWindows) { "python" } else { "python3" }
+          & $python tools/check_exports.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $dz check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The root's tests are its modules': `core`'s and `gl`'s run here too.
           & $dz test .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $dz build ci/web
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Every example, formatted and built on each system: they are the binding as a
+          # program meets it, and each must keep compiling as the binding changes.
+          foreach ($example in (Get-ChildItem examples -Directory).Name) {
+            # `@()`: one file is a string, and `@files` would pass it a character at a time.
+            $files = @((Get-ChildItem examples/$example/src -Filter *.dz).FullName)
+            & $dz fmt --check @files
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $dz build examples/$example
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
   web:
     name: web

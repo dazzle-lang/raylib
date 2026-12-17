@@ -1,0 +1,325 @@
+// Textures: an image on the GPU, owned by the program and freed when it goes out of scope, and
+// a render texture, which draws into one. A texture that is another's, a font's atlas or a
+// render texture's, is lent as a `&Texture` of its owner, so it cannot outlive it.
+
+/// A texture on the GPU, freed when it goes out of scope (`UnloadTexture`). It moves, and is
+/// never copied: a model, a material or a font that takes one takes it whole. One that is
+/// another's, `font.texture()` or `target.texture()`, is lent by reference.
+///
+/// It is not freed once the window it was made in has closed: the context that held it is gone.
+pub struct Texture {
+    pub(module) m: native::Texture
+    /// Whether this frees it: the texture of a font or a render texture is theirs.
+    pub(module) owned: bool = true
+    /// The window it was made in (`gpu_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl Texture {
+    /// A texture this frees, of what raylib made.
+    #[main_thread]
+    pub(module) fn of(m: native::Texture) -> Texture {
+        return Texture{ m: m, owned: true, generation: gpu_generation() }
+    }
+
+    /// A texture another frees, a font's or a render texture's, lent by reference.
+    #[main_thread]
+    pub(module) fn lent(m: native::Texture) -> Texture {
+        return Texture{ m: m, owned: false, generation: 0 }
+    }
+
+    /// The texture as raylib's, for its owner to hand on: this frees it no more.
+    pub(module) fn given(&mut self) -> native::Texture {
+        if !owned {
+            panic!("the texture is another's, a font's or a render texture's, to free")
+        }
+        owned = false
+        return m
+    }
+
+    /// OpenGL's name for it, 0 for one that did not load.
+    pub fn id(&self) -> u32 {
+        return m.id
+    }
+
+    pub fn width(&self) -> i32 {
+        return m.width
+    }
+
+    pub fn height(&self) -> i32 {
+        return m.height
+    }
+
+    /// Its levels of detail, 1 for none past its own.
+    pub fn mipmaps(&self) -> i32 {
+        return m.mipmaps
+    }
+
+    /// `none` for a texture that holds nothing, one that did not load.
+    pub fn format(&self) -> PixelFormat? {
+        return PixelFormat::from_value(m.format as i64)
+    }
+
+    /// Load texture from file into GPU memory (VRAM)
+    ///
+    /// The library's `LoadTexture`: `Texture LoadTexture(const char *fileName)`.
+    /// An error where the file is not there or is not an image raylib reads, or with no window.
+    #[main_thread]
+    pub fn load(file_name: &str) !-> Texture {
+        let file_name = String(file_name)
+        gpu_open("a texture") or return
+        existing(file_name) or return
+        let texture = Texture::of(native::LoadTexture(file_name))
+        if texture.m.id == 0 {
+            return error(RaylibError::Unreadable, "{}: raylib could not read it as a texture", file_name.as_str())
+        }
+        return texture
+    }
+
+    /// Load texture from image data
+    ///
+    /// The library's `LoadTextureFromImage`: `Texture LoadTextureFromImage(Image image)`.
+    /// An error for an image that holds nothing, one that did not load, or with no window.
+    #[main_thread]
+    pub fn from_image(image: &Image) !-> Texture {
+        gpu_open("a texture") or return
+        if image.m.data == null {
+            return error(RaylibError::Unreadable, "the image holds nothing to make a texture of")
+        }
+        let texture = Texture::of(native::LoadTextureFromImage(image.m))
+        if texture.m.id == 0 {
+            return error(RaylibError::Unreadable, "raylib could not make a texture of the image: its log says why")
+        }
+        return texture
+    }
+
+    /// Load cubemap from image, multiple image cubemap layouts supported
+    ///
+    /// The library's `LoadTextureCubemap`: `Texture LoadTextureCubemap(Image image, int layout)`.
+    /// An error for an image of no cubemap in `layout`'s shape, or with no window.
+    #[main_thread]
+    pub fn cubemap_from_image(image: &Image, layout: CubemapLayout) !-> Texture {
+        gpu_open("a cubemap") or return
+        if image.m.data == null {
+            return error(RaylibError::Unreadable, "the image holds nothing to make a cubemap of")
+        }
+        let texture = Texture::of(native::LoadTextureCubemap(image.m, layout as i32))
+        if texture.m.id == 0 {
+            return error(RaylibError::Unreadable, "raylib could not make a cubemap of the image in that layout: its log says why")
+        }
+        return texture
+    }
+
+    /// Check if a texture is valid (loaded in GPU)
+    ///
+    /// The library's `IsTextureValid`: `bool IsTextureValid(Texture texture)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsTextureValid(m)
+    }
+
+    /// Set texture scaling filter mode
+    ///
+    /// The library's `SetTextureFilter`: `void SetTextureFilter(Texture texture, int filter)`.
+    /// The texture's, on the GPU, so one lent by its owner takes it too:
+    /// `font.texture().set_filter(.BILINEAR)` for a font drawn at another size than its own.
+    #[main_thread]
+    pub fn set_filter(&self, filter: TextureFilter) {
+        window()
+        native::SetTextureFilter(m, filter as i32)
+    }
+
+    /// Set texture wrapping mode
+    ///
+    /// The library's `SetTextureWrap`: `void SetTextureWrap(Texture texture, int wrap)`.
+    #[main_thread]
+    pub fn set_wrap(&self, wrap: TextureWrap) {
+        window()
+        native::SetTextureWrap(m, wrap as i32)
+    }
+
+    /// Generate GPU mipmaps for a texture
+    ///
+    /// The library's `GenTextureMipmaps`: `void GenTextureMipmaps(Texture *texture)`.
+    #[main_thread]
+    pub fn gen_mipmaps(&mut self) {
+        window()
+        native::GenTextureMipmaps(&mut m)
+    }
+
+    /// Update GPU texture with new data (pixels should be able to fill texture)
+    ///
+    /// The library's `UpdateTexture`: `void UpdateTexture(Texture texture, const void *pixels)`.
+    /// Replace the texture's pixels, `GetPixelDataSize` bytes of them in its format.
+    #[main_thread]
+    pub fn update(&mut self, pixels: &[]u8) {
+        window()
+        pixel_bytes(pixels.len, m.width, m.height, m.format)
+        let bytes = unsafe {
+            pixels.ptr as ^void
+        }
+        native::UpdateTexture(m, bytes)
+    }
+
+    /// Update GPU texture rectangle with new data (pixels and rec should fit in texture)
+    ///
+    /// The library's `UpdateTextureRec`: `void UpdateTextureRec(Texture texture, Rectangle rec, const void *pixels)`.
+    /// Replace the pixels of a rectangle of the texture, inside it.
+    #[main_thread]
+    pub fn update_rec(&mut self, rec: Rectangle, pixels: &[]u8) {
+        window()
+        self.inside(rec)
+        pixel_bytes(pixels.len, rec.width as i32, rec.height as i32, m.format)
+        let bytes = unsafe {
+            pixels.ptr as ^void
+        }
+        native::UpdateTextureRec(m, rectangle_to_c(rec), bytes)
+    }
+
+    /// Update GPU texture with new data (pixels should be able to fill texture)
+    ///
+    /// The library's `UpdateTexture`: `void UpdateTexture(Texture texture, const void *pixels)`.
+    /// Replace the pixels of a texture of `.UNCOMPRESSED_R8G8B8A8`, the format
+    /// `Image::from_colors` gives, with `colors`, a row at a time: a panic for another format,
+    /// or unless `colors` holds one for each pixel.
+    #[main_thread]
+    pub fn update_colors(&mut self, colors: &[]Color) {
+        window()
+        self.rgba(colors.len, m.width, m.height)
+        // A `Color` is laid out as raylib's (spec §7.3): the pixels are their bytes as they are.
+        let bytes = unsafe {
+            colors.ptr as ^void
+        }
+        native::UpdateTexture(m, bytes)
+    }
+
+    /// Update GPU texture rectangle with new data (pixels and rec should fit in texture)
+    ///
+    /// The library's `UpdateTextureRec`: `void UpdateTextureRec(Texture texture, Rectangle rec, const void *pixels)`.
+    /// Replace the pixels of a rectangle of a texture of `.UNCOMPRESSED_R8G8B8A8`, inside it,
+    /// with `colors`, a row at a time, as `update_colors` does the whole texture.
+    #[main_thread]
+    pub fn update_rec_colors(&mut self, rec: Rectangle, colors: &[]Color) {
+        window()
+        self.inside(rec)
+        self.rgba(colors.len, rec.width as i32, rec.height as i32)
+        let bytes = unsafe {
+            colors.ptr as ^void
+        }
+        native::UpdateTextureRec(m, rectangle_to_c(rec), bytes)
+    }
+
+    /// A rectangle inside the texture, which raylib writes row by row without clamping it.
+    fn inside(&self, rec: Rectangle) {
+        let placed = rec.x >= 0.0 && rec.y >= 0.0 && rec.width >= 1.0 && rec.height >= 1.0
+        if !placed || rec.x + rec.width > m.width as f32 || rec.y + rec.height > m.height as f32 {
+            panic!("the rectangle is not inside the texture")
+        }
+    }
+
+    /// A texture of RGBA bytes, and a colour for each of `width` by `height` of its pixels.
+    fn rgba(&self, colors: usize, width: i32, height: i32) {
+        if m.format != 7 {
+            panic!("the texture's pixels are not colours: its format is not .UNCOMPRESSED_R8G8B8A8")
+        }
+        if width < 1 || height < 1 || colors != width as usize * height as usize {
+            panic!("{} by {} pixels are {} colours, not {}", width, height, width as i64 * height as i64, colors)
+        }
+    }
+}
+
+impl Drop for Texture {
+    /// Unload texture from GPU memory (VRAM)
+    ///
+    /// The library's `UnloadTexture`: `void UnloadTexture(Texture texture)`.
+    /// A texture shapes are drawn with, `set_shapes_texture`, gives raylib back its own first.
+    #[main_thread]
+    fn drop(&mut self) {
+        if !owned || m.id == 0 || !gpu_alive(generation) {
+            return
+        }
+        if native::GetShapesTexture().id == m.id {
+            native::SetShapesTexture(native::Texture{}, native::Rectangle{})
+        }
+        native::UnloadTexture(m)
+    }
+}
+
+/// A texture to draw into, `RenderTexture::load(width, height)`, with its depth: drawn into in
+/// a texture mode, `begin_texture_mode(&target)`, and drawn by its `texture()`. Freed when it
+/// goes out of scope (`UnloadRenderTexture`).
+///
+/// It is not freed once the window it was made in has closed: the context that held it is gone.
+pub struct RenderTexture {
+    pub(module) m_id:      u32 = 0
+    pub(module) m_texture: Texture
+    pub(module) m_depth:   Texture
+    /// The window it was made in (`gpu_generation`).
+    pub(module) generation: u32 = 0
+}
+
+impl RenderTexture {
+    /// Load texture for rendering (framebuffer)
+    ///
+    /// The library's `LoadRenderTexture`: `RenderTexture LoadRenderTexture(int width, int height)`.
+    /// An error where the system makes none of that size, or with no window.
+    #[main_thread]
+    pub fn load(width: i32, height: i32) !-> RenderTexture {
+        gpu_open("a render texture") or return
+        if width < 1 || height < 1 {
+            panic!("a render texture is 1 by 1 pixel at least")
+        }
+        let c = native::LoadRenderTexture(width, height)
+        if c.id == 0 || !native::IsRenderTextureValid(c) {
+            native::UnloadRenderTexture(c)
+            return error(RaylibError::Unreadable, "raylib could not make a render texture of {} by {}: its log says why", width, height)
+        }
+        return RenderTexture{
+            m_id: c.id,
+            m_texture: Texture::lent(c.texture),
+            m_depth: Texture::lent(c.depth),
+            generation: gpu_generation(),
+        }
+    }
+
+    /// OpenGL's name for its framebuffer, 0 for one that did not load.
+    pub fn id(&self) -> u32 {
+        return m_id
+    }
+
+    /// What is drawn into it, to draw: upside down to raylib, so drawn from a source of
+    /// negative height, `Rectangle{ x: 0, y: 0, width: w, height: -h }`. The render
+    /// texture's, which frees it.
+    pub fn texture(&self) -> &Texture in self {
+        return &m_texture
+    }
+
+    /// Its depth, a renderbuffer raylib's `id` names rather than a texture to draw.
+    pub fn depth(&self) -> &Texture in self {
+        return &m_depth
+    }
+
+    /// Check if a render texture is valid (loaded in GPU)
+    ///
+    /// The library's `IsRenderTextureValid`: `bool IsRenderTextureValid(RenderTexture target)`.
+    #[main_thread]
+    pub fn is_valid(&self) -> bool {
+        return native::IsRenderTextureValid(render_texture_to_c(&self))
+    }
+}
+
+impl Drop for RenderTexture {
+    /// Unload render texture from GPU memory (VRAM)
+    ///
+    /// The library's `UnloadRenderTexture`: `void UnloadRenderTexture(RenderTexture target)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if m_id != 0 && gpu_alive(generation) {
+            native::UnloadRenderTexture(render_texture_to_c(&self))
+        }
+    }
+}
+
+fn render_texture_to_c(v: &RenderTexture) -> native::RenderTexture {
+    return native::RenderTexture{ id: v.m_id, texture: v.m_texture.m, depth: v.m_depth.m }
+}
