@@ -55,6 +55,7 @@ Each takes `--frames N`, to draw that many frames and stop, `dz run examples/sha
 | [`textures`](examples/textures/src/main.dz) | images made and edited in memory, textures of them, and a render texture drawn into outside the frame |
 | [`camera_3d`](examples/camera_3d/src/main.dz) | a camera orbiting a 3D scene drawn by a function generic over `rl::Draw`, and a cube picked with a ray from the mouse |
 | [`models`](examples/models/src/main.dz) | generated meshes as models, turned by quaternions and lit by the program's own shader through a uniform, for the desktop and the web |
+| [`shaders`](examples/shaders/src/main.dz) | a shader of the program's own and its uniforms: their locations, an array of structs one field at a time, a uniform raylib fills under another name, and values set once, every frame and between two draws, from the keyboard |
 | [`audio`](examples/audio/src/main.dz) | notes synthesized into a `Wave`, played as `Sound`s from the keyboard and the mouse, and silence where there is no audio device |
 
 ## The window, the frame and its modes

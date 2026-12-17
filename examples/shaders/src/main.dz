@@ -1,0 +1,340 @@
+// A shader of the program's own, and the program talking to it through its uniforms: a floor
+// and a ball lit by three coloured lights that circle them, which keys turn on and off, and a
+// shininess the arrow keys change. It shows the whole of what a shader asks of a program:
+//
+//   1. load it                         `rl::Shader::load_from_memory(vertex, fragment)`
+//   2. find where it takes a uniform   `shader.location_of("viewPos")`, and for an array of
+//                                      structs one field at a time, `"lights[0].position"`
+//   3. have raylib fill one for you    `shader.set_location(.COLOR_DIFFUSE, ...)`
+//   4. give it to what draws with it   `model.set_shader(&shader)`
+//   5. set uniforms                    once, every frame, or between two draws
+//
+// The shader is GLSL 330 on the desktop and GLSL ES 1.00 on the web, which draws with WebGL.
+// It is written here, in the program; `rl::Shader::load("lit.vs", "lit.fs")` reads the same
+// from files instead.
+//
+//   dz run examples/shaders
+//   dz run examples/shaders -- --frames 120
+//   dz build --target web examples/shaders
+
+/// `--frames N` on the command line, or -1 for none.
+fn frames_to_run() -> i64 {
+    let args = Process::args()
+    let mut i: usize = 1
+    while i + 1 < args.len() {
+        if args[i].as_str() == "--frames" {
+            return args[i + 1].parse_i64() or -1
+        }
+        i += 1
+    }
+    return -1
+}
+
+/// How many lights the shader has, its `LIGHTS`.
+const LIGHTS: usize = 3
+
+// The vertex stage hands the fragment stage where each pixel is in the world and which way it
+// faces. `mvp`, `matModel` and `matNormal` are names raylib knows: it finds them when the shader
+// loads and sets them on every draw, as it does `vertexPosition` and `vertexNormal`.
+const VERTEX_330: &str = `#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+uniform mat4 mvp;
+uniform mat4 matModel;
+uniform mat4 matNormal;
+out vec3 fragPosition;
+out vec3 fragNormal;
+
+void main() {
+    fragPosition = vec3(matModel * vec4(vertexPosition, 1.0));
+    fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+`
+
+// The fragment stage lights each pixel: every light that is on adds its colour where it faces
+// the pixel, and a highlight toward the camera as sharp as `shininess`, both fading with
+// distance. Every uniform here but `baseColor` is the program's to set; `baseColor` raylib
+// sets, once the program tells it where.
+const FRAGMENT_330: &str = `#version 330
+#define LIGHTS 3
+struct Light {
+    int enabled;
+    vec3 position;
+    vec3 color;
+};
+in vec3 fragPosition;
+in vec3 fragNormal;
+uniform Light lights[LIGHTS];
+uniform vec3 viewPos;
+uniform vec3 ambient;
+uniform float shininess;
+uniform vec4 baseColor;
+out vec4 finalColor;
+
+void main() {
+    vec3 normal = normalize(fragNormal);
+    vec3 toView = normalize(viewPos - fragPosition);
+    vec3 diffuse = ambient;
+    vec3 specular = vec3(0.0);
+    for (int i = 0; i < LIGHTS; i++) {
+        if (lights[i].enabled == 0) continue;
+        vec3 toLight = lights[i].position - fragPosition;
+        float fade = 1.0 / (1.0 + 0.1 * dot(toLight, toLight));
+        toLight = normalize(toLight);
+        float facing = max(dot(normal, toLight), 0.0);
+        diffuse += lights[i].color * facing * fade;
+        if (facing > 0.0) {
+            vec3 halfway = normalize(toLight + toView);
+            specular += lights[i].color * 0.5 * pow(max(dot(normal, halfway), 0.0), shininess) * fade;
+        }
+    }
+    finalColor = vec4(baseColor.rgb * diffuse + specular, baseColor.a);
+}
+`
+
+// The same two stages in WebGL's GLSL: `attribute` and `varying` for `in` and `out`, a
+// precision for floats, and `gl_FragColor` for the colour.
+const VERTEX_100: &str = `#version 100
+attribute vec3 vertexPosition;
+attribute vec3 vertexNormal;
+uniform mat4 mvp;
+uniform mat4 matModel;
+uniform mat4 matNormal;
+varying vec3 fragPosition;
+varying vec3 fragNormal;
+
+void main() {
+    fragPosition = vec3(matModel * vec4(vertexPosition, 1.0));
+    fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+`
+
+const FRAGMENT_100: &str = `#version 100
+precision mediump float;
+#define LIGHTS 3
+struct Light {
+    int enabled;
+    vec3 position;
+    vec3 color;
+};
+varying vec3 fragPosition;
+varying vec3 fragNormal;
+uniform Light lights[LIGHTS];
+uniform vec3 viewPos;
+uniform vec3 ambient;
+uniform float shininess;
+uniform vec4 baseColor;
+
+void main() {
+    vec3 normal = normalize(fragNormal);
+    vec3 toView = normalize(viewPos - fragPosition);
+    vec3 diffuse = ambient;
+    vec3 specular = vec3(0.0);
+    for (int i = 0; i < LIGHTS; i++) {
+        if (lights[i].enabled == 0) continue;
+        vec3 toLight = lights[i].position - fragPosition;
+        float fade = 1.0 / (1.0 + 0.1 * dot(toLight, toLight));
+        toLight = normalize(toLight);
+        float facing = max(dot(normal, toLight), 0.0);
+        diffuse += lights[i].color * facing * fade;
+        if (facing > 0.0) {
+            vec3 halfway = normalize(toLight + toView);
+            specular += lights[i].color * 0.5 * pow(max(dot(normal, halfway), 0.0), shininess) * fade;
+        }
+    }
+    gl_FragColor = vec4(baseColor.rgb * diffuse + specular, baseColor.a);
+}
+`
+
+/// The shader, from the stages for the system it runs on: an error where it does not compile,
+/// which raylib's log explains.
+#[main_thread]
+fn lit_shader() !-> rl::Shader {
+    #if OS_WEB {
+        return rl::Shader::load_from_memory(VERTEX_100, FRAGMENT_100) or return
+    } #else {
+        return rl::Shader::load_from_memory(VERTEX_330, FRAGMENT_330) or return
+    }
+}
+
+/// Where `shader` takes the uniform `name`, or an error where it has none of that name. A
+/// uniform the shader declares but never uses has none either: its compiler leaves it out.
+#[main_thread]
+fn uniform(shader: &rl::Shader, name: &str) !-> rl::UniformLocation {
+    return shader.location_of(name) or {
+        return error("the shader has no uniform {}", name)
+    }
+}
+
+/// A colour as a shader takes one, red, green and blue from 0 to 1, as raylib's
+/// `ColorNormalize` makes it.
+fn rgb(color: rl::Color) -> [3]f32 {
+    return [color.r as f32 / 255.0, color.g as f32 / 255.0, color.b as f32 / 255.0]
+}
+
+/// One of the lights, and where the shader takes its three fields. A field of a struct in an
+/// array is a uniform of its own, with a name of its own: `lights[1].color`.
+struct Light {
+    pub on:    bool
+    pub color: rl::Color
+    /// Where on its circle it starts, in radians.
+    pub phase:       f32
+    pub enabled_at:  rl::UniformLocation
+    pub position_at: rl::UniformLocation
+    pub color_at:    rl::UniformLocation
+}
+
+impl Light {
+    /// The light `index` of the shader's `lights`, on, in `color`.
+    #[main_thread]
+    pub fn new(shader: &rl::Shader, index: usize, color: rl::Color) !-> Light {
+        return Light{
+            on: true,
+            color: color,
+            phase: index as f32 * 2.094,
+            enabled_at: uniform(shader, format!("lights[{}].enabled", index)) or return,
+            position_at: uniform(shader, format!("lights[{}].position", index)) or return,
+            color_at: uniform(shader, format!("lights[{}].color", index)) or return,
+        }
+    }
+
+    /// Where it is `time` seconds in: on a circle over the floor.
+    pub fn position(&self, time: f32) -> rl::Vector3 {
+        let angle = phase + time * 0.6
+        return rl::Vector3{ x: angle.cos() * 3.0, y: 1.5, z: angle.sin() * 3.0 }
+    }
+
+    /// Send the light to the shader: an `int` for a GLSL `int`, and floats for its vectors,
+    /// as many as the uniform's type holds.
+    #[main_thread]
+    pub fn send(&self, shader: &rl::Shader, time: f32) {
+        let enabled = [if on {
+            1i32
+        } else {
+            0i32
+        }]
+        shader.set_value_i32(enabled_at, enabled[..], .INT)
+        let p = self.position(time)
+        let position = [p.x, p.y, p.z]
+        shader.set_value(position_at, position[..], .VEC3)
+        let rgb = rgb(color)
+        shader.set_value(color_at, rgb[..], .VEC3)
+    }
+}
+
+/// The example, whose window and shader pass on their errors for `main` to say.
+#[main_thread]
+fn run(limit: i64) !-> void {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: a shader and its uniforms") or return
+    window.set_target_fps(60)
+
+    // 1. Load the shader.
+    let mut shader = lit_shader() or return
+
+    // 2. Find the uniforms the program sets. A location is the shader's own: it is looked up
+    // once, here, and kept; it sets that uniform of this shader and no other's.
+    let view_at = uniform(&shader, "viewPos") or return
+    let ambient_at = uniform(&shader, "ambient") or return
+    let shininess_at = uniform(&shader, "shininess") or return
+    let mut lights = List<Light>()
+    lights.push(Light::new(&shader, 0, .RED) or return)
+    lights.push(Light::new(&shader, 1, .GREEN) or return)
+    lights.push(Light::new(&shader, 2, .BLUE) or return)
+
+    // 3. raylib sets a material's colour on every draw, in the uniform it calls `colDiffuse`.
+    // This shader calls it `baseColor`: saying where it is has raylib fill it all the same, as
+    // raylib's `shader.locs[SHADER_LOC_COLOR_DIFFUSE] = GetShaderLocation(shader, "baseColor")`.
+    // It is said before a model is given the shader: a model keeps the locations it was given.
+    shader.set_location(.COLOR_DIFFUSE, uniform(&shader, "baseColor") or return)
+
+    // 4. Give the shader to the models, each with its colour, which raylib sends as `baseColor`.
+    let mut floor = rl::Model::from_mesh(rl::Mesh::gen_plane(10.0, 10.0, 1, 1))
+    floor.set_material_color(0, .ALBEDO, .LIGHTGRAY)
+    floor.set_shader(&shader)
+    let mut ball = rl::Model::from_mesh(rl::Mesh::gen_sphere(1.0, 32, 32))
+    ball.set_material_color(0, .ALBEDO, .WHITE)
+    ball.set_shader(&shader)
+
+    // 5a. A uniform that never changes is set once: a uniform keeps its value until it is set
+    // again, across frames.
+    let ambient = [0.08f32, 0.08f32, 0.12f32]
+    shader.set_value(ambient_at, ambient[..], .VEC3)
+
+    let mut camera = rl::Camera3D{
+        position: rl::Vector3{ x: 0.0, y: 4.0, z: 8.0 },
+        target: rl::Vector3{ x: 0.0, y: 0.5, z: 0.0 },
+        up: rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+        fovy: 45.0,
+        projection: .PERSPECTIVE,
+    }
+    let mut ball_shininess: f32 = 32.0
+    let floor_shininess: f32 = 12.0
+    let mut time: f32 = 0.0
+    let mut frame: i64 = 0
+    while !window.should_close() && frame != limit {
+        let dt = window.frame_time()
+        time += dt
+        camera.yaw(0.15 * dt, true)
+
+        if rl::is_key_pressed(.ONE) {
+            lights[0].on = !lights[0].on
+        }
+        if rl::is_key_pressed(.TWO) {
+            lights[1].on = !lights[1].on
+        }
+        if rl::is_key_pressed(.THREE) {
+            lights[2].on = !lights[2].on
+        }
+        if rl::is_key_down(.UP) {
+            ball_shininess = (ball_shininess * (1.0 + 2.0 * dt)).min(256.0)
+        }
+        if rl::is_key_down(.DOWN) {
+            ball_shininess = (ball_shininess / (1.0 + 2.0 * dt)).max(2.0)
+        }
+
+        // 5b. A uniform that changes is set every frame, before what draws with it: here the
+        // camera, which the highlights follow, and the lights, which move.
+        let eye = [camera.position.x, camera.position.y, camera.position.z]
+        shader.set_value(view_at, eye[..], .VEC3)
+        for i in 0..lights.len() {
+            lights[i].send(&shader, time)
+        }
+
+        let d = window.begin_drawing()
+        d.clear_background(.BLACK)
+        {
+            let m = d.begin_mode_3d(camera)
+
+            // 5c. A uniform two models want different values of is set before each one's draw:
+            // raylib draws a model as it is asked to, with the uniforms as they are then.
+            let dull = [floor_shininess]
+            shader.set_value(shininess_at, dull[..], .FLOAT)
+            m.draw_model(&floor, rl::Vector3::zero(), 1.0, .WHITE)
+            let shiny = [ball_shininess]
+            shader.set_value(shininess_at, shiny[..], .FLOAT)
+            m.draw_model(&ball, rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 }, 1.0, .WHITE)
+
+            // The lights themselves, drawn by raylib's own shader: solid when on.
+            for i in 0..lights.len() {
+                let at = lights[i].position(time)
+                if lights[i].on {
+                    m.draw_sphere(at, 0.15, lights[i].color)
+                } else {
+                    m.draw_sphere_wires(at, 0.15, 8, 8, lights[i].color.fade(0.4))
+                }
+            }
+        }
+        d.draw_text("1, 2, 3: turn the red, green and blue lights on and off", 10, 10, 20, .LIGHTGRAY)
+        d.draw_text(format!("Up, Down: the ball's shininess, {}", ball_shininess as i32), 10, 36, 20, .LIGHTGRAY)
+        d.draw_fps(10, 420)
+        frame += 1
+    }
+}
+
+fn main() {
+    run(frames_to_run()) or { e ->
+        eprintln!("{}", e.message)
+    }
+}
