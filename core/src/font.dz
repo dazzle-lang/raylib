@@ -265,7 +265,7 @@ impl Font {
     ///
     /// The library's `MeasureTextEx`: `Vector2 MeasureTextEx(Font font, const char *text, float fontSize, float spacing)`.
     #[main_thread]
-    pub fn measure_text_ex(&self, text: &str, font_size: f32, spacing: f32) -> Vector2 {
+    pub fn measure_text_ex(&self, text: &str, font_size: f32, spacing: f32) -> Vec2 {
         let text = String(text)
         return vector2_from_c(native::MeasureTextEx(self.live(), text, font_size, spacing))
     }
@@ -403,7 +403,7 @@ impl Font {
         codepoints: &[]i32,
         font_size: f32,
         spacing: f32
-    ) -> Vector2 {
+    ) -> Vec2 {
         return vector2_from_c(native::MeasureTextCodepoints(self.live(), codepoints.ptr, count(codepoints.len), font_size, spacing))
     }
 }

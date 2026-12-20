@@ -407,7 +407,7 @@ impl Window {
     ///
     /// The library's `GetWindowPosition`: `Vector2 GetWindowPosition(void)`.
     #[main_thread]
-    pub fn position(&self) -> Vector2 {
+    pub fn position(&self) -> Vec2 {
         return vector2_from_c(native::GetWindowPosition())
     }
 
@@ -415,7 +415,7 @@ impl Window {
     ///
     /// The library's `GetWindowScaleDPI`: `Vector2 GetWindowScaleDPI(void)`.
     #[main_thread]
-    pub fn scale_dpi(&self) -> Vector2 {
+    pub fn scale_dpi(&self) -> Vec2 {
         return vector2_from_c(native::GetWindowScaleDPI())
     }
 
@@ -644,7 +644,7 @@ impl Monitor {
     ///
     /// The library's `GetMonitorPosition`: `Vector2 GetMonitorPosition(int monitor)`.
     #[main_thread]
-    pub fn position(&self) -> Vector2 {
+    pub fn position(&self) -> Vec2 {
         return vector2_from_c(native::GetMonitorPosition(m_index))
     }
 

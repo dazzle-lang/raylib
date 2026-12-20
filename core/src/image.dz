@@ -533,7 +533,7 @@ impl Image {
     ///
     /// The library's `ImageDrawPixelV`: `void ImageDrawPixelV(Image *dst, Vector2 position, Color color)`.
     #[main_thread]
-    pub fn draw_pixel_v(&mut self, position: Vector2, color: Color) {
+    pub fn draw_pixel_v(&mut self, position: Vec2, color: Color) {
         native::ImageDrawPixelV(&mut m, vector2_to_c(position), color_to_c(color))
     }
 
@@ -556,7 +556,7 @@ impl Image {
     ///
     /// The library's `ImageDrawLineV`: `void ImageDrawLineV(Image *dst, Vector2 start, Vector2 end, Color color)`.
     #[main_thread]
-    pub fn draw_line_v(&mut self, start: Vector2, end: Vector2, color: Color) {
+    pub fn draw_line_v(&mut self, start: Vec2, end: Vec2, color: Color) {
         native::ImageDrawLineV(&mut m, vector2_to_c(start), vector2_to_c(end), color_to_c(color))
     }
 
@@ -564,7 +564,7 @@ impl Image {
     ///
     /// The library's `ImageDrawLineEx`: `void ImageDrawLineEx(Image *dst, Vector2 start, Vector2 end, int thick, Color color)`.
     #[main_thread]
-    pub fn draw_line_ex(&mut self, start: Vector2, end: Vector2, thick: i32, color: Color) {
+    pub fn draw_line_ex(&mut self, start: Vec2, end: Vec2, thick: i32, color: Color) {
         native::ImageDrawLineEx(&mut m, vector2_to_c(start), vector2_to_c(end), thick, color_to_c(color))
     }
 
@@ -580,7 +580,7 @@ impl Image {
     ///
     /// The library's `ImageDrawCircleV`: `void ImageDrawCircleV(Image *dst, Vector2 center, int radius, Color color)`.
     #[main_thread]
-    pub fn draw_circle_v(&mut self, center: Vector2, radius: i32, color: Color) {
+    pub fn draw_circle_v(&mut self, center: Vec2, radius: i32, color: Color) {
         native::ImageDrawCircleV(&mut m, vector2_to_c(center), radius, color_to_c(color))
     }
 
@@ -596,7 +596,7 @@ impl Image {
     ///
     /// The library's `ImageDrawCircleLinesV`: `void ImageDrawCircleLinesV(Image *dst, Vector2 center, int radius, Color color)`.
     #[main_thread]
-    pub fn draw_circle_lines_v(&mut self, center: Vector2, radius: i32, color: Color) {
+    pub fn draw_circle_lines_v(&mut self, center: Vec2, radius: i32, color: Color) {
         native::ImageDrawCircleLinesV(&mut m, vector2_to_c(center), radius, color_to_c(color))
     }
 
@@ -619,7 +619,7 @@ impl Image {
     ///
     /// The library's `ImageDrawRectangleV`: `void ImageDrawRectangleV(Image *dst, Vector2 position, Vector2 size, Color color)`.
     #[main_thread]
-    pub fn draw_rectangle_v(&mut self, position: Vector2, size: Vector2, color: Color) {
+    pub fn draw_rectangle_v(&mut self, position: Vec2, size: Vec2, color: Color) {
         native::ImageDrawRectangleV(&mut m, vector2_to_c(position), vector2_to_c(size), color_to_c(color))
     }
 
@@ -643,7 +643,7 @@ impl Image {
     ///
     /// The library's `ImageDrawTriangle`: `void ImageDrawTriangle(Image *dst, Vector2 v1, Vector2 v2, Vector2 v3, Color color)`.
     #[main_thread]
-    pub fn draw_triangle(&mut self, v1: Vector2, v2: Vector2, v3: Vector2, color: Color) {
+    pub fn draw_triangle(&mut self, v1: Vec2, v2: Vec2, v3: Vec2, color: Color) {
         native::ImageDrawTriangle(&mut m, vector2_to_c(v1), vector2_to_c(v2), vector2_to_c(v3), color_to_c(color))
     }
 
@@ -653,9 +653,9 @@ impl Image {
     #[main_thread]
     pub fn draw_triangle_ex(
         &mut self,
-        v1: Vector2,
-        v2: Vector2,
-        v3: Vector2,
+        v1: Vec2,
+        v2: Vec2,
+        v3: Vec2,
         c1: Color,
         c2: Color,
         c3: Color
@@ -667,7 +667,7 @@ impl Image {
     ///
     /// The library's `ImageDrawTriangleLines`: `void ImageDrawTriangleLines(Image *dst, Vector2 v1, Vector2 v2, Vector2 v3, Color color)`.
     #[main_thread]
-    pub fn draw_triangle_lines(&mut self, v1: Vector2, v2: Vector2, v3: Vector2, color: Color) {
+    pub fn draw_triangle_lines(&mut self, v1: Vec2, v2: Vec2, v3: Vec2, color: Color) {
         native::ImageDrawTriangleLines(&mut m, vector2_to_c(v1), vector2_to_c(v2), vector2_to_c(v3), color_to_c(color))
     }
 
@@ -704,7 +704,7 @@ impl Image {
         &mut self,
         font: &Font,
         text: &str,
-        position: Vector2,
+        position: Vec2,
         font_size: f32,
         spacing: f32,
         tint: Color
@@ -876,7 +876,7 @@ impl Image {
     ///
     /// The library's `ImageDrawTriangleFan`: `void ImageDrawTriangleFan(Image *dst, const Vector2 *points, int pointCount, Color color)`.
     #[main_thread]
-    pub fn draw_triangle_fan(&mut self, points: &[]Vector2, color: Color) {
+    pub fn draw_triangle_fan(&mut self, points: &[]Vec2, color: Color) {
         native::ImageDrawTriangleFan(&mut m, points2(points), count(points.len), color_to_c(color))
     }
 
@@ -884,7 +884,7 @@ impl Image {
     ///
     /// The library's `ImageDrawTriangleStrip`: `void ImageDrawTriangleStrip(Image *dst, const Vector2 *points, int pointCount, Color color)`.
     #[main_thread]
-    pub fn draw_triangle_strip(&mut self, points: &[]Vector2, color: Color) {
+    pub fn draw_triangle_strip(&mut self, points: &[]Vec2, color: Color) {
         native::ImageDrawTriangleStrip(&mut m, points2(points), count(points.len), color_to_c(color))
     }
 

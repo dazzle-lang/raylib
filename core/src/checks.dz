@@ -54,8 +54,9 @@ pub fn count(n: usize) -> i32 {
     return n as i32
 }
 
-/// The points as raylib's: a `Vector2` is laid out as raylib's (spec §7.3).
-fn points2(points: &[]Vector2) -> ^native::Vector2 in points@* {
+/// The points as raylib's: std's `Vec2` is laid out as raylib's `Vector2`, which
+/// `layout_test.dz` holds (spec §7.3).
+fn points2(points: &[]Vec2) -> ^native::Vector2 in points@* {
     unsafe {
         return points.ptr as ^native::Vector2
     }

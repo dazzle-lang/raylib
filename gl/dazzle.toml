@@ -9,7 +9,7 @@ sources = ["src/**/*.dz"]
 # `rl::gl::Matrix` is `rl::Matrix`.
 [dependencies]
 std    = { open = true }
-core   = { path = "../core", open = true, export = ["Matrix", "PixelFormat", "BlendMode", "ShaderUniformDataType", "ShaderAttributeDataType", "UniformLocation", "AttribLocation"] }
+core   = { path = "../core", open = true, export = ["PixelFormat", "BlendMode", "ShaderUniformDataType", "ShaderAttributeDataType", "UniformLocation", "AttribLocation"] }
 native = { via = "core::native" }
 shim   = { via = "core::shim" }
 

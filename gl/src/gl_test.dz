@@ -332,7 +332,7 @@ fn rlgl_answers_without_a_window() {
     assert(!is_stereo_render_enabled())
     assert(get_shader_locs_default().len() == 0)
     assert(get_proc_address("glClear") == null)
-    let m = Matrix::identity()
+    let m = Mat4::identity()
     set_matrix_projection_stereo(m, m)
-    assert(get_matrix_projection_stereo(1).m0 == 1.0)
+    assert(get_matrix_projection_stereo(1).cols[0].x == 1.0)
 }

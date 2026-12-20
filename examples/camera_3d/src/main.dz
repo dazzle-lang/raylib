@@ -25,13 +25,13 @@ const SPACING: f32 = 2.5
 const SIDE: f32 = 1.2
 
 /// The middle of the cube in column `col` and row `row` of the grid on the floor.
-fn cube_at(col: i32, row: i32) -> rl::Vector3 {
+fn cube_at(col: i32, row: i32) -> Vec3 {
     let offset = (GRID - 1) as f32 * SPACING / 2.0
-    return rl::Vector3{ x: col as f32 * SPACING - offset, y: SIDE / 2.0, z: row as f32 * SPACING - offset }
+    return Vec3{ x: col as f32 * SPACING - offset, y: SIDE / 2.0, z: row as f32 * SPACING - offset }
 }
 
-fn box_of(center: rl::Vector3) -> rl::BoundingBox {
-    let half = rl::Vector3{ x: SIDE / 2.0, y: SIDE / 2.0, z: SIDE / 2.0 }
+fn box_of(center: Vec3) -> rl::BoundingBox {
+    let half = Vec3{ x: SIDE / 2.0, y: SIDE / 2.0, z: SIDE / 2.0 }
     return rl::BoundingBox{ min: center - half, max: center + half }
 }
 
@@ -84,9 +84,9 @@ fn main() {
     window.set_target_fps(60)
 
     let mut camera = rl::Camera3D{
-        position: rl::Vector3{ x: 10.0, y: 9.0, z: 10.0 },
-        target: rl::Vector3::zero(),
-        up: rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+        position: Vec3{ x: 10.0, y: 9.0, z: 10.0 },
+        target: Vec3::ZERO,
+        up: Vec3{ x: 0.0, y: 1.0, z: 0.0 },
         fovy: 45.0,
         projection: .PERSPECTIVE,
     }
@@ -113,7 +113,7 @@ fn main() {
 
         // A label over the picked cube, where its top is on the screen.
         if over != none {
-            let top = cube_at(picked_col, picked_row) + rl::Vector3{ x: 0.0, y: SIDE, z: 0.0 }
+            let top = cube_at(picked_col, picked_row) + Vec3{ x: 0.0, y: SIDE, z: 0.0 }
             let at = rl::get_world_to_screen(top, camera)
             let label = format!("cube {}, {}", picked_col, picked_row)
             let width = rl::measure_text(label, 20)

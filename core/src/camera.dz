@@ -6,7 +6,7 @@ impl Camera3D {
     /// The way the camera looks, normalized: towards its target.
     ///
     /// The library's `GetCameraForward`: `Vector3 GetCameraForward(Camera3D *camera)`.
-    pub fn forward(&self) -> Vector3 {
+    pub fn forward(&self) -> Vec3 {
         let mut c = camera3d_to_c(self)
         return vector3_from_c(native::GetCameraForward(&mut c))
     }
@@ -15,7 +15,7 @@ impl Camera3D {
     /// cannot be named (spec §7.3).
     ///
     /// The library's `GetCameraUp`: `Vector3 GetCameraUp(Camera3D *camera)`.
-    pub fn up_direction(&self) -> Vector3 {
+    pub fn up_direction(&self) -> Vec3 {
         let mut c = camera3d_to_c(self)
         return vector3_from_c(native::GetCameraUp(&mut c))
     }
@@ -23,7 +23,7 @@ impl Camera3D {
     /// To the camera's right, normalized: at right angles to `forward()` and `up`.
     ///
     /// The library's `GetCameraRight`: `Vector3 GetCameraRight(Camera3D *camera)`.
-    pub fn right(&self) -> Vector3 {
+    pub fn right(&self) -> Vec3 {
         let mut c = camera3d_to_c(self)
         return vector3_from_c(native::GetCameraRight(&mut c))
     }
@@ -100,7 +100,7 @@ impl Camera3D {
     /// The camera's view: world space to the camera's own.
     ///
     /// The library's `GetCameraViewMatrix`: `Matrix GetCameraViewMatrix(Camera3D *camera)`.
-    pub fn view_matrix(&self) -> Matrix {
+    pub fn view_matrix(&self) -> Mat4 {
         let mut c = camera3d_to_c(self)
         return matrix_from_c(native::GetCameraViewMatrix(&mut c))
     }
@@ -108,7 +108,7 @@ impl Camera3D {
     /// The camera's projection, for a picture `aspect` times as wide as it is high.
     ///
     /// The library's `GetCameraProjectionMatrix`: `Matrix GetCameraProjectionMatrix(Camera3D *camera, float aspect)`.
-    pub fn projection_matrix(&self, aspect: f32) -> Matrix {
+    pub fn projection_matrix(&self, aspect: f32) -> Mat4 {
         let mut c = camera3d_to_c(self)
         return matrix_from_c(native::GetCameraProjectionMatrix(&mut c, aspect))
     }

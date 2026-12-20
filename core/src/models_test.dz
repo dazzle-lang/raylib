@@ -4,10 +4,10 @@
 #[main_thread]
 fn quad() -> Mesh {
     let corners = [
-        Vector3{ x: 0.0, y: 0.0, z: 0.0 },
-        Vector3{ x: 1.0, y: 0.0, z: 0.0 },
-        Vector3{ x: 1.0, y: 1.0, z: 0.0 },
-        Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+        Vec3{ x: 0.0, y: 0.0, z: 0.0 },
+        Vec3{ x: 1.0, y: 0.0, z: 0.0 },
+        Vec3{ x: 1.0, y: 1.0, z: 0.0 },
+        Vec3{ x: 0.0, y: 1.0, z: 0.0 },
     ]
     return Mesh::from_vertices(corners[..])
 }
@@ -18,8 +18,8 @@ fn a_mesh_of_the_programs_vertices_is_three_a_triangle() {
     let mesh = quad()
     assert(mesh.vertex_count() == 4 && mesh.triangle_count() == 1)
     let back = mesh.vertices()
-    let corner: Vector3 = back[2]
-    assert(back.len() == 4 && corner == Vector3{ x: 1.0, y: 1.0, z: 0.0 })
+    let corner: Vec3 = back[2]
+    assert(back.len() == 4 && corner == Vec3{ x: 1.0, y: 1.0, z: 0.0 })
     // Nothing else until it is given.
     assert(mesh.normals().len() == 0 && mesh.indices().len() == 0 && mesh.colors().len() == 0)
     assert(mesh.vao_id() == 0 && mesh.vbo_id(0) == 0)
@@ -29,25 +29,20 @@ fn a_mesh_of_the_programs_vertices_is_three_a_triangle() {
 #[main_thread]
 fn a_meshs_arrays_read_back_as_written() {
     let mut mesh = quad()
-    let up = Vector3{ x: 0.0, y: 0.0, z: 1.0 }
+    let up = Vec3{ x: 0.0, y: 0.0, z: 1.0 }
     mesh.set_normals([up, up, up, up][..])
-    mesh.set_texcoords([
-        Vector2{ x: 0.0, y: 0.0 },
-        Vector2{ x: 1.0, y: 0.0 },
-        Vector2{ x: 1.0, y: 1.0 },
-        Vector2{ x: 0.0, y: 1.0 },
-    ][..])
+    mesh.set_texcoords([Vec2{ x: 0.0, y: 0.0 }, Vec2{ x: 1.0, y: 0.0 }, Vec2{ x: 1.0, y: 1.0 }, Vec2{ x: 0.0, y: 1.0 }][..])
     mesh.set_colors([Color::RED, Color::GREEN, Color::BLUE, Color::WHITE][..])
-    let tangent = Vector4{ x: 1.0, y: 0.0, z: 0.0, w: 1.0 }
+    let tangent = Vec4{ x: 1.0, y: 0.0, z: 0.0, w: 1.0 }
     mesh.set_tangents([tangent, tangent, tangent, tangent][..])
     let indices: [6]u16 = [0, 1, 2, 0, 2, 3]
     mesh.set_indices(indices[..])
     assert(mesh.triangle_count() == 2)
-    let normal: Vector3 = mesh.normals()[3]
-    let uv: Vector2 = mesh.texcoords()[2]
+    let normal: Vec3 = mesh.normals()[3]
+    let uv: Vec2 = mesh.texcoords()[2]
     let colour: Color = mesh.colors()[1]
-    let t: Vector4 = mesh.tangents()[0]
-    assert(normal == up && uv == Vector2{ x: 1.0, y: 1.0 } && colour == Color::GREEN && t == tangent)
+    let t: Vec4 = mesh.tangents()[0]
+    assert(normal == up && uv == Vec2{ x: 1.0, y: 1.0 } && colour == Color::GREEN && t == tangent)
     let back = mesh.indices()
     assert(back.len() == 6 && back[5] == 3)
     // Written again in place, and the vertices with them.
@@ -55,13 +50,13 @@ fn a_meshs_arrays_read_back_as_written() {
     let black: Color = mesh.colors()[0]
     assert(black == Color::BLACK)
     let moved = [
-        Vector3{ x: 0.0, y: 0.0, z: 2.0 },
-        Vector3{ x: 1.0, y: 0.0, z: 2.0 },
-        Vector3{ x: 1.0, y: 1.0, z: 2.0 },
-        Vector3{ x: 0.0, y: 1.0, z: 2.0 },
+        Vec3{ x: 0.0, y: 0.0, z: 2.0 },
+        Vec3{ x: 1.0, y: 0.0, z: 2.0 },
+        Vec3{ x: 1.0, y: 1.0, z: 2.0 },
+        Vec3{ x: 0.0, y: 1.0, z: 2.0 },
     ]
     mesh.set_vertices(moved[..])
-    let last: Vector3 = mesh.vertices()[3]
+    let last: Vec3 = mesh.vertices()[3]
     assert(last == moved[3])
     // A mesh not uploaded takes indices of another length.
     let one: [3]u16 = [0, 1, 2]
@@ -92,10 +87,10 @@ fn raylib_measures_and_meets_a_mesh_of_the_programs() {
     let indices: [6]u16 = [0, 1, 2, 0, 2, 3]
     mesh.set_indices(indices[..])
     let b = mesh.bounding_box()
-    assert(b.min == Vector3{ x: 0.0, y: 0.0, z: 0.0 } && b.max == Vector3{ x: 1.0, y: 1.0, z: 0.0 })
-    let down = Ray{ position: Vector3{ x: 0.25, y: 0.75, z: 5.0 }, direction: Vector3{ x: 0.0, y: 0.0, z: -1.0 } }
-    let hit = mesh.ray_collision(down, Matrix::identity())
+    assert(b.min == Vec3{ x: 0.0, y: 0.0, z: 0.0 } && b.max == Vec3{ x: 1.0, y: 1.0, z: 0.0 })
+    let down = Ray{ position: Vec3{ x: 0.25, y: 0.75, z: 5.0 }, direction: Vec3{ x: 0.0, y: 0.0, z: -1.0 } }
+    let hit = mesh.ray_collision(down, Mat4::identity())
     assert(hit.hit && hit.distance > 4.99 && hit.distance < 5.01)
-    let beside = Ray{ position: Vector3{ x: 2.0, y: 0.5, z: 5.0 }, direction: down.direction }
-    assert(!mesh.ray_collision(beside, Matrix::identity()).hit)
+    let beside = Ray{ position: Vec3{ x: 2.0, y: 0.5, z: 5.0 }, direction: down.direction }
+    assert(!mesh.ray_collision(beside, Mat4::identity()).hit)
 }

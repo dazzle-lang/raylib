@@ -1,10 +1,10 @@
 [module]
 name    = "raylib"
-version = "0.4.0"
+version = "0.5.0"
 sources = ["src/**/*.dz"]
 
 # raylib 6.0 for Dazzle: what programs depend on, `rl = { git =
-# "https://github.com/dazzle-lang/raylib", version = "0.4.0" }`. The binding is two modules
+# "https://github.com/dazzle-lang/raylib", version = "0.5.0" }`. The binding is two modules
 # of this repository: `core/`, raylib and all of the binding but rlgl, whose names this one
 # exports as its own, `rl::Window`, `rl::Texture`; and `gl/`, rlgl, a public dependency,
 # `rl::gl::push_matrix()`. What `core` has that is not in `export` is the binding's own,
@@ -53,12 +53,12 @@ core = { path = "core", export = [
     "load_codepoints", "load_directory_files", "load_directory_files_ex", "load_file_data",
     "load_file_text", "load_random_sequence", "load_text_lines", "load_utf8",
     "load_vr_stereo_config", "make_directory", "Material", "MaterialMap", "MaterialMapIndex",
-    "Matrix", "measure_text", "mem_alloc", "Mesh", "Mode2D", "Mode3D", "Model",
+    "measure_text", "mem_alloc", "MatrixMath", "Mesh", "Mode2D", "Mode3D", "Model",
     "ModelAnimations", "ModelMesh", "ModelMeshMut", "Monitor", "MouseButton", "MouseCursor",
-    "Music", "normalize", "NPatchInfo", "NPatchLayout", "open_url", "PI", "PixelFormat",
-    "play_automation_event", "Quaternion", "RAD2DEG", "Ray", "RayCollision", "RAYLIB_VERSION",
+    "Music", "NPatchInfo", "NPatchLayout", "open_url", "PI", "PixelFormat",
+    "play_automation_event", "QuaternionMath", "RAD2DEG", "Ray", "RayCollision", "RAYLIB_VERSION",
     "RAYLIB_VERSION_MAJOR", "RAYLIB_VERSION_MINOR", "RAYLIB_VERSION_PATCH", "RaylibError",
-    "Rectangle", "remap", "RenderTexture", "save_file_data", "save_file_text", "ScissorMode",
+    "Rectangle", "RenderTexture", "save_file_data", "save_file_text", "ScissorMode",
     "set_audio_stream_buffer_size_default", "set_automation_event_base_frame",
     "set_automation_event_list", "set_gamepad_mappings", "set_gestures_enabled",
     "set_load_file_data_callback", "set_load_file_text_callback", "set_mouse_cursor",
@@ -74,8 +74,8 @@ core = { path = "core", export = [
     "text_to_integer", "text_to_lower", "text_to_pascal", "text_to_snake", "text_to_upper",
     "Texture", "TextureFilter", "TextureMode", "TextureWrap", "TraceLogLevel", "Transform",
     "UniformLocation", "unload_vr_stereo_config", "update_camera", "update_camera_pro",
-    "Vector2", "Vector3", "Vector4", "VrDeviceInfo", "VrStereoConfig", "VrStereoMode",
-    "wait_time", "Wave", "Window", "wrap"
+    "Vector2Math", "Vector3Math", "Vector4Math", "VrDeviceInfo", "VrStereoConfig", "VrStereoMode",
+    "wait_time", "Wave", "Window"
 ] }
 
 [build]

@@ -3,111 +3,77 @@
 // person has decided what its text asks, made it safe and removed the marker; `dz check`
 // on this module lists every one still to do.
 
-/// The library's `Vector2`.
-pub struct Vector2 {
-    pub x: f32
-    pub y: f32
-}
+// raylib's vectors are std's `Vec2`, `Vec3` and `Vec4`, its `Matrix` std's `Mat4` and its
+// `Quaternion` std's `Quat` (D-0173 point 6): what raymath does with them that std does not
+// is in `math.dz`, as a trait of this module's for each.
 
-fn vector2_to_c(v: Vector2) -> native::Vector2 {
+fn vector2_to_c(v: Vec2) -> native::Vector2 {
     return native::Vector2{ x: v.x, y: v.y }
 }
 
-fn vector2_from_c(v: native::Vector2) -> Vector2 {
-    return Vector2{ x: v.x, y: v.y }
+fn vector2_from_c(v: native::Vector2) -> Vec2 {
+    return Vec2{ x: v.x, y: v.y }
 }
 
-/// The library's `Vector3`.
-pub struct Vector3 {
-    pub x: f32
-    pub y: f32
-    pub z: f32
-}
-
-fn vector3_to_c(v: Vector3) -> native::Vector3 {
+fn vector3_to_c(v: Vec3) -> native::Vector3 {
     return native::Vector3{ x: v.x, y: v.y, z: v.z }
 }
 
-fn vector3_from_c(v: native::Vector3) -> Vector3 {
-    return Vector3{ x: v.x, y: v.y, z: v.z }
+fn vector3_from_c(v: native::Vector3) -> Vec3 {
+    return Vec3{ x: v.x, y: v.y, z: v.z }
 }
 
-/// The library's `Vector4`.
-pub struct Vector4 {
-    pub x: f32
-    pub y: f32
-    pub z: f32
-    pub w: f32
-}
-
-fn vector4_to_c(v: Vector4) -> native::Vector4 {
+fn vector4_to_c(v: Vec4) -> native::Vector4 {
     return native::Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
 }
 
-fn vector4_from_c(v: native::Vector4) -> Vector4 {
-    return Vector4{ x: v.x, y: v.y, z: v.z, w: v.w }
+fn vector4_from_c(v: native::Vector4) -> Vec4 {
+    return Vec4{ x: v.x, y: v.y, z: v.z, w: v.w }
 }
 
-/// The library's `Matrix`.
-pub struct Matrix {
-    pub m0:  f32
-    pub m4:  f32
-    pub m8:  f32
-    pub m12: f32
-    pub m1:  f32
-    pub m5:  f32
-    pub m9:  f32
-    pub m13: f32
-    pub m2:  f32
-    pub m6:  f32
-    pub m10: f32
-    pub m14: f32
-    pub m3:  f32
-    pub m7:  f32
-    pub m11: f32
-    pub m15: f32
-}
-
-pub fn matrix_to_c(v: Matrix) -> native::Matrix {
+// raylib's `Matrix` is `Mat4`'s matrix, its `m0` to `m3` the first column, `cols[0]`; it
+// declares its fields a row at a time, so the two are copied element by element. Public for
+// `gl`, which is written over this module.
+pub fn matrix_to_c(v: Mat4) -> native::Matrix {
     return native::Matrix{
-        m0: v.m0,
-        m4: v.m4,
-        m8: v.m8,
-        m12: v.m12,
-        m1: v.m1,
-        m5: v.m5,
-        m9: v.m9,
-        m13: v.m13,
-        m2: v.m2,
-        m6: v.m6,
-        m10: v.m10,
-        m14: v.m14,
-        m3: v.m3,
-        m7: v.m7,
-        m11: v.m11,
-        m15: v.m15,
+        m0: v.cols[0].x,
+        m4: v.cols[1].x,
+        m8: v.cols[2].x,
+        m12: v.cols[3].x,
+        m1: v.cols[0].y,
+        m5: v.cols[1].y,
+        m9: v.cols[2].y,
+        m13: v.cols[3].y,
+        m2: v.cols[0].z,
+        m6: v.cols[1].z,
+        m10: v.cols[2].z,
+        m14: v.cols[3].z,
+        m3: v.cols[0].w,
+        m7: v.cols[1].w,
+        m11: v.cols[2].w,
+        m15: v.cols[3].w,
     }
 }
 
-pub fn matrix_from_c(v: native::Matrix) -> Matrix {
-    return Matrix{
-        m0: v.m0,
-        m4: v.m4,
-        m8: v.m8,
-        m12: v.m12,
-        m1: v.m1,
-        m5: v.m5,
-        m9: v.m9,
-        m13: v.m13,
-        m2: v.m2,
-        m6: v.m6,
-        m10: v.m10,
-        m14: v.m14,
-        m3: v.m3,
-        m7: v.m7,
-        m11: v.m11,
-        m15: v.m15,
+pub fn matrix_from_c(v: native::Matrix) -> Mat4 {
+    return Mat4{
+        cols: [
+            Vec4{ x: v.m0, y: v.m1, z: v.m2, w: v.m3 },
+            Vec4{ x: v.m4, y: v.m5, z: v.m6, w: v.m7 },
+            Vec4{ x: v.m8, y: v.m9, z: v.m10, w: v.m11 },
+            Vec4{ x: v.m12, y: v.m13, z: v.m14, w: v.m15 },
+        ],
     }
+}
+
+/// `ms` in raylib's layout, for a function that takes an array of matrices: a `Mat4` holds
+/// a column at a time, raylib's `Matrix` a row.
+pub fn matrices_to_c(ms: &[]Mat4) -> List<native::Matrix> {
+    let mut out = List<native::Matrix>()
+    for &m in ms {
+        out.push(matrix_to_c(m))
+    }
+    return out
 }
 
 /// The library's `Color`.
@@ -279,9 +245,9 @@ fn n_patch_info_from_c(v: native::NPatchInfo) -> NPatchInfo {
 
 /// The library's `Camera3D`.
 pub struct Camera3D {
-    pub position:   Vector3
-    pub target:     Vector3
-    pub up:         Vector3
+    pub position:   Vec3
+    pub target:     Vec3
+    pub up:         Vec3
     pub fovy:       f32
     pub projection: CameraProjection
 }
@@ -309,8 +275,8 @@ fn camera3d_from_c(v: native::Camera3D) -> Camera3D {
 
 /// The library's `Camera2D`.
 pub struct Camera2D {
-    pub offset:   Vector2
-    pub target:   Vector2
+    pub offset:   Vec2
+    pub target:   Vec2
     pub rotation: f32
     pub zoom:     f32
 }
@@ -351,16 +317,16 @@ fn material_map_from_c(v: native::MaterialMap) -> MaterialMap {
 /// The library's `Transform`: a bone's pose, as `Model::bind_pose`, `Model::current_pose`
 /// and `ModelAnimations::keyframe_pose` read it.
 pub struct Transform {
-    pub translation: Vector3
-    pub rotation:    Quaternion
-    pub scale:       Vector3
+    pub translation: Vec3
+    pub rotation:    Quat
+    pub scale:       Vec3
 }
 
 fn transform_from_c(v: native::Transform) -> Transform {
     let r = v.rotation
     return Transform{
         translation: vector3_from_c(v.translation),
-        rotation: Quaternion{ x: r.x, y: r.y, z: r.z, w: r.w },
+        rotation: Quat{ x: r.x, y: r.y, z: r.z, w: r.w },
         scale: vector3_from_c(v.scale),
     }
 }
@@ -383,8 +349,8 @@ fn bone_info_from_c(v: native::BoneInfo) -> BoneInfo {
 
 /// The library's `Ray`.
 pub struct Ray {
-    pub position:  Vector3
-    pub direction: Vector3
+    pub position:  Vec3
+    pub direction: Vec3
 }
 
 fn ray_to_c(v: Ray) -> native::Ray {
@@ -399,8 +365,8 @@ fn ray_from_c(v: native::Ray) -> Ray {
 pub struct RayCollision {
     pub hit:      bool
     pub distance: f32
-    pub point:    Vector3
-    pub normal:   Vector3
+    pub point:    Vec3
+    pub normal:   Vec3
 }
 
 fn ray_collision_to_c(v: RayCollision) -> native::RayCollision {
@@ -423,8 +389,8 @@ fn ray_collision_from_c(v: native::RayCollision) -> RayCollision {
 
 /// The library's `BoundingBox`.
 pub struct BoundingBox {
-    pub min: Vector3
-    pub max: Vector3
+    pub min: Vec3
+    pub max: Vec3
 }
 
 fn bounding_box_to_c(v: BoundingBox) -> native::BoundingBox {
@@ -504,7 +470,7 @@ pub enum Gesture : u32 {
 ///
 /// The library's `GetScreenToWorldRay`: `Ray GetScreenToWorldRay(Vector2 position, Camera3D camera)`.
 #[main_thread]
-pub fn get_screen_to_world_ray(position: Vector2, camera: Camera3D) -> Ray {
+pub fn get_screen_to_world_ray(position: Vec2, camera: Camera3D) -> Ray {
     return ray_from_c(native::GetScreenToWorldRay(vector2_to_c(position), camera3d_to_c(camera)))
 }
 
@@ -513,7 +479,7 @@ pub fn get_screen_to_world_ray(position: Vector2, camera: Camera3D) -> Ray {
 /// The library's `GetScreenToWorldRayEx`: `Ray GetScreenToWorldRayEx(Vector2 position, Camera3D camera, int width, int height)`.
 #[main_thread]
 pub fn get_screen_to_world_ray_ex(
-    position: Vector2,
+    position: Vec2,
     camera: Camera3D,
     width: i32,
     height: i32
@@ -525,7 +491,7 @@ pub fn get_screen_to_world_ray_ex(
 ///
 /// The library's `GetWorldToScreen`: `Vector2 GetWorldToScreen(Vector3 position, Camera3D camera)`.
 #[main_thread]
-pub fn get_world_to_screen(position: Vector3, camera: Camera3D) -> Vector2 {
+pub fn get_world_to_screen(position: Vec3, camera: Camera3D) -> Vec2 {
     return vector2_from_c(native::GetWorldToScreen(vector3_to_c(position), camera3d_to_c(camera)))
 }
 
@@ -533,12 +499,7 @@ pub fn get_world_to_screen(position: Vector3, camera: Camera3D) -> Vector2 {
 ///
 /// The library's `GetWorldToScreenEx`: `Vector2 GetWorldToScreenEx(Vector3 position, Camera3D camera, int width, int height)`.
 #[main_thread]
-pub fn get_world_to_screen_ex(
-    position: Vector3,
-    camera: Camera3D,
-    width: i32,
-    height: i32
-) -> Vector2 {
+pub fn get_world_to_screen_ex(position: Vec3, camera: Camera3D, width: i32, height: i32) -> Vec2 {
     return vector2_from_c(native::GetWorldToScreenEx(vector3_to_c(position), camera3d_to_c(camera), width, height))
 }
 
@@ -546,7 +507,7 @@ pub fn get_world_to_screen_ex(
 ///
 /// The library's `GetWorldToScreen2D`: `Vector2 GetWorldToScreen2D(Vector2 position, Camera2D camera)`.
 #[main_thread]
-pub fn get_world_to_screen_2d(position: Vector2, camera: Camera2D) -> Vector2 {
+pub fn get_world_to_screen_2d(position: Vec2, camera: Camera2D) -> Vec2 {
     return vector2_from_c(native::GetWorldToScreen2D(vector2_to_c(position), camera2d_to_c(camera)))
 }
 
@@ -554,7 +515,7 @@ pub fn get_world_to_screen_2d(position: Vector2, camera: Camera2D) -> Vector2 {
 ///
 /// The library's `GetScreenToWorld2D`: `Vector2 GetScreenToWorld2D(Vector2 position, Camera2D camera)`.
 #[main_thread]
-pub fn get_screen_to_world_2d(position: Vector2, camera: Camera2D) -> Vector2 {
+pub fn get_screen_to_world_2d(position: Vec2, camera: Camera2D) -> Vec2 {
     return vector2_from_c(native::GetScreenToWorld2D(vector2_to_c(position), camera2d_to_c(camera)))
 }
 
@@ -562,7 +523,7 @@ pub fn get_screen_to_world_2d(position: Vector2, camera: Camera2D) -> Vector2 {
 ///
 /// The library's `GetCameraMatrix`: `Matrix GetCameraMatrix(Camera3D camera)`.
 #[main_thread]
-pub fn get_camera_matrix(camera: Camera3D) -> Matrix {
+pub fn get_camera_matrix(camera: Camera3D) -> Mat4 {
     return matrix_from_c(native::GetCameraMatrix(camera3d_to_c(camera)))
 }
 
@@ -570,7 +531,7 @@ pub fn get_camera_matrix(camera: Camera3D) -> Matrix {
 ///
 /// The library's `GetCameraMatrix2D`: `Matrix GetCameraMatrix2D(Camera2D camera)`.
 #[main_thread]
-pub fn get_camera_matrix_2d(camera: Camera2D) -> Matrix {
+pub fn get_camera_matrix_2d(camera: Camera2D) -> Mat4 {
     return matrix_from_c(native::GetCameraMatrix2D(camera2d_to_c(camera)))
 }
 
@@ -957,7 +918,7 @@ pub fn get_mouse_y() -> i32 {
 ///
 /// The library's `GetMousePosition`: `Vector2 GetMousePosition(void)`.
 #[main_thread]
-pub fn get_mouse_position() -> Vector2 {
+pub fn get_mouse_position() -> Vec2 {
     return vector2_from_c(native::GetMousePosition())
 }
 
@@ -965,7 +926,7 @@ pub fn get_mouse_position() -> Vector2 {
 ///
 /// The library's `GetMouseDelta`: `Vector2 GetMouseDelta(void)`.
 #[main_thread]
-pub fn get_mouse_delta() -> Vector2 {
+pub fn get_mouse_delta() -> Vec2 {
     return vector2_from_c(native::GetMouseDelta())
 }
 
@@ -1006,7 +967,7 @@ pub fn get_mouse_wheel_move() -> f32 {
 ///
 /// The library's `GetMouseWheelMoveV`: `Vector2 GetMouseWheelMoveV(void)`.
 #[main_thread]
-pub fn get_mouse_wheel_move_v() -> Vector2 {
+pub fn get_mouse_wheel_move_v() -> Vec2 {
     return vector2_from_c(native::GetMouseWheelMoveV())
 }
 
@@ -1039,7 +1000,7 @@ pub fn get_touch_y() -> i32 {
 ///
 /// The library's `GetTouchPosition`: `Vector2 GetTouchPosition(int index)`.
 #[main_thread]
-pub fn get_touch_position(index: usize) -> Vector2 {
+pub fn get_touch_position(index: usize) -> Vec2 {
     return vector2_from_c(native::GetTouchPosition(touch_index(index)))
 }
 
@@ -1103,7 +1064,7 @@ pub fn get_gesture_hold_duration() -> f32 {
 ///
 /// The library's `GetGestureDragVector`: `Vector2 GetGestureDragVector(void)`.
 #[main_thread]
-pub fn get_gesture_drag_vector() -> Vector2 {
+pub fn get_gesture_drag_vector() -> Vec2 {
     return vector2_from_c(native::GetGestureDragVector())
 }
 
@@ -1119,7 +1080,7 @@ pub fn get_gesture_drag_angle() -> f32 {
 ///
 /// The library's `GetGesturePinchVector`: `Vector2 GetGesturePinchVector(void)`.
 #[main_thread]
-pub fn get_gesture_pinch_vector() -> Vector2 {
+pub fn get_gesture_pinch_vector() -> Vec2 {
     return vector2_from_c(native::GetGesturePinchVector())
 }
 
@@ -1153,7 +1114,7 @@ pub fn get_shapes_texture_rectangle() -> Rectangle {
 ///
 /// The library's `GetSplinePointLinear`: `Vector2 GetSplinePointLinear(Vector2 startPos, Vector2 endPos, float t)`.
 #[main_thread]
-pub fn get_spline_point_linear(start_pos: Vector2, end_pos: Vector2, t: f32) -> Vector2 {
+pub fn get_spline_point_linear(start_pos: Vec2, end_pos: Vec2, t: f32) -> Vec2 {
     return vector2_from_c(native::GetSplinePointLinear(vector2_to_c(start_pos), vector2_to_c(end_pos), t))
 }
 
@@ -1161,13 +1122,7 @@ pub fn get_spline_point_linear(start_pos: Vector2, end_pos: Vector2, t: f32) -> 
 ///
 /// The library's `GetSplinePointBasis`: `Vector2 GetSplinePointBasis(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, float t)`.
 #[main_thread]
-pub fn get_spline_point_basis(
-    p1: Vector2,
-    p2: Vector2,
-    p3: Vector2,
-    p4: Vector2,
-    t: f32
-) -> Vector2 {
+pub fn get_spline_point_basis(p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2, t: f32) -> Vec2 {
     return vector2_from_c(native::GetSplinePointBasis(vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3), vector2_to_c(p4), t))
 }
 
@@ -1175,13 +1130,7 @@ pub fn get_spline_point_basis(
 ///
 /// The library's `GetSplinePointCatmullRom`: `Vector2 GetSplinePointCatmullRom(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, float t)`.
 #[main_thread]
-pub fn get_spline_point_catmull_rom(
-    p1: Vector2,
-    p2: Vector2,
-    p3: Vector2,
-    p4: Vector2,
-    t: f32
-) -> Vector2 {
+pub fn get_spline_point_catmull_rom(p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2, t: f32) -> Vec2 {
     return vector2_from_c(native::GetSplinePointCatmullRom(vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3), vector2_to_c(p4), t))
 }
 
@@ -1189,7 +1138,7 @@ pub fn get_spline_point_catmull_rom(
 ///
 /// The library's `GetSplinePointBezierQuad`: `Vector2 GetSplinePointBezierQuad(Vector2 p1, Vector2 c2, Vector2 p3, float t)`.
 #[main_thread]
-pub fn get_spline_point_bezier_quad(p1: Vector2, c2: Vector2, p3: Vector2, t: f32) -> Vector2 {
+pub fn get_spline_point_bezier_quad(p1: Vec2, c2: Vec2, p3: Vec2, t: f32) -> Vec2 {
     return vector2_from_c(native::GetSplinePointBezierQuad(vector2_to_c(p1), vector2_to_c(c2), vector2_to_c(p3), t))
 }
 
@@ -1197,13 +1146,7 @@ pub fn get_spline_point_bezier_quad(p1: Vector2, c2: Vector2, p3: Vector2, t: f3
 ///
 /// The library's `GetSplinePointBezierCubic`: `Vector2 GetSplinePointBezierCubic(Vector2 p1, Vector2 c2, Vector2 c3, Vector2 p4, float t)`.
 #[main_thread]
-pub fn get_spline_point_bezier_cubic(
-    p1: Vector2,
-    c2: Vector2,
-    c3: Vector2,
-    p4: Vector2,
-    t: f32
-) -> Vector2 {
+pub fn get_spline_point_bezier_cubic(p1: Vec2, c2: Vec2, c3: Vec2, p4: Vec2, t: f32) -> Vec2 {
     return vector2_from_c(native::GetSplinePointBezierCubic(vector2_to_c(p1), vector2_to_c(c2), vector2_to_c(c3), vector2_to_c(p4), t))
 }
 
@@ -1219,12 +1162,7 @@ pub fn check_collision_recs(rec1: Rectangle, rec2: Rectangle) -> bool {
 ///
 /// The library's `CheckCollisionCircles`: `bool CheckCollisionCircles(Vector2 center1, float radius1, Vector2 center2, float radius2)`.
 #[main_thread]
-pub fn check_collision_circles(
-    center1: Vector2,
-    radius1: f32,
-    center2: Vector2,
-    radius2: f32
-) -> bool {
+pub fn check_collision_circles(center1: Vec2, radius1: f32, center2: Vec2, radius2: f32) -> bool {
     return native::CheckCollisionCircles(vector2_to_c(center1), radius1, vector2_to_c(center2), radius2)
 }
 
@@ -1232,7 +1170,7 @@ pub fn check_collision_circles(
 ///
 /// The library's `CheckCollisionCircleRec`: `bool CheckCollisionCircleRec(Vector2 center, float radius, Rectangle rec)`.
 #[main_thread]
-pub fn check_collision_circle_rec(center: Vector2, radius: f32, rec: Rectangle) -> bool {
+pub fn check_collision_circle_rec(center: Vec2, radius: f32, rec: Rectangle) -> bool {
     return native::CheckCollisionCircleRec(vector2_to_c(center), radius, rectangle_to_c(rec))
 }
 
@@ -1240,7 +1178,7 @@ pub fn check_collision_circle_rec(center: Vector2, radius: f32, rec: Rectangle) 
 ///
 /// The library's `CheckCollisionCircleLine`: `bool CheckCollisionCircleLine(Vector2 center, float radius, Vector2 p1, Vector2 p2)`.
 #[main_thread]
-pub fn check_collision_circle_line(center: Vector2, radius: f32, p1: Vector2, p2: Vector2) -> bool {
+pub fn check_collision_circle_line(center: Vec2, radius: f32, p1: Vec2, p2: Vec2) -> bool {
     return native::CheckCollisionCircleLine(vector2_to_c(center), radius, vector2_to_c(p1), vector2_to_c(p2))
 }
 
@@ -1248,7 +1186,7 @@ pub fn check_collision_circle_line(center: Vector2, radius: f32, p1: Vector2, p2
 ///
 /// The library's `CheckCollisionPointRec`: `bool CheckCollisionPointRec(Vector2 point, Rectangle rec)`.
 #[main_thread]
-pub fn check_collision_point_rec(point: Vector2, rec: Rectangle) -> bool {
+pub fn check_collision_point_rec(point: Vec2, rec: Rectangle) -> bool {
     return native::CheckCollisionPointRec(vector2_to_c(point), rectangle_to_c(rec))
 }
 
@@ -1256,7 +1194,7 @@ pub fn check_collision_point_rec(point: Vector2, rec: Rectangle) -> bool {
 ///
 /// The library's `CheckCollisionPointCircle`: `bool CheckCollisionPointCircle(Vector2 point, Vector2 center, float radius)`.
 #[main_thread]
-pub fn check_collision_point_circle(point: Vector2, center: Vector2, radius: f32) -> bool {
+pub fn check_collision_point_circle(point: Vec2, center: Vec2, radius: f32) -> bool {
     return native::CheckCollisionPointCircle(vector2_to_c(point), vector2_to_c(center), radius)
 }
 
@@ -1264,12 +1202,7 @@ pub fn check_collision_point_circle(point: Vector2, center: Vector2, radius: f32
 ///
 /// The library's `CheckCollisionPointTriangle`: `bool CheckCollisionPointTriangle(Vector2 point, Vector2 p1, Vector2 p2, Vector2 p3)`.
 #[main_thread]
-pub fn check_collision_point_triangle(
-    point: Vector2,
-    p1: Vector2,
-    p2: Vector2,
-    p3: Vector2
-) -> bool {
+pub fn check_collision_point_triangle(point: Vec2, p1: Vec2, p2: Vec2, p3: Vec2) -> bool {
     return native::CheckCollisionPointTriangle(vector2_to_c(point), vector2_to_c(p1), vector2_to_c(p2), vector2_to_c(p3))
 }
 
@@ -1277,12 +1210,7 @@ pub fn check_collision_point_triangle(
 ///
 /// The library's `CheckCollisionPointLine`: `bool CheckCollisionPointLine(Vector2 point, Vector2 p1, Vector2 p2, int threshold)`.
 #[main_thread]
-pub fn check_collision_point_line(
-    point: Vector2,
-    p1: Vector2,
-    p2: Vector2,
-    threshold: i32
-) -> bool {
+pub fn check_collision_point_line(point: Vec2, p1: Vec2, p2: Vec2, threshold: i32) -> bool {
     return native::CheckCollisionPointLine(vector2_to_c(point), vector2_to_c(p1), vector2_to_c(p2), threshold)
 }
 
@@ -1322,7 +1250,7 @@ pub fn color_to_int(color: Color) -> i32 {
 ///
 /// The library's `ColorNormalize`: `Vector4 ColorNormalize(Color color)`.
 #[main_thread]
-pub fn color_normalize(color: Color) -> Vector4 {
+pub fn color_normalize(color: Color) -> Vec4 {
     return vector4_from_c(native::ColorNormalize(color_to_c(color)))
 }
 
@@ -1330,7 +1258,7 @@ pub fn color_normalize(color: Color) -> Vector4 {
 ///
 /// The library's `ColorFromNormalized`: `Color ColorFromNormalized(Vector4 normalized)`.
 #[main_thread]
-pub fn color_from_normalized(normalized: Vector4) -> Color {
+pub fn color_from_normalized(normalized: Vec4) -> Color {
     return color_from_c(native::ColorFromNormalized(vector4_to_c(normalized)))
 }
 
@@ -1338,7 +1266,7 @@ pub fn color_from_normalized(normalized: Vector4) -> Color {
 ///
 /// The library's `ColorToHSV`: `Vector3 ColorToHSV(Color color)`.
 #[main_thread]
-pub fn color_to_hsv(color: Color) -> Vector3 {
+pub fn color_to_hsv(color: Color) -> Vec3 {
     return vector3_from_c(native::ColorToHSV(color_to_c(color)))
 }
 
@@ -1491,12 +1419,7 @@ pub fn text_to_float(text: &str) -> f32 {
 ///
 /// The library's `CheckCollisionSpheres`: `bool CheckCollisionSpheres(Vector3 center1, float radius1, Vector3 center2, float radius2)`.
 #[main_thread]
-pub fn check_collision_spheres(
-    center1: Vector3,
-    radius1: f32,
-    center2: Vector3,
-    radius2: f32
-) -> bool {
+pub fn check_collision_spheres(center1: Vec3, radius1: f32, center2: Vec3, radius2: f32) -> bool {
     return native::CheckCollisionSpheres(vector3_to_c(center1), radius1, vector3_to_c(center2), radius2)
 }
 
@@ -1512,7 +1435,7 @@ pub fn check_collision_boxes(box1: BoundingBox, box2: BoundingBox) -> bool {
 ///
 /// The library's `CheckCollisionBoxSphere`: `bool CheckCollisionBoxSphere(BoundingBox box, Vector3 center, float radius)`.
 #[main_thread]
-pub fn check_collision_box_sphere(box: BoundingBox, center: Vector3, radius: f32) -> bool {
+pub fn check_collision_box_sphere(box: BoundingBox, center: Vec3, radius: f32) -> bool {
     return native::CheckCollisionBoxSphere(bounding_box_to_c(box), vector3_to_c(center), radius)
 }
 
@@ -1520,7 +1443,7 @@ pub fn check_collision_box_sphere(box: BoundingBox, center: Vector3, radius: f32
 ///
 /// The library's `GetRayCollisionSphere`: `RayCollision GetRayCollisionSphere(Ray ray, Vector3 center, float radius)`.
 #[main_thread]
-pub fn get_ray_collision_sphere(ray: Ray, center: Vector3, radius: f32) -> RayCollision {
+pub fn get_ray_collision_sphere(ray: Ray, center: Vec3, radius: f32) -> RayCollision {
     return ray_collision_from_c(native::GetRayCollisionSphere(ray_to_c(ray), vector3_to_c(center), radius))
 }
 
@@ -1536,7 +1459,7 @@ pub fn get_ray_collision_box(ray: Ray, box: BoundingBox) -> RayCollision {
 ///
 /// The library's `GetRayCollisionTriangle`: `RayCollision GetRayCollisionTriangle(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3)`.
 #[main_thread]
-pub fn get_ray_collision_triangle(ray: Ray, p1: Vector3, p2: Vector3, p3: Vector3) -> RayCollision {
+pub fn get_ray_collision_triangle(ray: Ray, p1: Vec3, p2: Vec3, p3: Vec3) -> RayCollision {
     return ray_collision_from_c(native::GetRayCollisionTriangle(ray_to_c(ray), vector3_to_c(p1), vector3_to_c(p2), vector3_to_c(p3)))
 }
 
@@ -1544,13 +1467,7 @@ pub fn get_ray_collision_triangle(ray: Ray, p1: Vector3, p2: Vector3, p3: Vector
 ///
 /// The library's `GetRayCollisionQuad`: `RayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4)`.
 #[main_thread]
-pub fn get_ray_collision_quad(
-    ray: Ray,
-    p1: Vector3,
-    p2: Vector3,
-    p3: Vector3,
-    p4: Vector3
-) -> RayCollision {
+pub fn get_ray_collision_quad(ray: Ray, p1: Vec3, p2: Vec3, p3: Vec3, p4: Vec3) -> RayCollision {
     return ray_collision_from_c(native::GetRayCollisionQuad(ray_to_c(ray), vector3_to_c(p1), vector3_to_c(p2), vector3_to_c(p3), vector3_to_c(p4)))
 }
 
@@ -1593,7 +1510,7 @@ pub fn update_camera(camera: &mut Camera3D, mode: CameraMode) {
 ///
 /// The library's `UpdateCameraPro`: `void UpdateCameraPro(Camera3D *camera, Vector3 movement, Vector3 rotation, float zoom)`.
 #[main_thread]
-pub fn update_camera_pro(camera: &mut Camera3D, movement: Vector3, rotation: Vector3, zoom: f32) {
+pub fn update_camera_pro(camera: &mut Camera3D, movement: Vec3, rotation: Vec3, zoom: f32) {
     let mut c = camera3d_to_c(camera)
     native::UpdateCameraPro(&mut c, vector3_to_c(movement), vector3_to_c(rotation), zoom)
     camera = camera3d_from_c(c)
@@ -1664,7 +1581,7 @@ fn directory(dir_path: &cstr) !-> void {
 ///
 /// The library's `CheckCollisionPointPoly`: `bool CheckCollisionPointPoly(Vector2 point, const Vector2 *points, int pointCount)`.
 #[main_thread]
-pub fn check_collision_point_poly(point: Vector2, points: &[]Vector2) -> bool {
+pub fn check_collision_point_poly(point: Vec2, points: &[]Vec2) -> bool {
     return native::CheckCollisionPointPoly(vector2_to_c(point), points2(points), count(points.len))
 }
 
@@ -1674,11 +1591,11 @@ pub fn check_collision_point_poly(point: Vector2, points: &[]Vector2) -> bool {
 /// Where the two lines cross, or `none` where they do not.
 #[main_thread]
 pub fn check_collision_lines(
-    start_pos1: Vector2,
-    end_pos1: Vector2,
-    start_pos2: Vector2,
-    end_pos2: Vector2
-) -> Vector2? {
+    start_pos1: Vec2,
+    end_pos1: Vec2,
+    start_pos2: Vec2,
+    end_pos2: Vec2
+) -> Vec2? {
     let mut at = native::Vector2{ x: 0.0, y: 0.0 }
     if !native::CheckCollisionLines(vector2_to_c(start_pos1), vector2_to_c(end_pos1), vector2_to_c(start_pos2), vector2_to_c(end_pos2), &mut at) {
         return none
@@ -1732,9 +1649,9 @@ fn vr_device_info_to_c(v: VrDeviceInfo) -> native::VrDeviceInfo {
 /// VrStereoConfig, VR stereo rendering configuration for simulator
 pub struct VrStereoConfig {
     /// VR projection matrices (per eye)
-    pub projection: [2]Matrix
+    pub projection: [2]Mat4
     /// VR view offset matrices (per eye)
-    pub view_offset: [2]Matrix
+    pub view_offset: [2]Mat4
     /// VR left lens center
     pub left_lens_center: [2]f32
     /// VR right lens center

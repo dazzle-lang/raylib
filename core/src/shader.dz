@@ -175,7 +175,7 @@ impl Shader {
     ///
     /// The library's `SetShaderValueMatrix`: `void SetShaderValueMatrix(Shader shader, int locIndex, Matrix mat)`.
     #[main_thread]
-    pub fn set_value_matrix(&self, location: UniformLocation, mat: Matrix) {
+    pub fn set_value_matrix(&self, location: UniformLocation, mat: Mat4) {
         window()
         self.own_location(location)
         native::SetShaderValueMatrix(m, location.m_loc, matrix_to_c(mat))

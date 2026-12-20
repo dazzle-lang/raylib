@@ -54,11 +54,11 @@ fn run(limit: i64) !-> void {
     models.push(model_of(rl::Mesh::gen_torus(0.6, 0.6, 24, 24), .LIME, &shader))
     models.push(model_of(rl::Mesh::gen_knot(0.8, 0.8, 64, 64), .PURPLE, &shader))
     models.push(model_of(rl::Mesh::gen_cylinder(0.8, 1.6, 24), .MAROON, &shader))
-    let up = rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 }
+    let up = Vec3{ x: 0.0, y: 1.0, z: 0.0 }
 
     let camera = rl::Camera3D{
-        position: rl::Vector3{ x: 0.0, y: 4.0, z: 9.0 },
-        target: rl::Vector3{ x: 0.0, y: 0.5, z: 0.0 },
+        position: Vec3{ x: 0.0, y: 4.0, z: 9.0 },
+        target: Vec3{ x: 0.0, y: 0.5, z: 0.0 },
         up: up,
         fovy: 45.0,
         projection: .PERSPECTIVE,
@@ -72,9 +72,9 @@ fn run(limit: i64) !-> void {
         let dir = [time.cos(), -1.0f32, time.sin()]
         shader.set_value(light, dir[..], .VEC3)
         for i in 0..models.len() {
-            let axis = rl::Vector3{ x: 0.3, y: 1.0, z: 0.2 }.normalized()
-            let turn = rl::Quaternion::from_axis_angle(axis, time + i as f32)
-            models[i].set_transform(turn.to_matrix())
+            let axis = Vec3{ x: 0.3, y: 1.0, z: 0.2 }.normalized()
+            let turn = Quat::from_axis_angle(axis, time + i as f32)
+            models[i].set_transform(turn.to_mat4())
         }
 
         let d = window.begin_drawing()
@@ -83,7 +83,7 @@ fn run(limit: i64) !-> void {
             let m = d.begin_mode_3d(camera)
             for i in 0..models.len() {
                 let x = (i as f32 - 2.0) * 2.6
-                m.draw_model(&models[i], rl::Vector3{ x: x, y: 1.0, z: 0.0 }, 1.0, .WHITE)
+                m.draw_model(&models[i], Vec3{ x: x, y: 1.0, z: 0.0 }, 1.0, .WHITE)
             }
             m.draw_grid(14, 1.0)
         }

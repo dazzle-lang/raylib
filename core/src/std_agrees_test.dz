@@ -1,0 +1,227 @@
+// Each raymath function `math.dz` leaves to std, computed both ways: by raymath itself,
+// through `rmath::`, and by std's `Vec2`, `Vec3`, `Vec4`, `Mat4`, `Quat` and `f32`, under the
+// name `tools/gen_math.py`'s table gives it. A row that fails is a function std computes
+// otherwise, which goes back into the table as one of `math.dz`'s traits. `dz test`.
+
+fn close(a: f32, b: f32) -> bool {
+    return (a - b).abs() <= 0.0001 * a.abs().max(1.0)
+}
+
+fn close2(a: Vec2, b: Vec2) -> bool {
+    return close(a.x, b.x) && close(a.y, b.y)
+}
+
+fn close3(a: Vec3, b: Vec3) -> bool {
+    return close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z)
+}
+
+fn close4(a: Vec4, b: Vec4) -> bool {
+    return close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z) && close(a.w, b.w)
+}
+
+fn close_q(a: Quat, b: Quat) -> bool {
+    return close4(Vec4{ x: a.x, y: a.y, z: a.z, w: a.w }, Vec4{ x: b.x, y: b.y, z: b.z, w: b.w })
+}
+
+fn close_m(a: Mat4, b: Mat4) -> bool {
+    return close4(a.cols[0], b.cols[0]) && close4(a.cols[1], b.cols[1]) && close4(a.cols[2], b.cols[2]) && close4(a.cols[3], b.cols[3])
+}
+
+#[test]
+fn scalars_agree() {
+    assert(close(rmath::Clamp(7.5, 0.0, 5.0), (7.5 as f32).clamp(0.0, 5.0)))
+    assert(close(rmath::Lerp(2.0, 6.0, 0.25), (2.0 as f32).lerp(6.0, 0.25)))
+    assert(close(rmath::Normalize(5.0, 2.0, 10.0), (5.0 as f32).inverse_lerp(2.0, 10.0)))
+    assert(close(rmath::Remap(5.0, 0.0, 10.0, -1.0, 3.0), (5.0 as f32).remap(0.0, 10.0, -1.0, 3.0)))
+    assert(close(rmath::Wrap(370.0, 0.0, 360.0), (370.0 as f32).wrap(0.0, 360.0)))
+    assert(close(rmath::Wrap(-30.0, 0.0, 360.0), (-30.0 as f32).wrap(0.0, 360.0)))
+}
+
+#[test]
+fn vector2_agrees() {
+    let a = Vec2{ x: 3.0, y: -4.0 }
+    let b = Vec2{ x: 1.5, y: 2.0 }
+    let n = Vec2{ x: 0.6, y: 0.8 }
+    assert(v2(rmath::Vector2Zero()) == Vec2::ZERO && v2(rmath::Vector2One()) == Vec2::ONE)
+    assert(close2(v2(rmath::Vector2Add(m2(a), m2(b))), a + b))
+    assert(close2(v2(rmath::Vector2Subtract(m2(a), m2(b))), a - b))
+    assert(close(rmath::Vector2Length(m2(a)), a.length()))
+    assert(close(rmath::Vector2LengthSqr(m2(a)), a.length_squared()))
+    assert(close(rmath::Vector2DotProduct(m2(a), m2(b)), a.dot(b)))
+    assert(close(rmath::Vector2CrossProduct(m2(a), m2(b)), a.perp_dot(b)))
+    assert(close(rmath::Vector2Distance(m2(a), m2(b)), a.distance(b)))
+    assert(close(rmath::Vector2DistanceSqr(m2(a), m2(b)), a.distance_squared(b)))
+    assert(close(rmath::Vector2Angle(m2(a), m2(b)), a.angle_to(b)))
+    assert(close(rmath::Vector2Angle(m2(b), m2(a)), b.angle_to(a)))
+    assert(close2(v2(rmath::Vector2Scale(m2(a), 2.5)), a * 2.5))
+    assert(close2(v2(rmath::Vector2Multiply(m2(a), m2(b))), a * b))
+    assert(close2(v2(rmath::Vector2Negate(m2(a))), -a))
+    assert(close2(v2(rmath::Vector2Divide(m2(a), m2(b))), a / b))
+    assert(close2(v2(rmath::Vector2Normalize(m2(a))), a.normalized()))
+    assert(v2(rmath::Vector2Normalize(m2(Vec2::ZERO))) == Vec2::ZERO.normalized())
+    assert(close2(v2(rmath::Vector2Lerp(m2(a), m2(b), 0.3)), a.lerp(b, 0.3)))
+    assert(close2(v2(rmath::Vector2Reflect(m2(a), m2(n))), a.reflect(n)))
+    assert(close2(v2(rmath::Vector2Min(m2(a), m2(b))), a.min(b)))
+    assert(close2(v2(rmath::Vector2Max(m2(a), m2(b))), a.max(b)))
+    assert(close2(v2(rmath::Vector2Rotate(m2(a), 0.7)), a.rotated(0.7)))
+    assert(close2(v2(rmath::Vector2MoveTowards(m2(a), m2(b), 1.0)), a.move_towards(b, 1.0)))
+    assert(close2(v2(rmath::Vector2MoveTowards(m2(a), m2(b), 100.0)), a.move_towards(b, 100.0)))
+    assert(close2(v2(rmath::Vector2Invert(m2(a))), a.recip()))
+    let lo = Vec2{ x: 0.0, y: -1.0 }
+    let hi = Vec2{ x: 2.0, y: 1.0 }
+    assert(close2(v2(rmath::Vector2Clamp(m2(a), m2(lo), m2(hi))), a.clamp(lo, hi)))
+    let d = Vec2{ x: 0.6, y: -0.8 }
+    let up = Vec2{ x: 0.0, y: 1.0 }
+    assert(close2(v2(rmath::Vector2Refract(m2(d), m2(up), 0.9)), d.refract(up, 0.9)))
+    // Past the critical angle, both give the zero vector.
+    let grazing = Vec2{ x: 0.99, y: -0.141 }.normalized()
+    assert(close2(v2(rmath::Vector2Refract(m2(grazing), m2(up), 1.5)), grazing.refract(up, 1.5)))
+}
+
+#[test]
+fn vector3_agrees() {
+    let a = Vec3{ x: 3.0, y: -4.0, z: 2.0 }
+    let b = Vec3{ x: 1.5, y: 2.0, z: -0.5 }
+    let n = Vec3{ x: 0.0, y: 0.6, z: 0.8 }
+    let axis = Vec3{ x: 1.0, y: 2.0, z: 2.0 }
+    assert(v3(rmath::Vector3Zero()) == Vec3::ZERO && v3(rmath::Vector3One()) == Vec3::ONE)
+    assert(close3(v3(rmath::Vector3Add(m3(a), m3(b))), a + b))
+    assert(close3(v3(rmath::Vector3Subtract(m3(a), m3(b))), a - b))
+    assert(close3(v3(rmath::Vector3Scale(m3(a), 2.5)), a * 2.5))
+    assert(close3(v3(rmath::Vector3Multiply(m3(a), m3(b))), a * b))
+    assert(close3(v3(rmath::Vector3Divide(m3(a), m3(b))), a / b))
+    assert(close3(v3(rmath::Vector3Negate(m3(a))), -a))
+    assert(close3(v3(rmath::Vector3CrossProduct(m3(a), m3(b))), a.cross(b)))
+    assert(close(rmath::Vector3Length(m3(a)), a.length()))
+    assert(close(rmath::Vector3LengthSqr(m3(a)), a.length_squared()))
+    assert(close(rmath::Vector3DotProduct(m3(a), m3(b)), a.dot(b)))
+    assert(close(rmath::Vector3Distance(m3(a), m3(b)), a.distance(b)))
+    assert(close(rmath::Vector3DistanceSqr(m3(a), m3(b)), a.distance_squared(b)))
+    assert(close(rmath::Vector3Angle(m3(a), m3(b)), a.angle_to(b)))
+    assert(close3(v3(rmath::Vector3Normalize(m3(a))), a.normalized()))
+    assert(v3(rmath::Vector3Normalize(m3(Vec3::ZERO))) == Vec3::ZERO.normalized())
+    assert(close3(v3(rmath::Vector3Project(m3(a), m3(b))), a.project_onto(b)))
+    assert(close3(v3(rmath::Vector3Reject(m3(a), m3(b))), a.reject_from(b)))
+    assert(close3(v3(rmath::Vector3Lerp(m3(a), m3(b), 0.3)), a.lerp(b, 0.3)))
+    assert(close3(v3(rmath::Vector3Reflect(m3(a), m3(n))), a.reflect(n)))
+    assert(close3(v3(rmath::Vector3Min(m3(a), m3(b))), a.min(b)))
+    assert(close3(v3(rmath::Vector3Max(m3(a), m3(b))), a.max(b)))
+    assert(close3(v3(rmath::Vector3RotateByAxisAngle(m3(a), m3(axis), 0.7)), a.rotated(axis, 0.7)))
+    assert(close3(v3(rmath::Vector3MoveTowards(m3(a), m3(b), 1.0)), a.move_towards(b, 1.0)))
+    assert(close3(v3(rmath::Vector3Invert(m3(a))), a.recip()))
+    let lo = Vec3{ x: 0.0, y: -1.0, z: 0.0 }
+    let hi = Vec3{ x: 2.0, y: 1.0, z: 1.0 }
+    assert(close3(v3(rmath::Vector3Clamp(m3(a), m3(lo), m3(hi))), a.clamp(lo, hi)))
+    let d = Vec3{ x: 0.6, y: -0.8, z: 0.0 }
+    let up = Vec3{ x: 0.0, y: 1.0, z: 0.0 }
+    assert(close3(v3(rmath::Vector3Refract(m3(d), m3(up), 0.9)), d.refract(up, 0.9)))
+    let q = Quat::from_axis_angle(axis.normalized(), 0.7)
+    assert(close3(v3(rmath::Vector3RotateByQuaternion(m3(a), mq(q))), q * a))
+    let m = Mat4::translation(b) * Mat4::rotation(axis, 0.7)
+    assert(close3(v3(rmath::Vector3Transform(m3(a), mm(m))), m.transform_point(a)))
+}
+
+#[test]
+fn vector4_agrees() {
+    let a = Vec4{ x: 3.0, y: -4.0, z: 2.0, w: 1.0 }
+    let b = Vec4{ x: 1.5, y: 2.0, z: -0.5, w: 4.0 }
+    assert(v4(rmath::Vector4Zero()) == Vec4::ZERO && v4(rmath::Vector4One()) == Vec4::ONE)
+    assert(close4(v4(rmath::Vector4Add(m4(a), m4(b))), a + b))
+    assert(close4(v4(rmath::Vector4Subtract(m4(a), m4(b))), a - b))
+    assert(close(rmath::Vector4Length(m4(a)), a.length()))
+    assert(close(rmath::Vector4LengthSqr(m4(a)), a.length_squared()))
+    assert(close(rmath::Vector4DotProduct(m4(a), m4(b)), a.dot(b)))
+    assert(close(rmath::Vector4Distance(m4(a), m4(b)), a.distance(b)))
+    assert(close(rmath::Vector4DistanceSqr(m4(a), m4(b)), a.distance_squared(b)))
+    assert(close4(v4(rmath::Vector4Scale(m4(a), 2.5)), a * 2.5))
+    assert(close4(v4(rmath::Vector4Multiply(m4(a), m4(b))), a * b))
+    assert(close4(v4(rmath::Vector4Negate(m4(a))), -a))
+    assert(close4(v4(rmath::Vector4Divide(m4(a), m4(b))), a / b))
+    assert(close4(v4(rmath::Vector4Normalize(m4(a))), a.normalized()))
+    assert(close4(v4(rmath::Vector4Min(m4(a), m4(b))), a.min(b)))
+    assert(close4(v4(rmath::Vector4Max(m4(a), m4(b))), a.max(b)))
+    assert(close4(v4(rmath::Vector4Lerp(m4(a), m4(b), 0.3)), a.lerp(b, 0.3)))
+    assert(close4(v4(rmath::Vector4MoveTowards(m4(a), m4(b), 1.0)), a.move_towards(b, 1.0)))
+    assert(close4(v4(rmath::Vector4Invert(m4(a))), a.recip()))
+}
+
+#[test]
+fn matrices_agree() {
+    let t = Vec3{ x: 1.0, y: -2.0, z: 3.0 }
+    let s = Vec3{ x: 2.0, y: 0.5, z: 1.5 }
+    let axis = Vec3{ x: 1.0, y: 2.0, z: 2.0 }
+    let a = Mat4::translation(t) * Mat4::rotation(axis, 0.7) * Mat4::scaling(s)
+    let b = Mat4::rotation_x(0.3) * Mat4::translation(s)
+    // The conversions both ways keep every element where it was.
+    assert(mat(mm(a)) == a && mm(a).m12 == 1.0 && mm(a).m13 == -2.0 && mm(a).m14 == 3.0)
+    assert(close(rmath::MatrixDeterminant(mm(a)), a.determinant()))
+    assert(close_m(mat(rmath::MatrixTranspose(mm(a))), a.transpose()))
+    let inverse = a.inverse() or panic!("a has an inverse")
+    assert(close_m(mat(rmath::MatrixInvert(mm(a))), inverse))
+    assert(mat(rmath::MatrixIdentity()) == Mat4::identity())
+    assert(close_m(mat(rmath::MatrixAdd(mm(a), mm(b))), a + b))
+    assert(close_m(mat(rmath::MatrixSubtract(mm(a), mm(b))), a - b))
+    // raymath's `MatrixMultiply(a, b)` applies `a`, then `b`: std's `b * a`.
+    assert(close_m(mat(rmath::MatrixMultiply(mm(a), mm(b))), b * a))
+    assert(close_m(mat(rmath::MatrixMultiplyValue(mm(a), 2.5)), a * 2.5))
+    assert(close_m(mat(rmath::MatrixTranslate(t.x, t.y, t.z)), Mat4::translation(t)))
+    assert(close_m(mat(rmath::MatrixScale(s.x, s.y, s.z)), Mat4::scaling(s)))
+    assert(close_m(mat(rmath::MatrixRotate(m3(axis), 0.7)), Mat4::rotation(axis, 0.7)))
+    assert(close_m(mat(rmath::MatrixRotateX(0.7)), Mat4::rotation_x(0.7)))
+    assert(close_m(mat(rmath::MatrixRotateY(0.7)), Mat4::rotation_y(0.7)))
+    assert(close_m(mat(rmath::MatrixRotateZ(0.7)), Mat4::rotation_z(0.7)))
+    // raylib draws through OpenGL, whose depth runs from -1 to 1.
+    let p = mat(rmath::MatrixPerspective(1.0 as f64, 1.5 as f64, 0.1 as f64, 100.0 as f64))
+    assert(close_m(p, Mat4::perspective(1.0, 1.5, 0.1, 100.0, .MinusOneToOne)))
+    let o = mat(rmath::MatrixOrtho(-2.0 as f64, 3.0 as f64, -1.0 as f64, 4.0 as f64, 0.1 as f64, 10.0 as f64))
+    assert(close_m(o, Mat4::orthographic(-2.0, 3.0, -1.0, 4.0, 0.1, 10.0, .MinusOneToOne)))
+    let eye = Vec3{ x: 4.0, y: 3.0, z: 10.0 }
+    let up = Vec3{ x: 0.0, y: 1.0, z: 0.0 }
+    assert(close_m(mat(rmath::MatrixLookAt(m3(eye), m3(t), m3(up))), Mat4::look_at(eye, t, up)))
+    let q = Quat::from_axis_angle(axis.normalized(), 0.7)
+    let c = mat(rmath::MatrixCompose(m3(t), mq(q), m3(s)))
+    assert(close_m(c, Mat4::compose(t, q, s)))
+    // raymath's `MatrixDecompose` takes the scale from the rows, `m0, m4, m8` and on, so it
+    // undoes `MatrixCompose` only for a scale even on every axis; std's undoes `compose` for
+    // any, which is why it has the program's calls.
+    let (ut, uq, us) = c.decompose()
+    assert(close3(ut, t) && close(uq.dot(q).abs(), 1.0) && close3(us, s))
+    let even = Vec3{ x: 1.5, y: 1.5, z: 1.5 }
+    let e = Mat4::compose(t, q, even)
+    let (dt, dq, ds) = e.decompose()
+    let mut ct = m3(Vec3::ZERO)
+    let mut cq = mq(Quat::IDENTITY)
+    let mut cs = m3(Vec3::ZERO)
+    rmath::MatrixDecompose(mm(e), &mut ct, &mut cq, &mut cs)
+    assert(close3(v3(ct), dt) && close_q(quat(cq), dq) && close3(v3(cs), ds))
+}
+
+#[test]
+fn quaternions_agree() {
+    let axis = Vec3{ x: 1.0, y: 2.0, z: 2.0 }.normalized()
+    let a = Quat::from_axis_angle(axis, 0.7)
+    let b = Quat::from_axis_angle(Vec3{ x: 0.0, y: 1.0, z: 0.0 }, -1.2)
+    assert(quat(rmath::QuaternionIdentity()) == Quat::IDENTITY)
+    assert(close_q(quat(rmath::QuaternionAdd(mq(a), mq(b))), a + b))
+    assert(close_q(quat(rmath::QuaternionSubtract(mq(a), mq(b))), a - b))
+    assert(close(rmath::QuaternionLength(mq(a * 2.0)), (a * 2.0).length()))
+    assert(close_q(quat(rmath::QuaternionNormalize(mq(a * 2.0))), (a * 2.0).normalized()))
+    assert(close_q(quat(rmath::QuaternionInvert(mq(a))), a.inverse()))
+    assert(close_q(quat(rmath::QuaternionMultiply(mq(a), mq(b))), a * b))
+    assert(close_q(quat(rmath::QuaternionScale(mq(a), 2.5)), a * 2.5))
+    assert(close_q(quat(rmath::QuaternionSlerp(mq(a), mq(b), 0.3)), a.slerp(b, 0.3)))
+    // Both take the short way round when the two are more than half a turn apart.
+    assert(close_q(quat(rmath::QuaternionSlerp(mq(a), mq(-b), 0.3)), a.slerp(-b, 0.3)))
+    let x = Vec3{ x: 1.0, y: 0.0, z: 0.0 }
+    let to = Vec3{ x: 0.0, y: 0.6, z: 0.8 }
+    assert(close_q(quat(rmath::QuaternionFromVector3ToVector3(m3(x), m3(to))), Quat::from_rotation_arc(x, to)))
+    let m = Mat4::rotation(axis, 0.7)
+    assert(close_q(quat(rmath::QuaternionFromMatrix(mm(m))), Quat::from_mat4(m)))
+    assert(close_m(mat(rmath::QuaternionToMatrix(mq(a))), a.to_mat4()))
+    assert(close_q(quat(rmath::QuaternionFromAxisAngle(m3(axis), 0.7)), Quat::from_axis_angle(axis, 0.7)))
+    let mut c_axis = m3(Vec3::ZERO)
+    let mut c_angle: f32 = 0
+    rmath::QuaternionToAxisAngle(mq(a), &mut c_axis, &mut c_angle)
+    let (s_axis, s_angle) = a.to_axis_angle()
+    assert(close3(v3(c_axis), s_axis) && close(c_angle, s_angle))
+}

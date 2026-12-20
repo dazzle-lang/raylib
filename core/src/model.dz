@@ -35,11 +35,11 @@ impl Model {
     }
 
     /// The model's transform, which `draw_model` applies before its own.
-    pub fn transform(&self) -> Matrix {
+    pub fn transform(&self) -> Mat4 {
         return matrix_from_c(m.transform)
     }
 
-    pub fn set_transform(&mut self, transform: Matrix) {
+    pub fn set_transform(&mut self, transform: Mat4) {
         m.transform = matrix_to_c(transform)
     }
 
@@ -195,7 +195,7 @@ impl Model {
 
     /// The matrix the last `update_animation` posed the `bone`th bone's vertices with, from
     /// its bind pose to its current one, raylib's `model.boneMatrices[bone]`.
-    pub fn bone_matrix(&self, bone: usize) -> Matrix {
+    pub fn bone_matrix(&self, bone: usize) -> Mat4 {
         self.bone_at(bone, m.boneMatrices != null)
         unsafe {
             return matrix_from_c(m.boneMatrices[bone])
@@ -879,31 +879,31 @@ pub view struct ModelMesh {
 
     /// As `Mesh::vertices`. Those of a mesh raylib poses are as the file gives them, with no
     /// pose: `anim_vertices` are posed.
-    pub fn vertices(&self) -> List<Vector3> {
+    pub fn vertices(&self) -> List<Vec3> {
         let m = self.at()
         return vertices_of(&m)
     }
 
     /// As `Mesh::texcoords`.
-    pub fn texcoords(&self) -> List<Vector2> {
+    pub fn texcoords(&self) -> List<Vec2> {
         let m = self.at()
         return texcoords_of(&m)
     }
 
     /// As `Mesh::texcoords2`.
-    pub fn texcoords2(&self) -> List<Vector2> {
+    pub fn texcoords2(&self) -> List<Vec2> {
         let m = self.at()
         return texcoords2_of(&m)
     }
 
     /// As `Mesh::normals`.
-    pub fn normals(&self) -> List<Vector3> {
+    pub fn normals(&self) -> List<Vec3> {
         let m = self.at()
         return normals_of(&m)
     }
 
     /// As `Mesh::tangents`.
-    pub fn tangents(&self) -> List<Vector4> {
+    pub fn tangents(&self) -> List<Vec4> {
         let m = self.at()
         return tangents_of(&m)
     }
@@ -934,13 +934,13 @@ pub view struct ModelMesh {
 
     /// As `Mesh::anim_vertices`: the vertices as the model's last `update_animation` posed
     /// them, which is what draws.
-    pub fn anim_vertices(&self) -> List<Vector3> {
+    pub fn anim_vertices(&self) -> List<Vec3> {
         let m = self.at()
         return anim_vertices_of(&m)
     }
 
     /// As `Mesh::anim_normals`.
-    pub fn anim_normals(&self) -> List<Vector3> {
+    pub fn anim_normals(&self) -> List<Vec3> {
         let m = self.at()
         return anim_normals_of(&m)
     }
@@ -971,7 +971,7 @@ pub view struct ModelMesh {
     /// Where `ray` meets the mesh, placed by `transform`: the model's `transform()` and where
     /// it is drawn, for a mesh of a model on screen.
     #[main_thread]
-    pub fn ray_collision(&self, ray: Ray, transform: Matrix) -> RayCollision {
+    pub fn ray_collision(&self, ray: Ray, transform: Mat4) -> RayCollision {
         return ray_collision_from_c(native::GetRayCollisionMesh(ray_to_c(ray), self.at(), matrix_to_c(transform)))
     }
 
@@ -1021,31 +1021,31 @@ pub view struct ModelMeshMut {
     /// As `Mesh::set_vertices`. A mesh raylib poses is drawn with `anim_vertices`, which the
     /// next `update_animation` makes of these and sends to the GPU.
     #[main_thread]
-    pub fn set_vertices(&mut self, vertices: &[]Vector3) {
+    pub fn set_vertices(&mut self, vertices: &[]Vec3) {
         set_vertices_of(self.at(), vertices)
     }
 
     /// As `Mesh::set_texcoords`.
     #[main_thread]
-    pub fn set_texcoords(&mut self, texcoords: &[]Vector2) {
+    pub fn set_texcoords(&mut self, texcoords: &[]Vec2) {
         set_texcoords_of(self.at(), texcoords)
     }
 
     /// As `Mesh::set_texcoords2`.
     #[main_thread]
-    pub fn set_texcoords2(&mut self, texcoords: &[]Vector2) {
+    pub fn set_texcoords2(&mut self, texcoords: &[]Vec2) {
         set_texcoords2_of(self.at(), texcoords)
     }
 
     /// As `Mesh::set_normals`, and posed as `set_vertices` says.
     #[main_thread]
-    pub fn set_normals(&mut self, normals: &[]Vector3) {
+    pub fn set_normals(&mut self, normals: &[]Vec3) {
         set_normals_of(self.at(), normals)
     }
 
     /// As `Mesh::set_tangents`.
     #[main_thread]
-    pub fn set_tangents(&mut self, tangents: &[]Vector4) {
+    pub fn set_tangents(&mut self, tangents: &[]Vec4) {
         set_tangents_of(self.at(), tangents)
     }
 

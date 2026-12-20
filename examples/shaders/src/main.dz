@@ -201,9 +201,9 @@ impl Light {
     }
 
     /// Where it is `time` seconds in: on a circle over the floor.
-    pub fn position(&self, time: f32) -> rl::Vector3 {
+    pub fn position(&self, time: f32) -> Vec3 {
         let angle = phase + time * 0.6
-        return rl::Vector3{ x: angle.cos() * 3.0, y: 1.5, z: angle.sin() * 3.0 }
+        return Vec3{ x: angle.cos() * 3.0, y: 1.5, z: angle.sin() * 3.0 }
     }
 
     /// Send the light to the shader: an `int` for a GLSL `int`, and floats for its vectors,
@@ -263,9 +263,9 @@ fn run(limit: i64) !-> void {
     shader.set_value(ambient_at, ambient[..], .VEC3)
 
     let mut camera = rl::Camera3D{
-        position: rl::Vector3{ x: 0.0, y: 4.0, z: 8.0 },
-        target: rl::Vector3{ x: 0.0, y: 0.5, z: 0.0 },
-        up: rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 },
+        position: Vec3{ x: 0.0, y: 4.0, z: 8.0 },
+        target: Vec3{ x: 0.0, y: 0.5, z: 0.0 },
+        up: Vec3{ x: 0.0, y: 1.0, z: 0.0 },
         fovy: 45.0,
         projection: .PERSPECTIVE,
     }
@@ -311,10 +311,10 @@ fn run(limit: i64) !-> void {
             // raylib draws a model as it is asked to, with the uniforms as they are then.
             let dull = [floor_shininess]
             shader.set_value(shininess_at, dull[..], .FLOAT)
-            m.draw_model(&floor, rl::Vector3::zero(), 1.0, .WHITE)
+            m.draw_model(&floor, Vec3::ZERO, 1.0, .WHITE)
             let shiny = [ball_shininess]
             shader.set_value(shininess_at, shiny[..], .FLOAT)
-            m.draw_model(&ball, rl::Vector3{ x: 0.0, y: 1.0, z: 0.0 }, 1.0, .WHITE)
+            m.draw_model(&ball, Vec3{ x: 0.0, y: 1.0, z: 0.0 }, 1.0, .WHITE)
 
             // The lights themselves, drawn by raylib's own shader: solid when on.
             for i in 0..lights.len() {

@@ -96,7 +96,7 @@ pub trait Draw {
         &self,
         font: &Font,
         text: &str,
-        position: Vector2,
+        position: Vec2,
         font_size: f32,
         spacing: f32,
         tint: Color
@@ -114,8 +114,8 @@ pub trait Draw {
         &self,
         font: &Font,
         text: &str,
-        position: Vector2,
-        origin: Vector2,
+        position: Vec2,
+        origin: Vec2,
         rotation: f32,
         font_size: f32,
         spacing: f32,
@@ -134,7 +134,7 @@ pub trait Draw {
         &self,
         font: &Font,
         codepoint: i32,
-        position: Vector2,
+        position: Vec2,
         font_size: f32,
         tint: Color
     ) {
@@ -150,7 +150,7 @@ pub trait Draw {
         &self,
         font: &Font,
         codepoints: &[]i32,
-        position: Vector2,
+        position: Vec2,
         font_size: f32,
         spacing: f32,
         tint: Color
@@ -163,7 +163,7 @@ pub trait Draw {
     ///
     /// The library's `DrawModel`: `void DrawModel(Model model, Vector3 position, float scale, Color tint)`.
     #[main_thread]
-    fn draw_model(&self, model: &Model, position: Vector3, scale: f32, tint: Color) {
+    fn draw_model(&self, model: &Model, position: Vec3, scale: f32, tint: Color) {
         window()
         native::DrawModel(model.m, vector3_to_c(position), scale, color_to_c(tint))
     }
@@ -175,10 +175,10 @@ pub trait Draw {
     fn draw_model_ex(
         &self,
         model: &Model,
-        position: Vector3,
-        rotation_axis: Vector3,
+        position: Vec3,
+        rotation_axis: Vec3,
         rotation_angle: f32,
-        scale: Vector3,
+        scale: Vec3,
         tint: Color
     ) {
         window()
@@ -189,7 +189,7 @@ pub trait Draw {
     ///
     /// The library's `DrawModelWires`: `void DrawModelWires(Model model, Vector3 position, float scale, Color tint)`.
     #[main_thread]
-    fn draw_model_wires(&self, model: &Model, position: Vector3, scale: f32, tint: Color) {
+    fn draw_model_wires(&self, model: &Model, position: Vec3, scale: f32, tint: Color) {
         window()
         native::DrawModelWires(model.m, vector3_to_c(position), scale, color_to_c(tint))
     }
@@ -201,10 +201,10 @@ pub trait Draw {
     fn draw_model_wires_ex(
         &self,
         model: &Model,
-        position: Vector3,
-        rotation_axis: Vector3,
+        position: Vec3,
+        rotation_axis: Vec3,
         rotation_angle: f32,
-        scale: Vector3,
+        scale: Vec3,
         tint: Color
     ) {
         window()
@@ -216,7 +216,7 @@ pub trait Draw {
     /// The library's `DrawMesh`: `void DrawMesh(Mesh mesh, Material material, Matrix transform)`.
     /// Draws an uploaded mesh: `upload` one made by `from_vertices` first.
     #[main_thread]
-    fn draw_mesh(&self, mesh: &Mesh, material: &Material, transform: Matrix) {
+    fn draw_mesh(&self, mesh: &Mesh, material: &Material, transform: Mat4) {
         draw_of(&mesh.m, material, transform)
     }
 
@@ -225,7 +225,7 @@ pub trait Draw {
     /// The library's `DrawMeshInstanced`: `void DrawMeshInstanced(Mesh mesh, Material material, const Matrix *transforms, int instances)`.
     /// Draw the mesh once for each transform, uploaded as `draw_mesh` needs it.
     #[main_thread]
-    fn draw_mesh_instanced(&self, mesh: &Mesh, material: &Material, transforms: &[]Matrix) {
+    fn draw_mesh_instanced(&self, mesh: &Mesh, material: &Material, transforms: &[]Mat4) {
         draw_instanced_of(&mesh.m, material, transforms)
     }
 
@@ -233,7 +233,7 @@ pub trait Draw {
     /// by `transform` alone, with a `Material` of the program's. `draw_model` draws it with
     /// the model's own.
     #[main_thread]
-    fn draw_model_mesh(&self, mesh: &ModelMesh, material: &Material, transform: Matrix) {
+    fn draw_model_mesh(&self, mesh: &ModelMesh, material: &Material, transform: Mat4) {
         let m = mesh.at()
         draw_of(&m, material, transform)
     }
@@ -244,7 +244,7 @@ pub trait Draw {
         &self,
         mesh: &ModelMesh,
         material: &Material,
-        transforms: &[]Matrix
+        transforms: &[]Mat4
     ) {
         let m = mesh.at()
         draw_instanced_of(&m, material, transforms)
@@ -263,7 +263,7 @@ pub trait Draw {
     ///
     /// The library's `DrawPixelV`: `void DrawPixelV(Vector2 position, Color color)`.
     #[main_thread]
-    fn draw_pixel_v(&self, position: Vector2, color: Color) {
+    fn draw_pixel_v(&self, position: Vec2, color: Color) {
         window()
         native::DrawPixelV(vector2_to_c(position), color_to_c(color))
     }
@@ -288,7 +288,7 @@ pub trait Draw {
     ///
     /// The library's `DrawLineV`: `void DrawLineV(Vector2 startPos, Vector2 endPos, Color color)`.
     #[main_thread]
-    fn draw_line_v(&self, start_pos: Vector2, end_pos: Vector2, color: Color) {
+    fn draw_line_v(&self, start_pos: Vec2, end_pos: Vec2, color: Color) {
         window()
         native::DrawLineV(vector2_to_c(start_pos), vector2_to_c(end_pos), color_to_c(color))
     }
@@ -297,7 +297,7 @@ pub trait Draw {
     ///
     /// The library's `DrawLineEx`: `void DrawLineEx(Vector2 startPos, Vector2 endPos, float thick, Color color)`.
     #[main_thread]
-    fn draw_line_ex(&self, start_pos: Vector2, end_pos: Vector2, thick: f32, color: Color) {
+    fn draw_line_ex(&self, start_pos: Vec2, end_pos: Vec2, thick: f32, color: Color) {
         window()
         native::DrawLineEx(vector2_to_c(start_pos), vector2_to_c(end_pos), thick, color_to_c(color))
     }
@@ -306,7 +306,7 @@ pub trait Draw {
     ///
     /// The library's `DrawLineBezier`: `void DrawLineBezier(Vector2 startPos, Vector2 endPos, float thick, Color color)`.
     #[main_thread]
-    fn draw_line_bezier(&self, start_pos: Vector2, end_pos: Vector2, thick: f32, color: Color) {
+    fn draw_line_bezier(&self, start_pos: Vec2, end_pos: Vec2, thick: f32, color: Color) {
         window()
         native::DrawLineBezier(vector2_to_c(start_pos), vector2_to_c(end_pos), thick, color_to_c(color))
     }
@@ -317,8 +317,8 @@ pub trait Draw {
     #[main_thread]
     fn draw_line_dashed(
         &self,
-        start_pos: Vector2,
-        end_pos: Vector2,
+        start_pos: Vec2,
+        end_pos: Vec2,
         dash_size: i32,
         space_size: i32,
         color: Color
@@ -340,7 +340,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCircleV`: `void DrawCircleV(Vector2 center, float radius, Color color)`.
     #[main_thread]
-    fn draw_circle_v(&self, center: Vector2, radius: f32, color: Color) {
+    fn draw_circle_v(&self, center: Vec2, radius: f32, color: Color) {
         window()
         native::DrawCircleV(vector2_to_c(center), radius, color_to_c(color))
     }
@@ -349,7 +349,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCircleGradient`: `void DrawCircleGradient(Vector2 center, float radius, Color inner, Color outer)`.
     #[main_thread]
-    fn draw_circle_gradient(&self, center: Vector2, radius: f32, inner: Color, outer: Color) {
+    fn draw_circle_gradient(&self, center: Vec2, radius: f32, inner: Color, outer: Color) {
         window()
         native::DrawCircleGradient(vector2_to_c(center), radius, color_to_c(inner), color_to_c(outer))
     }
@@ -360,7 +360,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_circle_sector(
         &self,
-        center: Vector2,
+        center: Vec2,
         radius: f32,
         start_angle: f32,
         end_angle: f32,
@@ -377,7 +377,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_circle_sector_lines(
         &self,
-        center: Vector2,
+        center: Vec2,
         radius: f32,
         start_angle: f32,
         end_angle: f32,
@@ -401,7 +401,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCircleLinesV`: `void DrawCircleLinesV(Vector2 center, float radius, Color color)`.
     #[main_thread]
-    fn draw_circle_lines_v(&self, center: Vector2, radius: f32, color: Color) {
+    fn draw_circle_lines_v(&self, center: Vec2, radius: f32, color: Color) {
         window()
         native::DrawCircleLinesV(vector2_to_c(center), radius, color_to_c(color))
     }
@@ -426,7 +426,7 @@ pub trait Draw {
     ///
     /// The library's `DrawEllipseV`: `void DrawEllipseV(Vector2 center, float radiusH, float radiusV, Color color)`.
     #[main_thread]
-    fn draw_ellipse_v(&self, center: Vector2, radius_h: f32, radius_v: f32, color: Color) {
+    fn draw_ellipse_v(&self, center: Vec2, radius_h: f32, radius_v: f32, color: Color) {
         window()
         native::DrawEllipseV(vector2_to_c(center), radius_h, radius_v, color_to_c(color))
     }
@@ -451,7 +451,7 @@ pub trait Draw {
     ///
     /// The library's `DrawEllipseLinesV`: `void DrawEllipseLinesV(Vector2 center, float radiusH, float radiusV, Color color)`.
     #[main_thread]
-    fn draw_ellipse_lines_v(&self, center: Vector2, radius_h: f32, radius_v: f32, color: Color) {
+    fn draw_ellipse_lines_v(&self, center: Vec2, radius_h: f32, radius_v: f32, color: Color) {
         window()
         native::DrawEllipseLinesV(vector2_to_c(center), radius_h, radius_v, color_to_c(color))
     }
@@ -462,7 +462,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_ring(
         &self,
-        center: Vector2,
+        center: Vec2,
         inner_radius: f32,
         outer_radius: f32,
         start_angle: f32,
@@ -480,7 +480,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_ring_lines(
         &self,
-        center: Vector2,
+        center: Vec2,
         inner_radius: f32,
         outer_radius: f32,
         start_angle: f32,
@@ -505,7 +505,7 @@ pub trait Draw {
     ///
     /// The library's `DrawRectangleV`: `void DrawRectangleV(Vector2 position, Vector2 size, Color color)`.
     #[main_thread]
-    fn draw_rectangle_v(&self, position: Vector2, size: Vector2, color: Color) {
+    fn draw_rectangle_v(&self, position: Vec2, size: Vec2, color: Color) {
         window()
         native::DrawRectangleV(vector2_to_c(position), vector2_to_c(size), color_to_c(color))
     }
@@ -523,7 +523,7 @@ pub trait Draw {
     ///
     /// The library's `DrawRectanglePro`: `void DrawRectanglePro(Rectangle rec, Vector2 origin, float rotation, Color color)`.
     #[main_thread]
-    fn draw_rectangle_pro(&self, rec: Rectangle, origin: Vector2, rotation: f32, color: Color) {
+    fn draw_rectangle_pro(&self, rec: Rectangle, origin: Vec2, rotation: f32, color: Color) {
         window()
         native::DrawRectanglePro(rectangle_to_c(rec), vector2_to_c(origin), rotation, color_to_c(color))
     }
@@ -640,7 +640,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTriangle`: `void DrawTriangle(Vector2 v1, Vector2 v2, Vector2 v3, Color color)`.
     #[main_thread]
-    fn draw_triangle(&self, v1: Vector2, v2: Vector2, v3: Vector2, color: Color) {
+    fn draw_triangle(&self, v1: Vec2, v2: Vec2, v3: Vec2, color: Color) {
         window()
         native::DrawTriangle(vector2_to_c(v1), vector2_to_c(v2), vector2_to_c(v3), color_to_c(color))
     }
@@ -649,7 +649,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTriangleLines`: `void DrawTriangleLines(Vector2 v1, Vector2 v2, Vector2 v3, Color color)`.
     #[main_thread]
-    fn draw_triangle_lines(&self, v1: Vector2, v2: Vector2, v3: Vector2, color: Color) {
+    fn draw_triangle_lines(&self, v1: Vec2, v2: Vec2, v3: Vec2, color: Color) {
         window()
         native::DrawTriangleLines(vector2_to_c(v1), vector2_to_c(v2), vector2_to_c(v3), color_to_c(color))
     }
@@ -658,7 +658,7 @@ pub trait Draw {
     ///
     /// The library's `DrawPoly`: `void DrawPoly(Vector2 center, int sides, float radius, float rotation, Color color)`.
     #[main_thread]
-    fn draw_poly(&self, center: Vector2, sides: i32, radius: f32, rotation: f32, color: Color) {
+    fn draw_poly(&self, center: Vec2, sides: i32, radius: f32, rotation: f32, color: Color) {
         window()
         native::DrawPoly(vector2_to_c(center), sides, radius, rotation, color_to_c(color))
     }
@@ -667,14 +667,7 @@ pub trait Draw {
     ///
     /// The library's `DrawPolyLines`: `void DrawPolyLines(Vector2 center, int sides, float radius, float rotation, Color color)`.
     #[main_thread]
-    fn draw_poly_lines(
-        &self,
-        center: Vector2,
-        sides: i32,
-        radius: f32,
-        rotation: f32,
-        color: Color
-    ) {
+    fn draw_poly_lines(&self, center: Vec2, sides: i32, radius: f32, rotation: f32, color: Color) {
         window()
         native::DrawPolyLines(vector2_to_c(center), sides, radius, rotation, color_to_c(color))
     }
@@ -685,7 +678,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_poly_lines_ex(
         &self,
-        center: Vector2,
+        center: Vec2,
         sides: i32,
         radius: f32,
         rotation: f32,
@@ -700,7 +693,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSplineSegmentLinear`: `void DrawSplineSegmentLinear(Vector2 p1, Vector2 p2, float thick, Color color)`.
     #[main_thread]
-    fn draw_spline_segment_linear(&self, p1: Vector2, p2: Vector2, thick: f32, color: Color) {
+    fn draw_spline_segment_linear(&self, p1: Vec2, p2: Vec2, thick: f32, color: Color) {
         window()
         native::DrawSplineSegmentLinear(vector2_to_c(p1), vector2_to_c(p2), thick, color_to_c(color))
     }
@@ -711,10 +704,10 @@ pub trait Draw {
     #[main_thread]
     fn draw_spline_segment_basis(
         &self,
-        p1: Vector2,
-        p2: Vector2,
-        p3: Vector2,
-        p4: Vector2,
+        p1: Vec2,
+        p2: Vec2,
+        p3: Vec2,
+        p4: Vec2,
         thick: f32,
         color: Color
     ) {
@@ -728,10 +721,10 @@ pub trait Draw {
     #[main_thread]
     fn draw_spline_segment_catmull_rom(
         &self,
-        p1: Vector2,
-        p2: Vector2,
-        p3: Vector2,
-        p4: Vector2,
+        p1: Vec2,
+        p2: Vec2,
+        p3: Vec2,
+        p4: Vec2,
         thick: f32,
         color: Color
     ) {
@@ -745,9 +738,9 @@ pub trait Draw {
     #[main_thread]
     fn draw_spline_segment_bezier_quadratic(
         &self,
-        p1: Vector2,
-        c2: Vector2,
-        p3: Vector2,
+        p1: Vec2,
+        c2: Vec2,
+        p3: Vec2,
         thick: f32,
         color: Color
     ) {
@@ -761,10 +754,10 @@ pub trait Draw {
     #[main_thread]
     fn draw_spline_segment_bezier_cubic(
         &self,
-        p1: Vector2,
-        c2: Vector2,
-        c3: Vector2,
-        p4: Vector2,
+        p1: Vec2,
+        c2: Vec2,
+        c3: Vec2,
+        p4: Vec2,
         thick: f32,
         color: Color
     ) {
@@ -785,7 +778,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTextureV`: `void DrawTextureV(Texture texture, Vector2 position, Color tint)`.
     #[main_thread]
-    fn draw_texture_v(&self, texture: &Texture, position: Vector2, tint: Color) {
+    fn draw_texture_v(&self, texture: &Texture, position: Vec2, tint: Color) {
         window()
         native::DrawTextureV(texture.m, vector2_to_c(position), color_to_c(tint))
     }
@@ -797,7 +790,7 @@ pub trait Draw {
     fn draw_texture_ex(
         &self,
         texture: &Texture,
-        position: Vector2,
+        position: Vec2,
         rotation: f32,
         scale: f32,
         tint: Color
@@ -810,13 +803,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTextureRec`: `void DrawTextureRec(Texture texture, Rectangle source, Vector2 position, Color tint)`.
     #[main_thread]
-    fn draw_texture_rec(
-        &self,
-        texture: &Texture,
-        source: Rectangle,
-        position: Vector2,
-        tint: Color
-    ) {
+    fn draw_texture_rec(&self, texture: &Texture, source: Rectangle, position: Vec2, tint: Color) {
         window()
         native::DrawTextureRec(texture.m, rectangle_to_c(source), vector2_to_c(position), color_to_c(tint))
     }
@@ -830,7 +817,7 @@ pub trait Draw {
         texture: &Texture,
         source: Rectangle,
         dest: Rectangle,
-        origin: Vector2,
+        origin: Vec2,
         rotation: f32,
         tint: Color
     ) {
@@ -847,7 +834,7 @@ pub trait Draw {
         texture: &Texture,
         n_patch_info: NPatchInfo,
         dest: Rectangle,
-        origin: Vector2,
+        origin: Vec2,
         rotation: f32,
         tint: Color
     ) {
@@ -878,7 +865,7 @@ pub trait Draw {
     ///
     /// The library's `DrawLine3D`: `void DrawLine3D(Vector3 startPos, Vector3 endPos, Color color)`.
     #[main_thread]
-    fn draw_line_3d(&self, start_pos: Vector3, end_pos: Vector3, color: Color) {
+    fn draw_line_3d(&self, start_pos: Vec3, end_pos: Vec3, color: Color) {
         window()
         native::DrawLine3D(vector3_to_c(start_pos), vector3_to_c(end_pos), color_to_c(color))
     }
@@ -887,7 +874,7 @@ pub trait Draw {
     ///
     /// The library's `DrawPoint3D`: `void DrawPoint3D(Vector3 position, Color color)`.
     #[main_thread]
-    fn draw_point_3d(&self, position: Vector3, color: Color) {
+    fn draw_point_3d(&self, position: Vec3, color: Color) {
         window()
         native::DrawPoint3D(vector3_to_c(position), color_to_c(color))
     }
@@ -898,9 +885,9 @@ pub trait Draw {
     #[main_thread]
     fn draw_circle_3d(
         &self,
-        center: Vector3,
+        center: Vec3,
         radius: f32,
-        rotation_axis: Vector3,
+        rotation_axis: Vec3,
         rotation_angle: f32,
         color: Color
     ) {
@@ -912,7 +899,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTriangle3D`: `void DrawTriangle3D(Vector3 v1, Vector3 v2, Vector3 v3, Color color)`.
     #[main_thread]
-    fn draw_triangle_3d(&self, v1: Vector3, v2: Vector3, v3: Vector3, color: Color) {
+    fn draw_triangle_3d(&self, v1: Vec3, v2: Vec3, v3: Vec3, color: Color) {
         window()
         native::DrawTriangle3D(vector3_to_c(v1), vector3_to_c(v2), vector3_to_c(v3), color_to_c(color))
     }
@@ -921,7 +908,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCube`: `void DrawCube(Vector3 position, float width, float height, float length, Color color)`.
     #[main_thread]
-    fn draw_cube(&self, position: Vector3, width: f32, height: f32, length: f32, color: Color) {
+    fn draw_cube(&self, position: Vec3, width: f32, height: f32, length: f32, color: Color) {
         window()
         native::DrawCube(vector3_to_c(position), width, height, length, color_to_c(color))
     }
@@ -930,7 +917,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCubeV`: `void DrawCubeV(Vector3 position, Vector3 size, Color color)`.
     #[main_thread]
-    fn draw_cube_v(&self, position: Vector3, size: Vector3, color: Color) {
+    fn draw_cube_v(&self, position: Vec3, size: Vec3, color: Color) {
         window()
         native::DrawCubeV(vector3_to_c(position), vector3_to_c(size), color_to_c(color))
     }
@@ -939,14 +926,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCubeWires`: `void DrawCubeWires(Vector3 position, float width, float height, float length, Color color)`.
     #[main_thread]
-    fn draw_cube_wires(
-        &self,
-        position: Vector3,
-        width: f32,
-        height: f32,
-        length: f32,
-        color: Color
-    ) {
+    fn draw_cube_wires(&self, position: Vec3, width: f32, height: f32, length: f32, color: Color) {
         window()
         native::DrawCubeWires(vector3_to_c(position), width, height, length, color_to_c(color))
     }
@@ -955,7 +935,7 @@ pub trait Draw {
     ///
     /// The library's `DrawCubeWiresV`: `void DrawCubeWiresV(Vector3 position, Vector3 size, Color color)`.
     #[main_thread]
-    fn draw_cube_wires_v(&self, position: Vector3, size: Vector3, color: Color) {
+    fn draw_cube_wires_v(&self, position: Vec3, size: Vec3, color: Color) {
         window()
         native::DrawCubeWiresV(vector3_to_c(position), vector3_to_c(size), color_to_c(color))
     }
@@ -964,7 +944,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSphere`: `void DrawSphere(Vector3 centerPos, float radius, Color color)`.
     #[main_thread]
-    fn draw_sphere(&self, center_pos: Vector3, radius: f32, color: Color) {
+    fn draw_sphere(&self, center_pos: Vec3, radius: f32, color: Color) {
         window()
         native::DrawSphere(vector3_to_c(center_pos), radius, color_to_c(color))
     }
@@ -973,14 +953,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSphereEx`: `void DrawSphereEx(Vector3 centerPos, float radius, int rings, int slices, Color color)`.
     #[main_thread]
-    fn draw_sphere_ex(
-        &self,
-        center_pos: Vector3,
-        radius: f32,
-        rings: i32,
-        slices: i32,
-        color: Color
-    ) {
+    fn draw_sphere_ex(&self, center_pos: Vec3, radius: f32, rings: i32, slices: i32, color: Color) {
         window()
         // raylib counts to `rings + 2` in `int`.
         if rings > 2147483645 {
@@ -995,7 +968,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_sphere_wires(
         &self,
-        center_pos: Vector3,
+        center_pos: Vec3,
         radius: f32,
         rings: i32,
         slices: i32,
@@ -1015,7 +988,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_cylinder(
         &self,
-        position: Vector3,
+        position: Vec3,
         radius_top: f32,
         radius_bottom: f32,
         height: f32,
@@ -1032,8 +1005,8 @@ pub trait Draw {
     #[main_thread]
     fn draw_cylinder_ex(
         &self,
-        start_pos: Vector3,
-        end_pos: Vector3,
+        start_pos: Vec3,
+        end_pos: Vec3,
         start_radius: f32,
         end_radius: f32,
         sides: i32,
@@ -1049,7 +1022,7 @@ pub trait Draw {
     #[main_thread]
     fn draw_cylinder_wires(
         &self,
-        position: Vector3,
+        position: Vec3,
         radius_top: f32,
         radius_bottom: f32,
         height: f32,
@@ -1066,8 +1039,8 @@ pub trait Draw {
     #[main_thread]
     fn draw_cylinder_wires_ex(
         &self,
-        start_pos: Vector3,
-        end_pos: Vector3,
+        start_pos: Vec3,
+        end_pos: Vec3,
         start_radius: f32,
         end_radius: f32,
         sides: i32,
@@ -1083,8 +1056,8 @@ pub trait Draw {
     #[main_thread]
     fn draw_capsule(
         &self,
-        start_pos: Vector3,
-        end_pos: Vector3,
+        start_pos: Vec3,
+        end_pos: Vec3,
         radius: f32,
         slices: i32,
         rings: i32,
@@ -1100,8 +1073,8 @@ pub trait Draw {
     #[main_thread]
     fn draw_capsule_wires(
         &self,
-        start_pos: Vector3,
-        end_pos: Vector3,
+        start_pos: Vec3,
+        end_pos: Vec3,
         radius: f32,
         slices: i32,
         rings: i32,
@@ -1115,7 +1088,7 @@ pub trait Draw {
     ///
     /// The library's `DrawPlane`: `void DrawPlane(Vector3 centerPos, Vector2 size, Color color)`.
     #[main_thread]
-    fn draw_plane(&self, center_pos: Vector3, size: Vector2, color: Color) {
+    fn draw_plane(&self, center_pos: Vec3, size: Vec2, color: Color) {
         window()
         native::DrawPlane(vector3_to_c(center_pos), vector2_to_c(size), color_to_c(color))
     }
@@ -1155,7 +1128,7 @@ pub trait Draw {
         &self,
         camera: Camera3D,
         texture: &Texture,
-        position: Vector3,
+        position: Vec3,
         scale: f32,
         tint: Color
     ) {
@@ -1172,8 +1145,8 @@ pub trait Draw {
         camera: Camera3D,
         texture: &Texture,
         source: Rectangle,
-        position: Vector3,
-        size: Vector2,
+        position: Vec3,
+        size: Vec2,
         tint: Color
     ) {
         window()
@@ -1189,10 +1162,10 @@ pub trait Draw {
         camera: Camera3D,
         texture: &Texture,
         source: Rectangle,
-        position: Vector3,
-        up: Vector3,
-        size: Vector2,
-        origin: Vector2,
+        position: Vec3,
+        up: Vec3,
+        size: Vec2,
+        origin: Vec2,
         rotation: f32,
         tint: Color
     ) {
@@ -1204,7 +1177,7 @@ pub trait Draw {
     ///
     /// The library's `DrawLineStrip`: `void DrawLineStrip(const Vector2 *points, int pointCount, Color color)`.
     #[main_thread]
-    fn draw_line_strip(&self, points: &[]Vector2, color: Color) {
+    fn draw_line_strip(&self, points: &[]Vec2, color: Color) {
         window()
         native::DrawLineStrip(points2(points), count(points.len), color_to_c(color))
     }
@@ -1213,7 +1186,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTriangleFan`: `void DrawTriangleFan(const Vector2 *points, int pointCount, Color color)`.
     #[main_thread]
-    fn draw_triangle_fan(&self, points: &[]Vector2, color: Color) {
+    fn draw_triangle_fan(&self, points: &[]Vec2, color: Color) {
         window()
         native::DrawTriangleFan(points2(points), count(points.len), color_to_c(color))
     }
@@ -1222,7 +1195,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTriangleStrip`: `void DrawTriangleStrip(const Vector2 *points, int pointCount, Color color)`.
     #[main_thread]
-    fn draw_triangle_strip(&self, points: &[]Vector2, color: Color) {
+    fn draw_triangle_strip(&self, points: &[]Vec2, color: Color) {
         window()
         native::DrawTriangleStrip(points2(points), count(points.len), color_to_c(color))
     }
@@ -1231,7 +1204,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSplineLinear`: `void DrawSplineLinear(const Vector2 *points, int pointCount, float thick, Color color)`.
     #[main_thread]
-    fn draw_spline_linear(&self, points: &[]Vector2, thick: f32, color: Color) {
+    fn draw_spline_linear(&self, points: &[]Vec2, thick: f32, color: Color) {
         window()
         native::DrawSplineLinear(points2(points), count(points.len), thick, color_to_c(color))
     }
@@ -1240,7 +1213,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSplineBasis`: `void DrawSplineBasis(const Vector2 *points, int pointCount, float thick, Color color)`.
     #[main_thread]
-    fn draw_spline_basis(&self, points: &[]Vector2, thick: f32, color: Color) {
+    fn draw_spline_basis(&self, points: &[]Vec2, thick: f32, color: Color) {
         window()
         native::DrawSplineBasis(points2(points), count(points.len), thick, color_to_c(color))
     }
@@ -1249,7 +1222,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSplineCatmullRom`: `void DrawSplineCatmullRom(const Vector2 *points, int pointCount, float thick, Color color)`.
     #[main_thread]
-    fn draw_spline_catmull_rom(&self, points: &[]Vector2, thick: f32, color: Color) {
+    fn draw_spline_catmull_rom(&self, points: &[]Vec2, thick: f32, color: Color) {
         window()
         native::DrawSplineCatmullRom(points2(points), count(points.len), thick, color_to_c(color))
     }
@@ -1258,7 +1231,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSplineBezierQuadratic`: `void DrawSplineBezierQuadratic(const Vector2 *points, int pointCount, float thick, Color color)`.
     #[main_thread]
-    fn draw_spline_bezier_quadratic(&self, points: &[]Vector2, thick: f32, color: Color) {
+    fn draw_spline_bezier_quadratic(&self, points: &[]Vec2, thick: f32, color: Color) {
         window()
         native::DrawSplineBezierQuadratic(points2(points), count(points.len), thick, color_to_c(color))
     }
@@ -1267,7 +1240,7 @@ pub trait Draw {
     ///
     /// The library's `DrawSplineBezierCubic`: `void DrawSplineBezierCubic(const Vector2 *points, int pointCount, float thick, Color color)`.
     #[main_thread]
-    fn draw_spline_bezier_cubic(&self, points: &[]Vector2, thick: f32, color: Color) {
+    fn draw_spline_bezier_cubic(&self, points: &[]Vec2, thick: f32, color: Color) {
         window()
         native::DrawSplineBezierCubic(points2(points), count(points.len), thick, color_to_c(color))
     }
@@ -1276,7 +1249,7 @@ pub trait Draw {
     ///
     /// The library's `DrawTriangleStrip3D`: `void DrawTriangleStrip3D(const Vector3 *points, int pointCount, Color color)`.
     #[main_thread]
-    fn draw_triangle_strip_3d(&self, points: &[]Vector3, color: Color) {
+    fn draw_triangle_strip_3d(&self, points: &[]Vec3, color: Color) {
         window()
         let all = unsafe {
             points.ptr as ^native::Vector3

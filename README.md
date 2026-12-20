@@ -9,12 +9,13 @@ declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.4.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
 std = { open = true }
 ```
 
-0.4.0 needs `dz` built from Dazzle's `master` at commit `649c64de` (2026-12-16) or later. A
-`dz` from before `4d85d108` (2026-12-15, 21:55 UTC) cannot compile the module at all, and
+0.5.0 needs `dz` built from Dazzle's `master` at commit `bd827232` (2026-12-20) or later,
+whose `std` has the math raylib's vectors, matrix and quaternion now are. 0.4.0 needs
+`master` at `649c64de` (2026-12-16) or later. A `dz` from before `4d85d108` (2026-12-15, 21:55 UTC) cannot compile the module at all, and
 `dz --version` says `0.4.1` for both: `git log -1` in your Dazzle checkout tells them apart.
 
 ```dz
@@ -203,18 +204,31 @@ value of its own type, never a number to make up:
   in it stops there. What raylib keeps, the window's title, the window keeps a copy of, so any
   text is a title. A callback raylib calls with text, a file loader's or the log's, is given a
   `&str`.
-- **raymath is the vectors', matrices' and quaternions' methods and operators**, in
-  [`core/src/math.dz`](core/src/math.dz): `v.normalized()`, `a.cross(b)`, `Matrix::look_at(…)`,
-  `m.inverse()`, `Quaternion::from_axis_angle(axis, angle)`, `q.slerp(r, t)`. Matrices
-  compose as `std`'s `Mat4` does, `a * b` applying `b` first; raymath's `MatrixMultiply(a,
-  b)` is `b * a`. `to_mat4()`, `to_quat()`, `to_vec2()` and their `from_` give `std`'s types.
+- **The vectors, matrix and quaternion are `std`'s**: `Vec2`, `Vec3`, `Vec4`, `Mat4` and
+  `Quat`, where raylib's header has `Vector2`, `Vector3`, `Vector4`, `Matrix` and
+  `Quaternion`, so a program does its math with `std`'s methods and operators and hands the
+  result to raylib as it is: `v.normalized()`, `a.cross(b)`, `v.move_towards(target, step)`,
+  `Mat4::look_at(…)`, `q.slerp(r, t)`, `2.0 * v`. Matrices compose as `Mat4` does, `a * b`
+  applying `b` first; raymath's `MatrixMultiply(a, b)` is `b * a`. raylib draws through
+  OpenGL, so its projections are `Mat4::perspective(…, .MinusOneToOne)` and
+  `orthographic(…, .MinusOneToOne)`. The vectors go to raylib as they are; a `Mat4` holds a
+  column at a time and raylib's `Matrix` a row, so a matrix is copied over at the call, a
+  few nanoseconds.
+- **raymath is what `std`'s math does not do**, in [`core/src/math.dz`](core/src/math.dz): a
+  trait for each type, `Vector2Math` to `QuaternionMath`, which needs no import, so
+  `v.line_angle(end)`, `v.barycenter(a, b, c)`, `Mat4::frustum(…)`,
+  `Mat4::rotation_xyz(angles)`, `q.nlerp(r, t)` and `Quat::from_euler_xyz(…)` are called as
+  `std`'s own methods are, and `rl::float_equals(a, b)`. Each function `std` computes the
+  same is left to `std`, and [`core/src/std_agrees_test.dz`](core/src/std_agrees_test.dz)
+  holds the two alike, row by row; raymath's `MatrixDecompose` undoes a scale only when it
+  is even on every axis, and `std`'s `decompose` any.
 - **rcamera is `Camera3D`'s methods**, in [`core/src/camera.dz`](core/src/camera.dz):
   `camera.yaw(angle, around_target)`, `pitch`, `roll`, `move_forward(distance,
   in_world_plane)`, `forward()`, `right()`, `up_direction()`, `view_matrix()`.
 - **rlgl is `rl::gl`**, in [`gl/src/gl.dz`](gl/src/gl.dz), each name without the prefix
   rlgl's C carries: `rlPushMatrix` is `rl::gl::push_matrix()`, `rlBegin(RL_TRIANGLES)`
   `rl::gl::begin(.TRIANGLES)`, `rlRenderBatch` `rl::gl::RenderBatch`. The types it shares
-  with the rest of the binding are the same types: `rl::gl::Matrix` is `rl::Matrix`. Data goes
+  with the rest of the binding are the same types, and its matrices `std`'s `Mat4`. Data goes
   in as a slice whose length is checked; a program pushes the matrix stack 28 deep at most,
   3D modes counted, since rlgl writes past its 32 unchecked. Its uniform functions take a
   `UniformLocation`. Not bound: `rlglInit`, `rlglClose` and `rlLoadExtensions`, which are the
@@ -261,9 +275,30 @@ them from files you made, not from a stranger's.
 
 | This module | raylib | Dazzle |
 |---|---|---|
+| 0.5.0 | 6.0 | `master` at `bd827232` (2026-12-20) or later; changes what a program writes, below |
 | 0.4.0 | 6.0 | `master` at `649c64de` (2026-12-16) or later; changes what a program writes, below |
 | 0.3.3 | 6.0 | `master` at `4d85d108` (2026-12-15) or later |
 | 0.2.0 | 6.0 | 0.4.1 |
+
+0.5.0 changes what a program written for 0.4.0 writes, so that raylib's vectors are the
+vectors of every other binding:
+
+- **`rl::Vector2`, `rl::Vector3`, `rl::Vector4`, `rl::Matrix` and `rl::Quaternion` are
+  `Vec2`, `Vec3`, `Vec4`, `Mat4` and `Quat`.** `to_vec2()`, `from_vec2()` and the rest go;
+  `Vector2::zero()` is `Vec2::ZERO`, `Quaternion::identity()` `Quat::IDENTITY`.
+- **What `std` has is `std`'s, by its name**: `v.angle(w)` is `v.angle_to(w)`, `reflected`
+  `reflect`, `inverted` `recip`, `clamped` `clamp`, `refracted` `refract`, `projected`
+  `project_onto`, `rejected` `reject_from`, `rotated_around` `rotated`, `Vector2`'s
+  `cross` `perp_dot`; `m * v` is `m.transform_point(v)` and `q * v` stays; `m.inverse()`
+  is a `Mat4?`; `Quaternion::between` is `Quat::from_rotation_arc`, `from_matrix`
+  `from_mat4`, `to_matrix` `to_mat4`; `approx_eq` takes its tolerance, and raymath's own is
+  `float_equals`. `rl::normalize`, `rl::remap` and `rl::wrap` are `f32`'s `inverse_lerp`,
+  `remap` and `wrap`.
+- **Three are renamed, being raymath's own and not `std`'s**: `clamped_length(min, max)` is
+  `clamp_length_between`, `Quaternion::from_euler` and `to_euler` are `from_euler_xyz` and
+  `to_euler_xyz` (raymath turns around x, then y, then z; `std`'s `from_euler` around z,
+  then x, then y), and `lerp` on a quaternion is `lerp_components`. A scalar added to a
+  vector, `v + 1.0`, is `v.add_value(1.0)`.
 
 0.4.0 changes what a program written for 0.3.3 writes, so that the program owns what raylib
 hands out, a failure is one, and there is one way to do each thing:

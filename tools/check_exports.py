@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # `pub` in `core` for `gl` alone: shared state, checks and conversions.
 INTERNAL = {
     "GL_ACTIVE_BATCH", "GL_PUSHED", "SHADER_IN_USE", "attrib_of", "bytes_of", "copied", "count",
-    "gl_popping", "gl_pushing", "gpu_alive", "gpu_generation", "matrix_from_c", "matrix_to_c",
+    "gl_popping", "gl_pushing", "gpu_alive", "gpu_generation", "matrices_to_c", "matrix_from_c", "matrix_to_c",
     "pixels", "texture_sized", "uniform_count", "uniform_of", "window",
 }
 

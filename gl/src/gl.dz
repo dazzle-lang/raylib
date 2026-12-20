@@ -495,28 +495,28 @@ pub fn scalef(x: f32, y: f32, z: f32) {
 /// Multiply the current matrix by another matrix
 ///
 /// The library's `rlMultMatrixf`: `void rlMultMatrixf(const float *matf)`.
-/// rlgl's 16 floats are the matrix's `m0` to `m15`.
+/// rlgl's 16 floats are the matrix's `m0` to `m15`: a column at a time, as `Mat4` holds them.
 #[main_thread]
-pub fn mult_matrixf(mat: Matrix) {
+pub fn mult_matrixf(mat: Mat4) {
     window()
     let m = mat
     let floats: [16]f32 = [
-        m.m0,
-        m.m1,
-        m.m2,
-        m.m3,
-        m.m4,
-        m.m5,
-        m.m6,
-        m.m7,
-        m.m8,
-        m.m9,
-        m.m10,
-        m.m11,
-        m.m12,
-        m.m13,
-        m.m14,
-        m.m15,
+        m.cols[0].x,
+        m.cols[0].y,
+        m.cols[0].z,
+        m.cols[0].w,
+        m.cols[1].x,
+        m.cols[1].y,
+        m.cols[1].z,
+        m.cols[1].w,
+        m.cols[2].x,
+        m.cols[2].y,
+        m.cols[2].z,
+        m.cols[2].w,
+        m.cols[3].x,
+        m.cols[3].y,
+        m.cols[3].z,
+        m.cols[3].w,
     ]
     native::rlMultMatrixf(floats[..].ptr)
 }
@@ -2098,7 +2098,7 @@ pub fn set_uniform_u32(
 ///
 /// The library's `rlSetUniformMatrix`: `void rlSetUniformMatrix(int locIndex, Matrix mat)`.
 #[main_thread]
-pub fn set_uniform_matrix(location: UniformLocation, mat: Matrix) {
+pub fn set_uniform_matrix(location: UniformLocation, mat: Mat4) {
     window()
     native::rlSetUniformMatrix(location.value(), matrix_to_c(mat))
 }
@@ -2108,13 +2108,10 @@ pub fn set_uniform_matrix(location: UniformLocation, mat: Matrix) {
 /// The library's `rlSetUniformMatrices`: `void rlSetUniformMatrices(int locIndex, const Matrix *mat, int count)`.
 /// An array uniform of as many matrices as `mats` holds.
 #[main_thread]
-pub fn set_uniform_matrices(location: UniformLocation, mats: &[]Matrix) {
+pub fn set_uniform_matrices(location: UniformLocation, mats: &[]Mat4) {
     window()
-    // A `Matrix` is laid out as raylib's (spec §7.3).
-    let all = unsafe {
-        mats.ptr as ^native::Matrix
-    }
-    native::rlSetUniformMatrices(location.value(), all, count(mats.len))
+    let all = matrices_to_c(mats)
+    native::rlSetUniformMatrices(location.value(), all.as_slice().ptr, count(mats.len))
 }
 
 /// Set shader value sampler
@@ -2257,7 +2254,7 @@ pub fn bind_image_texture(id: u32, index: u32, format: PixelFormat, readonly: bo
 ///
 /// The library's `rlGetMatrixModelview`: `Matrix rlGetMatrixModelview(void)`.
 #[main_thread]
-pub fn get_matrix_modelview() -> Matrix {
+pub fn get_matrix_modelview() -> Mat4 {
     return matrix_from_c(native::rlGetMatrixModelview())
 }
 
@@ -2265,7 +2262,7 @@ pub fn get_matrix_modelview() -> Matrix {
 ///
 /// The library's `rlGetMatrixProjection`: `Matrix rlGetMatrixProjection(void)`.
 #[main_thread]
-pub fn get_matrix_projection() -> Matrix {
+pub fn get_matrix_projection() -> Mat4 {
     return matrix_from_c(native::rlGetMatrixProjection())
 }
 
@@ -2273,7 +2270,7 @@ pub fn get_matrix_projection() -> Matrix {
 ///
 /// The library's `rlGetMatrixTransform`: `Matrix rlGetMatrixTransform(void)`.
 #[main_thread]
-pub fn get_matrix_transform() -> Matrix {
+pub fn get_matrix_transform() -> Mat4 {
     return matrix_from_c(native::rlGetMatrixTransform())
 }
 
@@ -2282,7 +2279,7 @@ pub fn get_matrix_transform() -> Matrix {
 /// The library's `rlGetMatrixProjectionStereo`: `Matrix rlGetMatrixProjectionStereo(int eye)`.
 /// `eye` is 0, the right, or 1, the left.
 #[main_thread]
-pub fn get_matrix_projection_stereo(eye: i32) -> Matrix {
+pub fn get_matrix_projection_stereo(eye: i32) -> Mat4 {
     eye_at(eye)
     return matrix_from_c(native::rlGetMatrixProjectionStereo(eye))
 }
@@ -2292,7 +2289,7 @@ pub fn get_matrix_projection_stereo(eye: i32) -> Matrix {
 /// The library's `rlGetMatrixViewOffsetStereo`: `Matrix rlGetMatrixViewOffsetStereo(int eye)`.
 /// `eye` is 0, the right, or 1, the left.
 #[main_thread]
-pub fn get_matrix_view_offset_stereo(eye: i32) -> Matrix {
+pub fn get_matrix_view_offset_stereo(eye: i32) -> Mat4 {
     eye_at(eye)
     return matrix_from_c(native::rlGetMatrixViewOffsetStereo(eye))
 }
@@ -2301,7 +2298,7 @@ pub fn get_matrix_view_offset_stereo(eye: i32) -> Matrix {
 ///
 /// The library's `rlSetMatrixProjection`: `void rlSetMatrixProjection(Matrix proj)`.
 #[main_thread]
-pub fn set_matrix_projection(proj: Matrix) {
+pub fn set_matrix_projection(proj: Mat4) {
     native::rlSetMatrixProjection(matrix_to_c(proj))
 }
 
@@ -2309,7 +2306,7 @@ pub fn set_matrix_projection(proj: Matrix) {
 ///
 /// The library's `rlSetMatrixModelview`: `void rlSetMatrixModelview(Matrix view)`.
 #[main_thread]
-pub fn set_matrix_modelview(view_: Matrix) {
+pub fn set_matrix_modelview(view_: Mat4) {
     native::rlSetMatrixModelview(matrix_to_c(view_))
 }
 
@@ -2317,7 +2314,7 @@ pub fn set_matrix_modelview(view_: Matrix) {
 ///
 /// The library's `rlSetMatrixProjectionStereo`: `void rlSetMatrixProjectionStereo(Matrix right, Matrix left)`.
 #[main_thread]
-pub fn set_matrix_projection_stereo(right: Matrix, left: Matrix) {
+pub fn set_matrix_projection_stereo(right: Mat4, left: Mat4) {
     native::rlSetMatrixProjectionStereo(matrix_to_c(right), matrix_to_c(left))
 }
 
@@ -2325,7 +2322,7 @@ pub fn set_matrix_projection_stereo(right: Matrix, left: Matrix) {
 ///
 /// The library's `rlSetMatrixViewOffsetStereo`: `void rlSetMatrixViewOffsetStereo(Matrix right, Matrix left)`.
 #[main_thread]
-pub fn set_matrix_view_offset_stereo(right: Matrix, left: Matrix) {
+pub fn set_matrix_view_offset_stereo(right: Mat4, left: Mat4) {
     native::rlSetMatrixViewOffsetStereo(matrix_to_c(right), matrix_to_c(left))
 }
 

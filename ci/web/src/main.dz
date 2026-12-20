@@ -37,7 +37,7 @@ fn main() {
         let dt = window.frame_time()
         angle += dt
         // raymath turns the cube, and rcamera orbits the camera around it.
-        cube.set_transform(rl::Quaternion::from_axis_angle(.{ x: 0.0, y: 1.0, z: 0.0 }, angle).to_matrix())
+        cube.set_transform(Quat::from_axis_angle(.{ x: 0.0, y: 1.0, z: 0.0 }, angle).to_mat4())
         camera.yaw(0.2 * dt, true)
         let d = window.begin_drawing()
         d.clear_background(.RAYWHITE)

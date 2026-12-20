@@ -5,9 +5,12 @@
 then `dz fmt src/math.dz`. The folder is the one `dz fetch` checked raylib out to, under
 the user's cache (`dazzle.lock` names the commit).
 
-Each raymath function gets a Dazzle name, after std's math where std has the operation
-(normalized, inverse, look_at, from_axis_angle), as a method, an associated function, a free
-function or an operator. What vector.dz already does by hand is left to it.
+raylib's vectors, matrix and quaternion are std's `Vec2`, `Vec3`, `Vec4`, `Mat4` and `Quat`
+(D-0173 point 6, spec r297). What std's math already does is std's: each raymath function
+whose std counterpart computes the same is left out, and `src/std_agrees_test.dz` holds that
+each such pair agrees. What std has not, or does otherwise, is here: a method or an associated
+function of a trait this module declares for std's type, `Vector2Math` for `Vec2`, and so on,
+named after std's names where it can be, or a free function.
 """
 import re
 import sys
@@ -35,10 +38,14 @@ for i, line in enumerate(src):
         j -= 1
     docs[name] = " ".join(s[2:].strip() for s in src[j + 1 : i])
 
-TY = {"float": "f32", "double": "f32", "int": "i32", "Vector2": "Vector2", "Vector3": "Vector3",
-      "Vector4": "Vector4", "Matrix": "Matrix", "Quaternion": "Quaternion"}
+TY = {"float": "f32", "double": "f32", "int": "i32", "Vector2": "Vec2", "Vector3": "Vec3",
+      "Vector4": "Vec4", "Matrix": "Mat4", "Quaternion": "Quat"}
 TO = {"Vector2": "m2", "Vector3": "m3", "Vector4": "m4", "Matrix": "mm", "Quaternion": "mq"}
 FROM = {"Vector2": "v2", "Vector3": "v3", "Vector4": "v4", "Matrix": "mat", "Quaternion": "quat"}
+# raylib's type, std's, and the trait that gives std's what raymath has more.
+OWNER = {"Vector2": ("Vec2", "Vector2Math"), "Vector3": ("Vec3", "Vector3Math"),
+         "Vector4": ("Vec4", "Vector4Math"), "Matrix": ("Mat4", "MatrixMath"),
+         "Quaternion": ("Quat", "QuaternionMath")}
 
 
 def to_c(t, e):
@@ -72,81 +79,68 @@ def pname(n, first=False):
 
 
 # What each function is: ("m", name) a method of its first parameter's type, ("s", Owner,
-# name) an associated function, ("f", name) a free one, ("op", Owner, Trait, Rhs, method,
-# swap) an operator. None: vector.dz has it, or std's f32 does, or no program needs it.
+# name) an associated function, ("f", name) a free one. None: std's math computes the same,
+# by the name `std_agrees_test.dz` checks it under. "hand": written below.
 T = {
-    "Clamp": None, "Lerp": None, "Normalize": ("f", "normalize"), "Remap": ("f", "remap"),
-    "Wrap": ("f", "wrap"), "FloatEquals": ("f", "float_equals"),
+    "Clamp": None, "Lerp": None, "Normalize": None, "Remap": None, "Wrap": None,
+    "FloatEquals": ("f", "float_equals"),
 }
+for n in ("2", "3", "4"):
+    V = f"Vector{n}"
+    T.update({
+        f"{V}Zero": None, f"{V}One": None, f"{V}Add": None, f"{V}AddValue": ("m", "add_value"),
+        f"{V}Subtract": None, f"{V}SubtractValue": ("m", "sub_value"), f"{V}Length": None,
+        f"{V}LengthSqr": None, f"{V}DotProduct": None, f"{V}Distance": None,
+        f"{V}DistanceSqr": None, f"{V}Scale": None, f"{V}Multiply": None, f"{V}Negate": None,
+        f"{V}Divide": None, f"{V}Normalize": None, f"{V}Lerp": None, f"{V}Min": None,
+        f"{V}Max": None, f"{V}MoveTowards": None, f"{V}Invert": None,
+        # raymath's tolerance grows with the numbers, where std's `approx_eq` takes one.
+        f"{V}Equals": ("m", "float_equals"),
+    })
 for n in ("2", "3"):
     V = f"Vector{n}"
     T.update({
-        f"{V}Zero": None, f"{V}One": ("s", V, "one"), f"{V}Add": None,
-        f"{V}AddValue": ("op", V, "Add", "f32", "add", False), f"{V}Subtract": None,
-        f"{V}SubtractValue": ("op", V, "Sub", "f32", "sub", False), f"{V}Length": None,
-        f"{V}LengthSqr": None, f"{V}DotProduct": None, f"{V}Distance": None,
-        f"{V}DistanceSqr": ("m", "distance_squared"), f"{V}Angle": ("m", "angle"),
-        f"{V}Scale": None, f"{V}Multiply": ("op", V, "Mul", V, "mul", False), f"{V}Negate": None,
-        f"{V}Divide": ("op", V, "Div", V, "div", False), f"{V}Normalize": None,
-        f"{V}Transform": ("op", "Matrix", "Mul", V, "mul", True), f"{V}Lerp": None,
-        f"{V}Reflect": ("m", "reflected"), f"{V}Min": ("m", "min"), f"{V}Max": ("m", "max"),
-        f"{V}MoveTowards": ("m", "move_towards"), f"{V}Invert": ("m", "inverted"),
-        f"{V}Clamp": ("m", "clamped"), f"{V}ClampValue": ("m", "clamped_length"),
-        f"{V}Equals": ("m", "approx_eq"), f"{V}Refract": ("m", "refracted"),
+        f"{V}Angle": None, f"{V}Reflect": None, f"{V}Clamp": None, f"{V}Refract": None,
+        # std's `clamp_length` takes the longest; raymath's the shortest too.
+        f"{V}ClampValue": ("m", "clamp_length_between"),
     })
 T.update({
-    "Vector2CrossProduct": ("m", "cross"), "Vector2LineAngle": ("m", "line_angle"),
-    "Vector2Rotate": None,
+    # A point through a matrix, which std's `Mat4` has for a `Vec3` (`transform_point`).
+    "Vector2Transform": ("m", "transformed"), "Vector3Transform": None,
+    "Vector2CrossProduct": None, "Vector2LineAngle": ("m", "line_angle"), "Vector2Rotate": None,
     "Vector3CrossProduct": None, "Vector3Perpendicular": ("m", "perpendicular"),
-    "Vector3Project": ("m", "projected"), "Vector3Reject": ("m", "rejected"),
-    "Vector3OrthoNormalize": "hand", "Vector3RotateByQuaternion": ("op", "Quaternion", "Mul", "Vector3", "mul", True),
-    "Vector3RotateByAxisAngle": ("m", "rotated_around"), "Vector3CubicHermite": ("m", "cubic_hermite"),
-    "Vector3Barycenter": ("m", "barycenter"), "Vector3Unproject": ("m", "unprojected"),
-    "Vector3ToFloatV": None,
-})
-V = "Vector4"
-T.update({
-    "Vector4Zero": ("s", V, "zero"), "Vector4One": ("s", V, "one"),
-    "Vector4Add": ("op", V, "Add", V, "add", False), "Vector4AddValue": ("op", V, "Add", "f32", "add", False),
-    "Vector4Subtract": ("op", V, "Sub", V, "sub", False), "Vector4SubtractValue": ("op", V, "Sub", "f32", "sub", False),
-    "Vector4Length": ("m", "length"), "Vector4LengthSqr": ("m", "length_squared"),
-    "Vector4DotProduct": ("m", "dot"), "Vector4Distance": ("m", "distance"),
-    "Vector4DistanceSqr": ("m", "distance_squared"), "Vector4Scale": ("op", V, "Mul", "f32", "mul", False),
-    "Vector4Multiply": ("op", V, "Mul", V, "mul", False), "Vector4Negate": ("op", V, "Neg", None, "neg", False),
-    "Vector4Divide": ("op", V, "Div", V, "div", False), "Vector4Normalize": ("m", "normalized"),
-    "Vector4Min": ("m", "min"), "Vector4Max": ("m", "max"), "Vector4Lerp": ("m", "lerp"),
-    "Vector4MoveTowards": ("m", "move_towards"), "Vector4Invert": ("m", "inverted"),
-    "Vector4Equals": ("m", "approx_eq"),
-    "MatrixDeterminant": ("m", "determinant"), "MatrixTrace": ("m", "trace"),
-    "MatrixTranspose": ("m", "transpose"), "MatrixInvert": ("m", "inverse"),
-    "MatrixIdentity": ("s", "Matrix", "identity"),
-    "MatrixAdd": ("op", "Matrix", "Add", "Matrix", "add", False),
-    "MatrixSubtract": ("op", "Matrix", "Sub", "Matrix", "sub", False),
-    "MatrixMultiply": ("op", "Matrix", "Mul", "Matrix", "mul", True),
-    "MatrixMultiplyValue": ("op", "Matrix", "Mul", "f32", "mul", False),
-    "MatrixTranslate": "hand", "MatrixScale": "hand",
-    "MatrixRotate": ("s", "Matrix", "rotation"), "MatrixRotateX": ("s", "Matrix", "rotation_x"),
-    "MatrixRotateY": ("s", "Matrix", "rotation_y"), "MatrixRotateZ": ("s", "Matrix", "rotation_z"),
-    "MatrixRotateXYZ": ("s", "Matrix", "rotation_xyz"), "MatrixRotateZYX": ("s", "Matrix", "rotation_zyx"),
-    "MatrixFrustum": ("s", "Matrix", "frustum"), "MatrixPerspective": ("s", "Matrix", "perspective"),
-    "MatrixOrtho": ("s", "Matrix", "orthographic"), "MatrixLookAt": ("s", "Matrix", "look_at"),
-    "MatrixToFloatV": None, "MatrixCompose": ("s", "Matrix", "compose"), "MatrixDecompose": "hand",
-    "QuaternionAdd": ("op", "Quaternion", "Add", "Quaternion", "add", False),
-    "QuaternionAddValue": ("op", "Quaternion", "Add", "f32", "add", False),
-    "QuaternionSubtract": ("op", "Quaternion", "Sub", "Quaternion", "sub", False),
-    "QuaternionSubtractValue": ("op", "Quaternion", "Sub", "f32", "sub", False),
-    "QuaternionIdentity": ("s", "Quaternion", "identity"), "QuaternionLength": ("m", "length"),
-    "QuaternionNormalize": ("m", "normalized"), "QuaternionInvert": ("m", "inverse"),
-    "QuaternionMultiply": ("op", "Quaternion", "Mul", "Quaternion", "mul", False),
-    "QuaternionScale": ("op", "Quaternion", "Mul", "f32", "mul", False),
-    "QuaternionDivide": ("op", "Quaternion", "Div", "Quaternion", "div", False),
-    "QuaternionLerp": ("m", "lerp"), "QuaternionNlerp": ("m", "nlerp"), "QuaternionSlerp": ("m", "slerp"),
+    "Vector3Project": None, "Vector3Reject": None, "Vector3OrthoNormalize": "hand",
+    "Vector3RotateByQuaternion": None, "Vector3RotateByAxisAngle": None,
+    "Vector3CubicHermite": ("m", "cubic_hermite"), "Vector3Barycenter": ("m", "barycenter"),
+    "Vector3Unproject": ("m", "unprojected"), "Vector3ToFloatV": None,
+    "MatrixDeterminant": None, "MatrixTrace": ("m", "trace"), "MatrixTranspose": None,
+    "MatrixInvert": None, "MatrixIdentity": None, "MatrixAdd": None, "MatrixSubtract": None,
+    "MatrixMultiply": None, "MatrixMultiplyValue": None, "MatrixTranslate": None,
+    "MatrixScale": None, "MatrixRotate": None, "MatrixRotateX": None, "MatrixRotateY": None,
+    "MatrixRotateZ": None,
+    "MatrixRotateXYZ": ("s", "Matrix", "rotation_xyz"),
+    "MatrixRotateZYX": ("s", "Matrix", "rotation_zyx"),
+    "MatrixFrustum": ("s", "Matrix", "frustum"),
+    # raylib's depth range is OpenGL's: std's `perspective(…, .MinusOneToOne)` and
+    # `orthographic(…, .MinusOneToOne)`.
+    "MatrixPerspective": None, "MatrixOrtho": None, "MatrixLookAt": None,
+    "MatrixToFloatV": None, "MatrixCompose": None, "MatrixDecompose": None,
+    "QuaternionAdd": None, "QuaternionAddValue": ("m", "add_value"), "QuaternionSubtract": None,
+    "QuaternionSubtractValue": ("m", "sub_value"), "QuaternionIdentity": None,
+    "QuaternionLength": None, "QuaternionNormalize": None, "QuaternionInvert": None,
+    "QuaternionMultiply": None, "QuaternionScale": None,
+    "QuaternionDivide": ("m", "divide"),
+    # raymath's lerp is not normalized, and its nlerp does not take the short way round, as
+    # std's `lerp` does.
+    "QuaternionLerp": ("m", "lerp_components"), "QuaternionNlerp": ("m", "nlerp"),
+    "QuaternionSlerp": None,
     "QuaternionCubicHermiteSpline": ("m", "cubic_hermite_spline"),
-    "QuaternionFromVector3ToVector3": ("s", "Quaternion", "between"),
-    "QuaternionFromMatrix": ("s", "Quaternion", "from_matrix"), "QuaternionToMatrix": ("m", "to_matrix"),
-    "QuaternionFromAxisAngle": ("s", "Quaternion", "from_axis_angle"), "QuaternionToAxisAngle": "hand",
-    "QuaternionFromEuler": ("s", "Quaternion", "from_euler"), "QuaternionToEuler": ("m", "to_euler"),
-    "QuaternionTransform": ("m", "transformed"), "QuaternionEquals": ("m", "approx_eq"),
+    "QuaternionFromVector3ToVector3": None, "QuaternionFromMatrix": None,
+    "QuaternionToMatrix": None, "QuaternionFromAxisAngle": None, "QuaternionToAxisAngle": None,
+    # raymath turns around x, then y, then z; std's `from_euler` around z, then x, then y.
+    "QuaternionFromEuler": ("s", "Quaternion", "from_euler_xyz"),
+    "QuaternionToEuler": ("m", "to_euler_xyz"),
+    "QuaternionTransform": ("m", "transformed"), "QuaternionEquals": ("m", "float_equals"),
 })
 
 missing = set(sigs) - set(T)
@@ -154,8 +148,8 @@ assert not missing, f"no entry for {sorted(missing)}"
 assert not set(T) - set(sigs), f"not in raymath: {sorted(set(T) - set(sigs))}"
 
 ORDER = ["Vector2", "Vector3", "Vector4", "Matrix", "Quaternion"]
+# Each: (the trait's declaration, the implementation's), as lists of lines.
 methods = {o: [] for o in ORDER}
-ops = []
 free = []
 
 
@@ -198,188 +192,92 @@ for cname, spec in T.items():
         rest = ps[1:]
         params = ", ".join(["&self"] + [f"{pname(n)}: {TY[t]}" for t, n in rest])
         args = ["self"] + [pname(n) for _, n in rest]
-        body = [f"    pub fn {spec[1]}({params}) -> {ret_ty(cname)} {{",
-                f"        return {call(cname, args)}", "    }"]
-        methods[owner].append(["    " + l for l in doc(cname, width=88)] + body)
+        head = f"fn {spec[1]}({params}) -> {ret_ty(cname)}"
     elif kind == "s":
         owner = spec[1]
         params = ", ".join(f"{pname(n, True)}: {TY[t]}" for t, n in ps)
         args = [pname(n, True) for _, n in ps]
-        body = [f"    pub fn {spec[2]}({params}) -> {ret_ty(cname)} {{",
-                f"        return {call(cname, args)}", "    }"]
-        methods[owner].append(["    " + l for l in doc(cname, width=88)] + body)
-    elif kind == "f":
+        head = f"fn {spec[2]}({params}) -> {ret_ty(cname)}"
+    else:
         params = ", ".join(f"{pname(n, True)}: {TY[t]}" for t, n in ps)
         args = [pname(n, True) for _, n in ps]
         free.append(doc(cname) + [f"pub fn {spec[1]}({params}) -> {ret_ty(cname)} {{",
                                    f"    return {call(cname, args)}", "}"])
-    elif kind == "op":
-        _, owner, trait, rhs, meth, swap = spec
-        out = ret_ty(cname)
-        head = f"impl {trait} for {owner}" if rhs in (owner, None) else f"impl {trait}<{rhs}> for {owner}"
-        extra = ""
-        if cname == "MatrixMultiply":
-            extra = "`a * b` applies `b`, then `a`, as `std`'s `Mat4` does: raymath's `MatrixMultiply(a, b)` is `b * a`."
-        elif swap:
-            extra = f"`m * v` is raymath's `{cname}(v, m)`." if owner == "Matrix" else f"`q * v` is raymath's `{cname}(v, q)`."
-        if rhs is None:
-            sig = f"    fn {meth}(&self) -> {out} {{"
-            args = ["self"]
-        else:
-            sig = f"    fn {meth}(&self, rhs: {rhs}) -> {out} {{"
-            args = ["rhs", "self"] if swap else ["self", "rhs"]
-        ops.append(doc(cname, extra) + [head + " {", f"    type Output = {out}", sig,
-                                        f"        return {call(cname, args)}", "    }", "}"])
+        continue
+    decl = ["    " + l for l in doc(cname, width=88)] + [f"    {head}"]
+    body = [f"    {head} {{", f"        return {call(cname, args)}", "    }"]
+    methods[owner].append((decl, body))
 
-# By hand: what passes a pointer, and Matrix's constructors from a Vector3, as std's are.
-methods["Vector3"].append([
-    "    /// Makes `a` normal and `b` normal and at right angles to it, in the plane they span.",
-    "    ///",
-    "    /// raymath's `Vector3OrthoNormalize`.",
-    "    pub fn ortho_normalize(a: &mut Vector3, b: &mut Vector3) {",
-    "        let mut ca = m3(a)",
-    "        let mut cb = m3(b)",
-    "        rmath::Vector3OrthoNormalize(&mut ca, &mut cb)",
-    "        a = v3(ca)",
-    "        b = v3(cb)",
-    "    }",
-])
-methods["Matrix"][0:0] = [[
-    "    /// Moves by `v`.", "    ///", "    /// raymath's `MatrixTranslate`.",
-    "    pub fn translation(v: Vector3) -> Matrix {",
-    "        return mat(rmath::MatrixTranslate(v.x, v.y, v.z))", "    }",
-], [
-    "    /// Scales by `v`.", "    ///", "    /// raymath's `MatrixScale`.",
-    "    pub fn scaling(v: Vector3) -> Matrix {",
-    "        return mat(rmath::MatrixScale(v.x, v.y, v.z))", "    }",
-]]
-methods["Matrix"].append([
-    "    /// The translation, rotation and scale `compose` makes this of.",
-    "    ///",
-    "    /// raymath's `MatrixDecompose`.",
-    "    pub fn decompose(&self) -> (Vector3, Quaternion, Vector3) {",
-    "        let mut t = m3(Vector3{ x: 0, y: 0, z: 0 })",
-    "        let mut r = mq(Quaternion::identity())",
-    "        let mut s = m3(Vector3{ x: 0, y: 0, z: 0 })",
-    "        rmath::MatrixDecompose(mm(self), &mut t, &mut r, &mut s)",
-    "        return (v3(t), quat(r), v3(s))",
-    "    }",
-])
-methods["Quaternion"].append([
-    "    /// The axis it turns around, and by how many radians.",
-    "    ///",
-    "    /// raymath's `QuaternionToAxisAngle`.",
-    "    pub fn to_axis_angle(&self) -> (Vector3, f32) {",
-    "        let mut axis = m3(Vector3{ x: 0, y: 0, z: 0 })",
-    "        let mut angle: f32 = 0",
-    "        rmath::QuaternionToAxisAngle(mq(self), &mut axis, &mut angle)",
-    "        return (v3(axis), angle)",
-    "    }",
-])
-
-STD = {
-    "Vector4": ("Vec4", "vec4", ["x", "y", "z", "w"]),
-    "Quaternion": ("Quat", "quat", ["x", "y", "z", "w"]),
-}
+# By hand: what passes a pointer.
+ortho = "fn ortho_normalize(a: &mut Vec3, b: &mut Vec3)"
+methods["Vector3"].append((
+    ["    /// Makes `a` normal and `b` normal and at right angles to it, in the plane they span.",
+     "    ///", "    /// raymath's `Vector3OrthoNormalize`.", f"    {ortho}"],
+    [f"    {ortho} {{", "        let mut ca = m3(a)", "        let mut cb = m3(b)",
+     "        rmath::Vector3OrthoNormalize(&mut ca, &mut cb)", "        a = v3(ca)",
+     "        b = v3(cb)", "    }"],
+))
 
 o = []
 w = o.append
-w("// raymath, the vector, matrix and quaternion math raylib compiles into itself: each of its")
-w("// functions by a name after `std`'s math (spec §14.4), as a method, an operator or a free")
-w("// function, each saying which raymath function it is. Generated from `raymath.h` by")
-w("// `tools/gen_math.py`, whose table names each; what `vector.dz` does by hand for")
-w("// `Vector2` and `Vector3` is left to it, and `Clamp` and `Lerp` to `f32`'s own `clamp`")
-w("// and `lerp`.")
-w("")
-w("/// raymath's `Quaternion`: a rotation, `x`, `y` and `z` its axis scaled by the sine of half")
-w("/// its angle, `w` the cosine. The identity is `{ x: 0, y: 0, z: 0, w: 1 }`.")
-w("pub struct Quaternion {")
-for f in "xyzw":
-    w(f"    pub {f}: f32")
-w("}")
+w("// raymath, the vector, matrix and quaternion math raylib compiles into itself, on std's")
+w("// `Vec2`, `Vec3`, `Vec4`, `Mat4` and `Quat`, which are raylib's vectors, matrix and")
+w("// quaternion here (D-0173 point 6). What std's math does is std's: each raymath function")
+w("// it computes the same is left out, and `std_agrees_test.dz` holds each pair alike. What")
+w("// std has not, or does otherwise, is a trait of this module's for std's type, so")
+w("// `v.line_angle(end)` and `Mat4::frustum(…)` are called as std's own methods are. Generated")
+w("// from `raymath.h` by `tools/gen_math.py`, whose table says where each function went.")
 w("")
 for t, c, fs in [("Vector2", "Vector2", "xy"), ("Vector3", "Vector3", "xyz"), ("Vector4", "Vector4", "xyzw"),
                  ("Quaternion", "Vector4", "xyzw")]:
-    to, fr = TO[t], FROM[t]
-    w(f"fn {to}(v: {t}) -> rmath::{c} {{")
+    to, fr, s = TO[t], FROM[t], TY[t]
+    w(f"fn {to}(v: {s}) -> rmath::{c} {{")
     w(f"    return rmath::{c}{{ {', '.join(f'{f}: v.{f}' for f in fs)} }}")
     w("}")
     w("")
-    w(f"fn {fr}(v: rmath::{c}) -> {t} {{")
-    w(f"    return {t}{{ {', '.join(f'{f}: v.{f}' for f in fs)} }}")
+    w(f"fn {fr}(v: rmath::{c}) -> {s} {{")
+    w(f"    return {s}{{ {', '.join(f'{f}: v.{f}' for f in fs)} }}")
     w("}")
     w("")
 MF = [f"m{i}" for i in (0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15)]
-w("fn mm(m: Matrix) -> rmath::Matrix {")
+w("// raylib's `Matrix` is `Mat4`'s matrix, its `m0` to `m3` the first column, `cols[0]`; it")
+w("// declares its fields a row at a time, so the two are copied element by element.")
+w("fn mm(m: Mat4) -> rmath::Matrix {")
 w("    return rmath::Matrix{")
 for f in MF:
-    w(f"        {f}: m.{f},")
+    i = int(f[1:])
+    w(f"        {f}: m.cols[{i // 4}].{'xyzw'[i % 4]},")
 w("    }")
 w("}")
 w("")
-w("fn mat(m: rmath::Matrix) -> Matrix {")
-w("    return Matrix{")
-for f in MF:
-    w(f"        {f}: m.{f},")
-w("    }")
+w("fn mat(m: rmath::Matrix) -> Mat4 {")
+w("    return Mat4{ cols: [")
+for c in range(4):
+    a, b, cc, d = (f"m.m{c * 4 + r}" for r in range(4))
+    w(f"        Vec4{{ x: {a}, y: {b}, z: {cc}, w: {d} }},")
+w("    ] }")
 w("}")
 w("")
 for f in free:
     o.extend(f)
     w("")
 for owner in ORDER:
-    w(f"impl {owner} {{")
-    if owner in STD:
-        s, low, fs = STD[owner]
-        w(f"    /// `std`'s `{s}`, for what this one does not do.")
-        w(f"    pub fn to_{low}(&self) -> {s} {{")
-        w(f"        return {s}{{ {', '.join(f'{f}: {f}' for f in fs)} }}")
-        w("    }")
-        w("")
-        w(f"    pub fn from_{low}(v: {s}) -> {owner} {{")
-        w(f"        return {owner}{{ {', '.join(f'{f}: v.{f}' for f in fs)} }}")
-        w("    }")
-        w("")
-    if owner == "Matrix":
-        w("    /// `std`'s `Mat4`, whose columns are this one's `m0` to `m3`, `m4` to `m7`, and so on.")
-        w("    pub fn to_mat4(&self) -> Mat4 {")
-        w("        return Mat4{ cols: [")
-        for c in range(4):
-            a, b, cc, d = (f"m{c * 4 + r}" for r in range(4))
-            w(f"            Vec4{{ x: {a}, y: {b}, z: {cc}, w: {d} }},")
-        w("        ] }")
-        w("    }")
-        w("")
-        w("    pub fn from_mat4(m: Mat4) -> Matrix {")
-        w("        return Matrix{")
-        for f in MF:
-            i = int(f[1:])
-            w(f"            {f}: m.cols[{i // 4}].{'xyzw'[i % 4]},")
-        w("        }")
-        w("    }")
-        w("")
-    for k, m in enumerate(methods[owner]):
-        o.extend(m)
+    s, trait = OWNER[owner]
+    w(f"/// What raymath does with `{s}`, raylib's `{owner}`, that `std`'s `{s}` does not.")
+    w(f"pub trait {trait} {{")
+    for k, (decl, _) in enumerate(methods[owner]):
+        o.extend(decl)
         if k + 1 < len(methods[owner]):
             w("")
     w("}")
     w("")
-for t, fs in [("Vector4", "xyzw"), ("Quaternion", "xyzw"), ("Matrix", None)]:
-    w(f"impl Eq for {t} {{")
-    w(f"    fn eq(&self, rhs: &{t}) -> bool {{")
-    if fs:
-        w(f"        return {' && '.join(f'{f} == rhs.{f}' for f in fs)}")
-    else:
-        rows = [" && ".join(f"{f} == rhs.{f}" for f in MF[i : i + 4]) for i in range(0, 16, 4)]
-        w("        return " + rows[0] + " &&")
-        for k, r in enumerate(rows[1:]):
-            w("            " + r + (" &&" if k < 2 else ""))
-    w("    }")
+    w(f"impl {trait} for {s} {{")
+    for k, (_, body) in enumerate(methods[owner]):
+        o.extend(body)
+        if k + 1 < len(methods[owner]):
+            w("")
     w("}")
     w("")
-for k, op in enumerate(ops):
-    o.extend(op)
-    if k + 1 < len(ops):
-        w("")
-open(OUT, "w").write("\n".join(o) + "\n")
-print(f"{len([1 for v in T.values() if v])} of {len(sigs)} raymath functions bound, {len(ops)} operators")
+open(OUT, "w").write("\n".join(o).rstrip("\n") + "\n")
+print(f"{len([1 for v in T.values() if v])} of {len(sigs)} raymath functions bound, "
+      f"{len([1 for v in T.values() if v is None])} left to std")

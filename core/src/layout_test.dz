@@ -1,0 +1,42 @@
+// std's vectors are handed to raylib uncopied where it takes an array of them, `points2` and a
+// mesh's arrays, so each must be laid out as raylib's own; a `Mat4` is not, and goes through
+// `matrices_to_c`. `dz test`.
+
+#[test]
+fn vectors_are_laid_out_as_raylib_s() {
+    assert(sizeof(Vec2) == sizeof(native::Vector2) && alignof(Vec2) == alignof(native::Vector2))
+    assert(sizeof(Vec3) == sizeof(native::Vector3) && alignof(Vec3) == alignof(native::Vector3))
+    assert(sizeof(Vec4) == sizeof(native::Vector4) && alignof(Vec4) == alignof(native::Vector4))
+    let ps: [2]Vec2 = [Vec2{ x: 1.0, y: 2.0 }, Vec2{ x: 3.0, y: 4.0 }]
+    let p = unsafe {
+        points2(&ps)[1]
+    }
+    assert(p.x == 3.0 && p.y == 4.0)
+    // And the other way, an array raylib wrote read as std's.
+    let cs: [2]native::Vector3 = [native::Vector3{ x: 0.0, y: 0.0, z: 0.0 }, native::Vector3{ x: 5.0, y: 6.0, z: 7.0 }]
+    let v = unsafe {
+        (cs[..].ptr as ^Vec3)[1]
+    }
+    assert(v == Vec3{ x: 5.0, y: 6.0, z: 7.0 })
+    let fs: [2]native::Vector4 = [
+        native::Vector4{ x: 0.0, y: 0.0, z: 0.0, w: 0.0 },
+        native::Vector4{ x: 1.0, y: 2.0, z: 3.0, w: 4.0 },
+    ]
+    let f = unsafe {
+        (fs[..].ptr as ^Vec4)[1]
+    }
+    assert(f == Vec4{ x: 1.0, y: 2.0, z: 3.0, w: 4.0 })
+}
+
+#[test]
+fn matrices_go_to_raylib_element_by_element() {
+    let t = Vec3{ x: 1.0, y: 2.0, z: 3.0 }
+    let ms: [2]Mat4 = [Mat4::identity(), Mat4::translation(t)]
+    let cs = matrices_to_c(&ms)
+    // raylib's translation is `m12`, `m13`, `m14`, as raymath's `MatrixTranslate` makes it.
+    let c = cs.as_slice()[1]
+    let r = rmath::MatrixTranslate(1.0, 2.0, 3.0)
+    assert(cs.len() == 2 && c.m12 == 1.0 && c.m13 == 2.0 && c.m14 == 3.0 && c.m3 == 0.0)
+    assert(c.m0 == r.m0 && c.m5 == r.m5 && c.m12 == r.m12 && c.m13 == r.m13 && c.m14 == r.m14 && c.m15 == r.m15)
+    assert(matrix_from_c(c) == ms[1] && matrix_from_c(matrix_to_c(ms[1])) == ms[1])
+}
