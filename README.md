@@ -80,7 +80,7 @@ let d = window.begin_drawing()
 d.clear_background(.RAYWHITE)
 {
     let m = d.begin_mode_3d(camera)
-    m.draw_model(&model, rl::Vector3::zero(), 1.0, .WHITE)
+    m.draw_model(&model, Vec3::ZERO, 1.0, .WHITE)
     m.draw_grid(10, 1.0)
 }
 d.draw_fps(10, 10)
