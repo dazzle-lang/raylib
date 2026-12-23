@@ -1824,11 +1824,18 @@ pub fn compress_data(data: &[]u8) -> List<u8> {
 /// Decompress data (DEFLATE algorithm), memory must be MemFree()
 ///
 /// The library's `DecompressData`: `unsigned char *DecompressData(const unsigned char *compData, int compDataSize, int *dataSize)`.
-/// `data` decompressed from DEFLATE: an error where it is not DEFLATE.
+/// `comp_data` decompressed from DEFLATE: an error where it is not DEFLATE, or ends early.
+/// Not by raylib's own, which writes past its memory on such data (`dzrl_inflate`).
 #[main_thread]
 pub fn decompress_data(comp_data: &[]u8) !-> List<u8> {
+    // `compress_data` gives no bytes for none.
+    if comp_data.len == 0 {
+        return List<u8>()
+    }
     let mut size: i32 = 0
-    let p = native::DecompressData(comp_data.ptr, count(comp_data.len), &mut size)
+    let p = unsafe {
+        shim::dzrl_inflate(comp_data.ptr, count(comp_data.len), &mut size)
+    }
     if p == null {
         return error(RaylibError::Unreadable, "the data is not DEFLATE data raylib reads")
     }

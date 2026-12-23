@@ -102,3 +102,11 @@ void dzrl_unload_render_batch(void *batch)
     rlUnloadRenderBatch(*(rlRenderBatch *)batch);
     MemFree(batch);
 }
+
+// stb_image's, which raylib compiles into itself (`rtextures.c`) with raylib's allocators.
+extern char *stbi_zlib_decode_noheader_malloc(const char *buffer, int len, int *outlen);
+
+unsigned char *dzrl_inflate(const unsigned char *data, int size, int *out_size)
+{
+    return (unsigned char *)stbi_zlib_decode_noheader_malloc((const char *)data, size, out_size);
+}

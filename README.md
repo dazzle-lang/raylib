@@ -260,6 +260,9 @@ memory with, the binding checks first and panics, saying why, in
   written in Dazzle. A model's drop frees the pose and bone matrices `UnloadModel` leaks.
 - **`UnloadShader` while its shader is drawn with** leaves rlgl reading the table it frees: a
   shader mode holds its shader, and a dropped shader ends shader mode first.
+- **`DecompressData` writes past its memory** on data that is not DEFLATE, and on any that
+  comes to more than 64 MiB: `rl::decompress_data` is stb_image's reader, which raylib
+  carries, and gives an error for what is not whole.
 - **A TrueType font** none of whose codepoints it holds, or whose table directory runs past its
   end, is refused, where raylib's atlas read 95 glyphs of none and stb_truetype read past it.
 - **Automation events** are read by the binding, not by raylib, whose reader overruns its list

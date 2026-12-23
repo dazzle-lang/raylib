@@ -31,4 +31,10 @@ int dzrl_texture_height(unsigned int id);
 void *dzrl_load_render_batch(int numBuffers, int bufferElements);
 void dzrl_unload_render_batch(void *batch);
 
+// `size` bytes of DEFLATE data decompressed into memory `MemFree` frees, and how many there
+// are; null where the data is not whole and valid. By stb_image, which raylib carries and
+// which checks what it reads: raylib's `DecompressData` writes past its buffers on data that
+// is not DEFLATE, and on any that comes to more than 64 MiB.
+unsigned char *dzrl_inflate(const unsigned char *data, int size, int *out_size);
+
 #endif
