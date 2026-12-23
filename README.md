@@ -13,10 +13,9 @@ rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
 std = { open = true }
 ```
 
-0.5.0 needs `dz` built from Dazzle's `master` at commit `bd827232` (2026-12-20) or later,
-whose `std` has the math raylib's vectors, matrix and quaternion now are. 0.4.0 needs
-`master` at `649c64de` (2026-12-16) or later. A `dz` from before `4d85d108` (2026-12-15, 21:55 UTC) cannot compile the module at all, and
-`dz --version` says `0.4.1` for both: `git log -1` in your Dazzle checkout tells them apart.
+0.5.0 needs Dazzle 0.5.1 or later, whose `std` has the math raylib's vectors, matrix and
+quaternion now are; or `dz` built from Dazzle's `master` at `bd827232` (2026-12-20) or
+later, which says `0.5.0` for its version until that release. On Dazzle 0.5.0, use 0.4.0.
 
 ```dz
 fn main() {
@@ -278,9 +277,9 @@ them from files you made, not from a stranger's.
 
 | This module | raylib | Dazzle |
 |---|---|---|
-| 0.5.0 | 6.0 | `master` at `bd827232` (2026-12-20) or later; changes what a program writes, below |
-| 0.4.0 | 6.0 | `master` at `649c64de` (2026-12-16) or later; changes what a program writes, below |
-| 0.3.3 | 6.0 | `master` at `4d85d108` (2026-12-15) or later |
+| 0.5.0 | 6.0 | 0.5.1 or later; changes what a program writes, below |
+| 0.4.0 | 6.0 | 0.5.0 or later; changes what a program writes, below |
+| 0.3.3 | 6.0 | 0.5.0 or later |
 | 0.2.0 | 6.0 | 0.4.1 |
 
 0.5.0 changes what a program written for 0.4.0 writes, so that raylib's vectors are the
@@ -379,6 +378,7 @@ When raylib has a new release, change the recipe's `version`, in `core/dazzle.to
 go in `core/src/added.dz` under review, and those it changed or removed are marked for review
 again. `dz bind` reads `core/src` alone, so rlgl's functions, which are `gl/`'s, are added
 again as new: move what it adds of rlgl's to `gl/`, or leave it out.
+
 ## License
 
 MIT, as Dazzle is: see [`LICENSE`](LICENSE). raylib itself is under the zlib license, and
