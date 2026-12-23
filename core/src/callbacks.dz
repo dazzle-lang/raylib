@@ -168,10 +168,8 @@ fn raylib_bytes(n: usize) -> ^mut u8 {
     if n >= 2147483647 {
         return null
     }
-    // Out of `unsafe`, so the call is counted for `#[main_thread]` (T-0694).
-    let p = native::MemAlloc(n as u32 + 1)
     return unsafe {
-        p as ^mut u8
+        native::MemAlloc(n as u32 + 1) as ^mut u8
     }
 }
 
@@ -213,11 +211,7 @@ fn set_trace_callback(callback: (fn(i32, &str))?) {
 
 fn trace_callback() -> (fn(i32, &str))? {
     let held = TRACE_LOG.lock()
-    // `return held.get()` is what §5.2 says copies, refused for an optional (T-0701).
-    if let callback = held.get() {
-        return callback
-    }
-    return none
+    return held.get()
 }
 
 /// What the shim calls: the program's callback, read under the lock and called outside it, so
