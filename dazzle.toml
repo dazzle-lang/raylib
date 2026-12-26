@@ -1,6 +1,7 @@
 [module]
 name    = "raylib"
 version = "0.5.0"
+dazzle  = "0.6"
 sources = ["src/**/*.dz"]
 
 # raylib 6.0 for Dazzle: what programs depend on, `rl = { git =

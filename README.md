@@ -13,9 +13,8 @@ rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
 std = { open = true }
 ```
 
-0.5.0 needs Dazzle 0.5.1 or later, whose `std` has the math raylib's vectors, matrix and
-quaternion now are; or `dz` built from Dazzle's `master` at `bd827232` (2026-12-20) or
-later, which says `0.5.0` for its version until that release. On Dazzle 0.5.0, use 0.4.0.
+0.5.0 needs Dazzle 0.6 or later, whose `std` has the math raylib's vectors, matrix and
+quaternion now are. On Dazzle 0.5.0, use 0.4.0.
 
 ```dz
 fn main() {
@@ -279,7 +278,7 @@ them from files you made, not from a stranger's.
 
 | This module | raylib | Dazzle |
 |---|---|---|
-| 0.5.0 | 6.0 | 0.5.1 or later; changes what a program writes, below |
+| 0.5.0 | 6.0 | 0.6 or later; changes what a program writes, below |
 | 0.4.0 | 6.0 | 0.5.0 or later; changes what a program writes, below |
 | 0.3.3 | 6.0 | 0.5.0 or later |
 | 0.2.0 | 6.0 | 0.4.1 |
