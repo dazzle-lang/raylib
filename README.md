@@ -119,10 +119,12 @@ frees it when it goes out of scope. Each moves and is never copied, so it is fre
 - **Each value keeps the window or audio device it was made for.** One that outlives it is
   left to the process's end, never freed through the window open now, which numbers its
   textures and shaders from the start again: what it holds in memory alone, a font's glyphs or
-  a model's arrays, is freed whatever the window.
+  a model's arrays, is freed whatever the window. A model or a material keeps its own copy of
+  the default shader's location table, which raylib frees as the window closes.
 - **The audio device** is `rl::AudioDevice::open()`, closed when it goes out of scope, with
   `set_master_volume` and the mixed processors as its methods. Declared before the sounds it
-  plays, it closes after them.
+  plays, it closes after them: playing, stopping or changing a sound, music or a stream with
+  no device open stops the program, as raylib would lock a mutex it has destroyed.
 - **A model draws with a shader of the program's**: `model.set_shader(&shader)`, or
   `set_material_shader(i, &shader)` for one material. The model keeps its own copy of the
   shader's location table, one for each shader it is given, which raylib reads on every draw.

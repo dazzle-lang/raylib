@@ -66,6 +66,7 @@ impl Music {
     /// The library's `PlayMusicStream`: `void PlayMusicStream(Music music)`.
     #[main_thread]
     pub fn play(&self) {
+        audio_device()
         native::PlayMusicStream(m)
     }
 
@@ -74,6 +75,7 @@ impl Music {
     /// The library's `IsMusicStreamPlaying`: `bool IsMusicStreamPlaying(Music music)`.
     #[main_thread]
     pub fn is_playing(&self) -> bool {
+        audio_device()
         return native::IsMusicStreamPlaying(m)
     }
 
@@ -82,6 +84,7 @@ impl Music {
     /// The library's `UpdateMusicStream`: `void UpdateMusicStream(Music music)`.
     #[main_thread]
     pub fn update(&self) {
+        audio_device()
         native::UpdateMusicStream(m)
     }
 
@@ -90,6 +93,7 @@ impl Music {
     /// The library's `StopMusicStream`: `void StopMusicStream(Music music)`.
     #[main_thread]
     pub fn stop(&self) {
+        audio_device()
         native::StopMusicStream(m)
     }
 
@@ -98,6 +102,7 @@ impl Music {
     /// The library's `PauseMusicStream`: `void PauseMusicStream(Music music)`.
     #[main_thread]
     pub fn pause(&self) {
+        audio_device()
         native::PauseMusicStream(m)
     }
 
@@ -106,6 +111,7 @@ impl Music {
     /// The library's `ResumeMusicStream`: `void ResumeMusicStream(Music music)`.
     #[main_thread]
     pub fn resume(&self) {
+        audio_device()
         native::ResumeMusicStream(m)
     }
 
@@ -114,6 +120,7 @@ impl Music {
     /// The library's `SeekMusicStream`: `void SeekMusicStream(Music music, float position)`.
     #[main_thread]
     pub fn seek(&self, position: f32) {
+        audio_device()
         // raylib writes the position through the stream's buffer, which a load that failed, or
         // one with no audio device, leaves null.
         if m.stream.buffer == null {
@@ -127,6 +134,7 @@ impl Music {
     /// The library's `SetMusicVolume`: `void SetMusicVolume(Music music, float volume)`.
     #[main_thread]
     pub fn set_volume(&self, volume: f32) {
+        audio_device()
         native::SetMusicVolume(m, volume)
     }
 
@@ -135,6 +143,7 @@ impl Music {
     /// The library's `SetMusicPitch`: `void SetMusicPitch(Music music, float pitch)`.
     #[main_thread]
     pub fn set_pitch(&self, pitch: f32) {
+        audio_device()
         native::SetMusicPitch(m, pitch)
     }
 
@@ -143,6 +152,7 @@ impl Music {
     /// The library's `SetMusicPan`: `void SetMusicPan(Music music, float pan)`.
     #[main_thread]
     pub fn set_pan(&self, pan: f32) {
+        audio_device()
         native::SetMusicPan(m, pan)
     }
 
@@ -159,6 +169,7 @@ impl Music {
     /// The library's `GetMusicTimePlayed`: `float GetMusicTimePlayed(Music music)`.
     #[main_thread]
     pub fn get_time_played(&self) -> f32 {
+        audio_device()
         return native::GetMusicTimePlayed(m)
     }
 

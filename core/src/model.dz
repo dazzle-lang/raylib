@@ -8,8 +8,9 @@ pub struct Model {
     pub(module) m: native::Model
     /// The window it was made in (`gpu_generation`).
     pub(module) generation: u32 = 0
-    /// The location tables of the shaders its materials were given, the model's own copies:
-    /// raylib reads a material's on every draw, and a program's `Shader` frees its own.
+    /// The location tables of the shaders its materials draw with, the model's own copies:
+    /// raylib reads a material's on every draw, a program's `Shader` frees its own, and
+    /// `CloseWindow` the default shader's.
     locs: List<KeptLocations>
     tie @locs = locs@items
     /// The textures its materials draw with that it frees: those its file loaded, which
@@ -53,7 +54,9 @@ impl Model {
         window()
         let mut given = mesh
         given.upload(false)
-        return Model{ m: native::LoadModelFromMesh(given.given()), generation: gpu_generation() }
+        let mut model = Model{ m: native::LoadModelFromMesh(given.given()), generation: gpu_generation() }
+        model.own_default_locations()
+        return model
     }
 
     // A model's meshes are reached through a view, `ModelMesh` or `ModelMeshMut`, since a mesh
@@ -309,6 +312,7 @@ impl Model {
         existing(file_name) or return
         let mut model = Model{ m: native::LoadModel(file_name), generation: gpu_generation() }
         model.own_loaded_textures()
+        model.own_default_locations()
         if model.m.meshCount <= 0 {
             return error(RaylibError::Unreadable, "{}: raylib read no meshes in it", file_name.as_str())
         }
@@ -380,6 +384,7 @@ impl Model {
     /// Pose the model at `frame` of its `index`th animation, which has its bones.
     #[main_thread]
     pub fn update_animation(&mut self, anims: &ModelAnimations, index: usize, frame: f32) {
+        window()
         let anim = anims.at(index)
         posable(m, anim, frame)
         native::UpdateModelAnimation(m, anim, frame)
@@ -399,6 +404,7 @@ impl Model {
         frame_b: f32,
         blend: f32
     ) {
+        window()
         let a = anims.at(index_a)
         let b = anims.at(index_b)
         posable(m, a, frame_a)
@@ -445,6 +451,22 @@ impl Model {
         }
     }
 
+    /// Gives the materials raylib made, which draw with its default shader, a copy of that
+    /// shader's location table: raylib's own goes with the window, and the model may not.
+    #[main_thread]
+    fn own_default_locations(&mut self) kills self@locs {
+        if m.materialCount == 0 {
+            return
+        }
+        let table = default_locations()
+        locs.push(KeptLocations{ shader: shim::dzrl_default_shader_id(), table: table })
+        for i in 0..m.materialCount {
+            unsafe {
+                m.materials[i].shader.locs = table
+            }
+        }
+    }
+
     fn owns_texture(&self, id: u32) -> bool {
         for i in 0..textures.len() {
             if textures[i].m.id == id {
@@ -486,7 +508,7 @@ impl Drop for Model {
 /// program's still, to free.
 pub struct Material {
     pub(module) m: native::Material
-    /// The location table of the shader it was given, its own copy, as a model's (`Model`).
+    /// The location table of the shader it draws with, its own copy, as a model's (`Model`).
     locs: ^mut i32 = null
     /// The window it was made in (`gpu_generation`).
     pub(module) generation: u32 = 0
@@ -591,10 +613,22 @@ impl Material {
     /// Load default material (Supports: DIFFUSE, SPECULAR, NORMAL maps)
     ///
     /// The library's `LoadMaterialDefault`: `Material LoadMaterialDefault(void)`.
-    /// raylib's default material: its default shader, and a white texture for its albedo.
+    /// raylib's default material: its default shader, and a white texture for its albedo,
+    /// which raylib has while a window is open.
     #[main_thread]
     pub fn default() -> Material {
-        return Material{ m: native::LoadMaterialDefault(), generation: gpu_generation() }
+        window()
+        return Material::of(native::LoadMaterialDefault())
+    }
+
+    /// A material raylib made, which draws with its default shader, with a copy of that
+    /// shader's location table: raylib's own goes with the window, and the material may not.
+    #[main_thread]
+    fn of(made: native::Material) -> Material {
+        let table = default_locations()
+        let mut one = Material{ m: made, locs: table, generation: gpu_generation() }
+        one.m.shader.locs = table
+        return one
     }
 
     /// Check if a material is valid (shader assigned, map textures loaded in GPU)
@@ -624,7 +658,7 @@ impl Material {
         }
         unsafe {
             for one in p[0..n as usize] {
-                out.push(Material{ m: one, generation: gpu_generation() })
+                out.push(Material::of(one))
             }
             // The array only: each material is the list's now.
             native::MemFree(p as ^mut void)
@@ -671,11 +705,9 @@ impl Drop for Material {
                 native::MemFree(m.maps as ^mut void)
             }
         } else {
-            if locs != null {
-                // `UnloadMaterial` frees a shader that is not the default one, which here
-                // is the program's `Shader`'s to free, and its table this copy.
-                m.shader.id = shim::dzrl_default_shader_id()
-            }
+            // `UnloadMaterial` frees a shader that is not the default one, which here is the
+            // program's `Shader`'s to free, and its table this copy.
+            m.shader.id = shim::dzrl_default_shader_id()
             native::UnloadMaterial(m)
         }
         unsafe {
@@ -693,6 +725,22 @@ fn copy_locations(copy: ^mut i32, shader: &Shader) {
             copy[i] = shader.m.locs[i]
         }
     }
+}
+
+/// A copy of the default shader's location table, which raylib has while a window is open.
+#[main_thread]
+fn default_locations() -> ^mut i32 {
+    let copy = location_table()
+    let table = native::rlGetShaderLocsDefault()
+    if table == null {
+        panic!("raylib has no default shader")
+    }
+    for i in 0..32 {
+        unsafe {
+            copy[i] = table[i]
+        }
+    }
+    return copy
 }
 
 /// Room for a shader's location table, from raylib's allocator.

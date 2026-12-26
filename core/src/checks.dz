@@ -159,11 +159,12 @@ fn format_at(format: i32, uncompressed: bool) {
     }
 }
 
-/// raylib locks its audio device to change a callback, a mutex `AudioDevice::open` makes.
+/// raylib locks its audio device to play a sound, change one or change a callback: a mutex
+/// `AudioDevice::open` makes and closing the device destroys.
 #[main_thread]
 fn audio_device() {
     if !native::IsAudioDeviceReady() {
-        panic!("raylib changes its audio callbacks while its device is open: rl::AudioDevice::open first")
+        panic!("raylib plays and changes sounds while its audio device is open: keep the rl::AudioDevice as long as them")
     }
 }
 

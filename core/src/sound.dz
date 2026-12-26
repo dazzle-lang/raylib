@@ -63,6 +63,7 @@ impl Sound {
     /// The library's `PlaySound`: `void PlaySound(Sound sound)`.
     #[main_thread]
     pub fn play(&self) {
+        audio_device()
         native::PlaySound(m)
     }
 
@@ -71,6 +72,7 @@ impl Sound {
     /// The library's `StopSound`: `void StopSound(Sound sound)`.
     #[main_thread]
     pub fn stop(&self) {
+        audio_device()
         native::StopSound(m)
     }
 
@@ -79,6 +81,7 @@ impl Sound {
     /// The library's `PauseSound`: `void PauseSound(Sound sound)`.
     #[main_thread]
     pub fn pause(&self) {
+        audio_device()
         native::PauseSound(m)
     }
 
@@ -87,6 +90,7 @@ impl Sound {
     /// The library's `ResumeSound`: `void ResumeSound(Sound sound)`.
     #[main_thread]
     pub fn resume(&self) {
+        audio_device()
         native::ResumeSound(m)
     }
 
@@ -95,6 +99,7 @@ impl Sound {
     /// The library's `IsSoundPlaying`: `bool IsSoundPlaying(Sound sound)`.
     #[main_thread]
     pub fn is_playing(&self) -> bool {
+        audio_device()
         return native::IsSoundPlaying(m)
     }
 
@@ -103,6 +108,7 @@ impl Sound {
     /// The library's `SetSoundVolume`: `void SetSoundVolume(Sound sound, float volume)`.
     #[main_thread]
     pub fn set_volume(&self, volume: f32) {
+        audio_device()
         native::SetSoundVolume(m, volume)
     }
 
@@ -111,6 +117,7 @@ impl Sound {
     /// The library's `SetSoundPitch`: `void SetSoundPitch(Sound sound, float pitch)`.
     #[main_thread]
     pub fn set_pitch(&self, pitch: f32) {
+        audio_device()
         native::SetSoundPitch(m, pitch)
     }
 
@@ -119,6 +126,7 @@ impl Sound {
     /// The library's `SetSoundPan`: `void SetSoundPan(Sound sound, float pan)`.
     #[main_thread]
     pub fn set_pan(&self, pan: f32) {
+        audio_device()
         native::SetSoundPan(m, pan)
     }
 
@@ -129,6 +137,7 @@ impl Sound {
     /// has.
     #[main_thread]
     pub fn update(&self, data: &[]u8) {
+        audio_device()
         // raylib copies `frameCount` frames into the sound's buffer, which holds its own frames.
         let frame = (m.stream.sampleSize / 8 * m.stream.channels) as usize
         if frame == 0 || data.len % frame != 0 || data.len / frame > m.frameCount as usize {
@@ -206,48 +215,56 @@ pub view struct SoundAlias {
     /// As `Sound::play`.
     #[main_thread]
     pub fn play(&self) {
+        audio_device()
         native::PlaySound(m)
     }
 
     /// As `Sound::stop`.
     #[main_thread]
     pub fn stop(&self) {
+        audio_device()
         native::StopSound(m)
     }
 
     /// As `Sound::pause`.
     #[main_thread]
     pub fn pause(&self) {
+        audio_device()
         native::PauseSound(m)
     }
 
     /// As `Sound::resume`.
     #[main_thread]
     pub fn resume(&self) {
+        audio_device()
         native::ResumeSound(m)
     }
 
     /// As `Sound::is_playing`.
     #[main_thread]
     pub fn is_playing(&self) -> bool {
+        audio_device()
         return native::IsSoundPlaying(m)
     }
 
     /// As `Sound::set_volume`.
     #[main_thread]
     pub fn set_volume(&self, volume: f32) {
+        audio_device()
         native::SetSoundVolume(m, volume)
     }
 
     /// As `Sound::set_pitch`.
     #[main_thread]
     pub fn set_pitch(&self, pitch: f32) {
+        audio_device()
         native::SetSoundPitch(m, pitch)
     }
 
     /// As `Sound::set_pan`.
     #[main_thread]
     pub fn set_pan(&self, pan: f32) {
+        audio_device()
         native::SetSoundPan(m, pan)
     }
 }
