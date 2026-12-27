@@ -9,11 +9,11 @@ declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.0" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.1" }
 std = { open = true }
 ```
 
-0.5.0 needs Dazzle 0.6 or later, whose `std` has the math raylib's vectors, matrix and
+0.5.1 needs Dazzle 0.6 or later, whose `std` has the math raylib's vectors, matrix and
 quaternion now are. On Dazzle 0.5.0, use 0.4.0.
 
 ```dz
@@ -278,10 +278,17 @@ them from files you made, not from a stranger's.
 
 | This module | raylib | Dazzle |
 |---|---|---|
+| 0.5.1 | 6.0 | 0.6 or later |
 | 0.5.0 | 6.0 | 0.6 or later; changes what a program writes, below |
 | 0.4.0 | 6.0 | 0.5.0 or later; changes what a program writes, below |
 | 0.3.3 | 6.0 | 0.5.0 or later |
 | 0.2.0 | 6.0 | 0.4.1 |
+
+0.5.1 changes nothing a program writes. A `Material` or a `Model` kept past its window no
+longer has raylib read the table of shader locations the window freed; `Material::default`
+and posing a model want a window open; playing or changing a sound, music or a stream with no
+audio device open panics, where raylib locked a mutex it had destroyed; and `decompress_data`
+no longer writes past its memory.
 
 0.5.0 changes what a program written for 0.4.0 writes, so that raylib's vectors are the
 vectors of every other binding:

@@ -1,6 +1,6 @@
 [module]
 name    = "raylib::gl"
-version = "0.5.0"
+version = "0.5.1"
 dazzle  = "0.6"
 sources = ["src/**/*.dz"]
 
