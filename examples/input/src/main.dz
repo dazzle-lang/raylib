@@ -73,54 +73,60 @@ fn type_into(text: &mut String) kills text@text {
     }
 }
 
-fn main() {
-    let limit = frames_to_run()
-    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: input") or { e ->
-        eprintln!("{}", e.message)
-        return
-    }
+/// What the program keeps from one frame to the next.
+struct Game {
+    pub window:   rl::Window
+    pub ball:     Vec2 = Vec2{ x: 400.0, y: 225.0 }
+    pub radius:   f32 = 12.0
+    pub typed:    String = String()
+    pub last_key: String = String("none")
+    /// How many frames are left to draw, or below 0 for no end.
+    pub left: i64
+}
+
+on start() !-> Game {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: input") or return
     window.set_target_fps(60)
+    return Game{ window: window, left: frames_to_run() }
+}
 
-    let mut ball = Vec2{ x: 400.0, y: 225.0 }
-    let mut radius: f32 = 12.0
-    let mut typed = String()
-    let mut last_key = String("none")
-
-    let mut frame: i64 = 0
-    while !window.should_close() && frame != limit {
-        ball = ball + direction() * (SPEED * window.frame_time())
-        ball.x = ball.x.clamp(0.0, window.width() as f32)
-        ball.y = ball.y.clamp(0.0, window.height() as f32)
-        radius = (radius + rl::get_mouse_wheel_move() * 2.0).clamp(4.0, 60.0)
-        type_into(&mut typed)
-        let pressed = rl::get_key_pressed()
-        if pressed != 0 {
-            // A GLFW key raylib has no name for is still a key: say its number.
-            last_key = if let key = rl::KeyboardKey::from_value(pressed as i64) {
-                String(key.name())
-            } else {
-                format!("key {}", pressed)
-            }
-        }
-
-        let d = window.begin_drawing()
-        d.clear_background(.RAYWHITE)
-        d.draw_text("Arrow keys or WASD move the ball; the wheel sizes the cursor", 10, 10, 20, .DARKGRAY)
-        d.draw_circle_v(ball, 30.0, .MAROON)
-        d.draw_text(format!("last key: {}", last_key), 10, 40, 20, .GRAY)
-
-        let field = rl::Rectangle{ x: 200.0, y: 360.0, width: 400.0, height: 40.0 }
-        let hovered = field.contains(rl::get_mouse_position())
-        d.draw_rectangle_rec(field, .LIGHTGRAY)
-        d.draw_rectangle_lines_ex(field, 2.0, if hovered {
-            .RED
-        } else {
-            .DARKGRAY
-        })
-        d.draw_text(typed, 210, 370, 20, .MAROON)
-        d.draw_text(format!("{}/{} characters", typed.len(), MAX_TYPED), 200, 405, 10, .DARKGRAY)
-
-        d.draw_circle_v(rl::get_mouse_position(), radius, cursor_color())
-        frame += 1
+on tick(game: &mut Game) -> Flow {
+    if game.window.should_close() || game.left == 0 {
+        return .Stop
     }
+    game.left -= 1
+    game.ball = game.ball + direction() * (SPEED * game.window.frame_time())
+    game.ball.x = game.ball.x.clamp(0.0, game.window.width() as f32)
+    game.ball.y = game.ball.y.clamp(0.0, game.window.height() as f32)
+    game.radius = (game.radius + rl::get_mouse_wheel_move() * 2.0).clamp(4.0, 60.0)
+    type_into(&mut game.typed)
+    let pressed = rl::get_key_pressed()
+    if pressed != 0 {
+        // A GLFW key raylib has no name for is still a key: say its number.
+        game.last_key = if let key = rl::KeyboardKey::from_value(pressed as i64) {
+            String(key.name())
+        } else {
+            format!("key {}", pressed)
+        }
+    }
+
+    let d = game.window.begin_drawing()
+    d.clear_background(.RAYWHITE)
+    d.draw_text("Arrow keys or WASD move the ball; the wheel sizes the cursor", 10, 10, 20, .DARKGRAY)
+    d.draw_circle_v(game.ball, 30.0, .MAROON)
+    d.draw_text(format!("last key: {}", game.last_key), 10, 40, 20, .GRAY)
+
+    let field = rl::Rectangle{ x: 200.0, y: 360.0, width: 400.0, height: 40.0 }
+    let hovered = field.contains(rl::get_mouse_position())
+    d.draw_rectangle_rec(field, .LIGHTGRAY)
+    d.draw_rectangle_lines_ex(field, 2.0, if hovered {
+        .RED
+    } else {
+        .DARKGRAY
+    })
+    d.draw_text(game.typed, 210, 370, 20, .MAROON)
+    d.draw_text(format!("{}/{} characters", game.typed.len(), MAX_TYPED), 200, 405, 10, .DARKGRAY)
+
+    d.draw_circle_v(rl::get_mouse_position(), game.radius, cursor_color())
+    return .Continue
 }

@@ -38,9 +38,19 @@ fn model_of(mesh: rl::Mesh, color: rl::Color, shader: &rl::Shader) -> rl::Model 
     return model
 }
 
-/// The example, whose window and shader pass on their errors for `main` to say.
-#[main_thread]
-fn run(limit: i64) !-> void {
+/// What the program keeps from one frame to the next.
+struct Game {
+    pub window: rl::Window
+    pub shader: rl::Shader
+    pub light:  rl::UniformLocation
+    pub models: List<rl::Model>
+    pub camera: rl::Camera3D
+    pub time:   f32 = 0.0
+    /// How many frames are left to draw, or below 0 for no end.
+    pub left: i64
+}
+
+on start() !-> Game {
     let mut window = rl::Window::open(800, 450, "raylib for Dazzle: models and a shader") or return
     window.set_target_fps(60)
 
@@ -63,38 +73,42 @@ fn run(limit: i64) !-> void {
         fovy: 45.0,
         projection: .PERSPECTIVE,
     }
-
-    let mut time: f32 = 0.0
-    let mut frame: i64 = 0
-    while !window.should_close() && frame != limit {
-        time += window.frame_time()
-        // The light circles the scene from above; its direction is where it shines.
-        let dir = [time.cos(), -1.0f32, time.sin()]
-        shader.set_value(light, dir[..], .VEC3)
-        for i in 0..models.len() {
-            let axis = Vec3{ x: 0.3, y: 1.0, z: 0.2 }.normalized()
-            let turn = Quat::from_axis_angle(axis, time + i as f32)
-            models[i].set_transform(turn.to_mat4())
-        }
-
-        let d = window.begin_drawing()
-        d.clear_background(.RAYWHITE)
-        {
-            let m = d.begin_mode_3d(camera)
-            for i in 0..models.len() {
-                let x = (i as f32 - 2.0) * 2.6
-                m.draw_model(&models[i], Vec3{ x: x, y: 1.0, z: 0.0 }, 1.0, .WHITE)
-            }
-            m.draw_grid(14, 1.0)
-        }
-        d.draw_text("Generated meshes, lit by the program's own shader", 10, 10, 20, .DARKGRAY)
-        d.draw_fps(10, 420)
-        frame += 1
+    return Game{
+        window: window,
+        shader: shader,
+        light: light,
+        models: models,
+        camera: camera,
+        left: frames_to_run(),
     }
 }
 
-fn main() {
-    run(frames_to_run()) or { e ->
-        eprintln!("{}", e.message)
+on tick(game: &mut Game) -> Flow {
+    if game.window.should_close() || game.left == 0 {
+        return .Stop
     }
+    game.left -= 1
+    game.time += game.window.frame_time()
+    // The light circles the scene from above; its direction is where it shines.
+    let dir = [game.time.cos(), -1.0f32, game.time.sin()]
+    game.shader.set_value(game.light, dir[..], .VEC3)
+    for i in 0..game.models.len() {
+        let axis = Vec3{ x: 0.3, y: 1.0, z: 0.2 }.normalized()
+        let turn = Quat::from_axis_angle(axis, game.time + i as f32)
+        game.models[i].set_transform(turn.to_mat4())
+    }
+
+    let d = game.window.begin_drawing()
+    d.clear_background(.RAYWHITE)
+    {
+        let m = d.begin_mode_3d(game.camera)
+        for i in 0..game.models.len() {
+            let x = (i as f32 - 2.0) * 2.6
+            m.draw_model(&game.models[i], Vec3{ x: x, y: 1.0, z: 0.0 }, 1.0, .WHITE)
+        }
+        m.draw_grid(14, 1.0)
+    }
+    d.draw_text("Generated meshes, lit by the program's own shader", 10, 10, 20, .DARKGRAY)
+    d.draw_fps(10, 420)
+    return .Continue
 }

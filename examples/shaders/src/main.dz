@@ -224,9 +224,23 @@ impl Light {
     }
 }
 
-/// The example, whose window and shader pass on their errors for `main` to say.
-#[main_thread]
-fn run(limit: i64) !-> void {
+/// What the program keeps from one frame to the next.
+struct Game {
+    pub window:         rl::Window
+    pub shader:         rl::Shader
+    pub view_at:        rl::UniformLocation
+    pub shininess_at:   rl::UniformLocation
+    pub lights:         List<Light>
+    pub floor:          rl::Model
+    pub ball:           rl::Model
+    pub camera:         rl::Camera3D
+    pub ball_shininess: f32 = 32.0
+    pub time:           f32 = 0.0
+    /// How many frames are left to draw, or below 0 for no end.
+    pub left: i64
+}
+
+on start() !-> Game {
     let mut window = rl::Window::open(800, 450, "raylib for Dazzle: a shader and its uniforms") or return
     window.set_target_fps(60)
 
@@ -269,72 +283,79 @@ fn run(limit: i64) !-> void {
         fovy: 45.0,
         projection: .PERSPECTIVE,
     }
-    let mut ball_shininess: f32 = 32.0
-    let floor_shininess: f32 = 12.0
-    let mut time: f32 = 0.0
-    let mut frame: i64 = 0
-    while !window.should_close() && frame != limit {
-        let dt = window.frame_time()
-        time += dt
-        camera.yaw(0.15 * dt, true)
-
-        if rl::is_key_pressed(.ONE) {
-            lights[0].on = !lights[0].on
-        }
-        if rl::is_key_pressed(.TWO) {
-            lights[1].on = !lights[1].on
-        }
-        if rl::is_key_pressed(.THREE) {
-            lights[2].on = !lights[2].on
-        }
-        if rl::is_key_down(.UP) {
-            ball_shininess = (ball_shininess * (1.0 + 2.0 * dt)).min(256.0)
-        }
-        if rl::is_key_down(.DOWN) {
-            ball_shininess = (ball_shininess / (1.0 + 2.0 * dt)).max(2.0)
-        }
-
-        // 5b. A uniform that changes is set every frame, before what draws with it: here the
-        // camera, which the highlights follow, and the lights, which move.
-        let eye = [camera.position.x, camera.position.y, camera.position.z]
-        shader.set_value(view_at, eye[..], .VEC3)
-        for i in 0..lights.len() {
-            lights[i].send(&shader, time)
-        }
-
-        let d = window.begin_drawing()
-        d.clear_background(.BLACK)
-        {
-            let m = d.begin_mode_3d(camera)
-
-            // 5c. A uniform two models want different values of is set before each one's draw:
-            // raylib draws a model as it is asked to, with the uniforms as they are then.
-            let dull = [floor_shininess]
-            shader.set_value(shininess_at, dull[..], .FLOAT)
-            m.draw_model(&floor, Vec3::ZERO, 1.0, .WHITE)
-            let shiny = [ball_shininess]
-            shader.set_value(shininess_at, shiny[..], .FLOAT)
-            m.draw_model(&ball, Vec3{ x: 0.0, y: 1.0, z: 0.0 }, 1.0, .WHITE)
-
-            // The lights themselves, drawn by raylib's own shader: solid when on.
-            for i in 0..lights.len() {
-                let at = lights[i].position(time)
-                if lights[i].on {
-                    m.draw_sphere(at, 0.15, lights[i].color)
-                } else {
-                    m.draw_sphere_wires(at, 0.15, 8, 8, lights[i].color.fade(0.4))
-                }
-            }
-        }
-        d.draw_text("1, 2, 3: turn the red, green and blue lights on and off", 10, 10, 20, .LIGHTGRAY)
-        d.draw_text(format!("Up, Down: the ball's shininess, {}", ball_shininess as i32), 10, 36, 20, .LIGHTGRAY)
-        d.draw_fps(10, 420)
-        frame += 1
+    return Game{
+        window: window,
+        shader: shader,
+        view_at: view_at,
+        shininess_at: shininess_at,
+        lights: lights,
+        floor: floor,
+        ball: ball,
+        camera: camera,
+        left: frames_to_run(),
     }
 }
 
-fn main() {
-    run(frames_to_run()) or { e ->
-        eprintln!("{}", e.message)
+on tick(game: &mut Game) -> Flow {
+    if game.window.should_close() || game.left == 0 {
+        return .Stop
     }
+    game.left -= 1
+    let floor_shininess: f32 = 12.0
+    let dt = game.window.frame_time()
+    game.time += dt
+    game.camera.yaw(0.15 * dt, true)
+
+    if rl::is_key_pressed(.ONE) {
+        game.lights[0].on = !game.lights[0].on
+    }
+    if rl::is_key_pressed(.TWO) {
+        game.lights[1].on = !game.lights[1].on
+    }
+    if rl::is_key_pressed(.THREE) {
+        game.lights[2].on = !game.lights[2].on
+    }
+    if rl::is_key_down(.UP) {
+        game.ball_shininess = (game.ball_shininess * (1.0 + 2.0 * dt)).min(256.0)
+    }
+    if rl::is_key_down(.DOWN) {
+        game.ball_shininess = (game.ball_shininess / (1.0 + 2.0 * dt)).max(2.0)
+    }
+
+    // 5b. A uniform that changes is set every frame, before what draws with it: here the
+    // camera, which the highlights follow, and the lights, which move.
+    let eye = [game.camera.position.x, game.camera.position.y, game.camera.position.z]
+    game.shader.set_value(game.view_at, eye[..], .VEC3)
+    for i in 0..game.lights.len() {
+        game.lights[i].send(&game.shader, game.time)
+    }
+
+    let d = game.window.begin_drawing()
+    d.clear_background(.BLACK)
+    {
+        let m = d.begin_mode_3d(game.camera)
+
+        // 5c. A uniform two models want different values of is set before each one's draw:
+        // raylib draws a model as it is asked to, with the uniforms as they are then.
+        let dull = [floor_shininess]
+        game.shader.set_value(game.shininess_at, dull[..], .FLOAT)
+        m.draw_model(&game.floor, Vec3::ZERO, 1.0, .WHITE)
+        let shiny = [game.ball_shininess]
+        game.shader.set_value(game.shininess_at, shiny[..], .FLOAT)
+        m.draw_model(&game.ball, Vec3{ x: 0.0, y: 1.0, z: 0.0 }, 1.0, .WHITE)
+
+        // The lights themselves, drawn by raylib's own shader: solid when on.
+        for i in 0..game.lights.len() {
+            let at = game.lights[i].position(game.time)
+            if game.lights[i].on {
+                m.draw_sphere(at, 0.15, game.lights[i].color)
+            } else {
+                m.draw_sphere_wires(at, 0.15, 8, 8, game.lights[i].color.fade(0.4))
+            }
+        }
+    }
+    d.draw_text("1, 2, 3: turn the red, green and blue lights on and off", 10, 10, 20, .LIGHTGRAY)
+    d.draw_text(format!("Up, Down: the ball's shininess, {}", game.ball_shininess as i32), 10, 36, 20, .LIGHTGRAY)
+    d.draw_fps(10, 420)
+    return .Continue
 }

@@ -81,57 +81,61 @@ fn note_sounds(audio: &rl::AudioDevice?) !-> List<rl::Sound> {
     return sounds
 }
 
-/// The example, whose window and sounds pass on their errors for `main` to say.
-#[main_thread]
-fn run(limit: i64) !-> void {
-    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: synthesized sound") or return
-    window.set_target_fps(60)
-    // Closed when it goes out of scope, after the sounds declared after it.
-    let audio = open_audio()
-    let notes = scale()
-    let sounds = note_sounds(&audio) or return
-
-    let mut frame: i64 = 0
-    while !window.should_close() && frame != limit {
-        let mouse = rl::get_mouse_position()
-        let clicked = rl::is_mouse_button_pressed(.LEFT)
-        for i in 0..sounds.len() {
-            let (_, key, _) = notes[i]
-            if rl::is_key_pressed(key) || clicked && key_rect(i).contains(mouse) {
-                sounds[i].play()
-            }
-        }
-
-        let d = window.begin_drawing()
-        d.clear_background(.RAYWHITE)
-        d.draw_text("Play with the keys A to K, or click a key", 80, 60, 20, .DARKGRAY)
-        for i in 0..notes.len() {
-            let (_, key, name) = notes[i]
-            let rect = key_rect(i)
-            let down = rl::is_key_down(key) || rl::is_mouse_button_down(.LEFT) && rect.contains(mouse)
-            let playing = i < sounds.len() && sounds[i].is_playing()
-            d.draw_rectangle_rec(rect, if playing {
-                rl::Color::GOLD.fade(if down {
-                    1.0
-                } else {
-                    0.5
-                })
-            } else {
-                .WHITE
-            })
-            d.draw_rectangle_lines_ex(rect, 2.0, .DARKGRAY)
-            d.draw_text(name, rect.x as i32 + 30, 320, 20, .DARKGRAY)
-            d.draw_text(key.name(), rect.x as i32 + 30, 150, 20, .GRAY)
-        }
-        if sounds.len() == 0 {
-            d.draw_text("No audio device: the notes are silent", 80, 400, 20, .RED)
-        }
-        frame += 1
-    }
+/// What the program keeps from one frame to the next. It is dropped last to first, so the audio device is closed after its sounds are freed.
+struct Game {
+    pub window: rl::Window
+    pub audio:  rl::AudioDevice?
+    pub sounds: List<rl::Sound>
+    /// How many frames are left to draw, or below 0 for no end.
+    pub left: i64
 }
 
-fn main() {
-    run(frames_to_run()) or { e ->
-        eprintln!("{}", e.message)
+on start() !-> Game {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: synthesized sound") or return
+    window.set_target_fps(60)
+    let audio = open_audio()
+    let sounds = note_sounds(&audio) or return
+    return Game{ window: window, audio: audio, sounds: sounds, left: frames_to_run() }
+}
+
+on tick(game: &mut Game) -> Flow {
+    if game.window.should_close() || game.left == 0 {
+        return .Stop
     }
+    game.left -= 1
+    let notes = scale()
+    let mouse = rl::get_mouse_position()
+    let clicked = rl::is_mouse_button_pressed(.LEFT)
+    for i in 0..game.sounds.len() {
+        let (_, key, _) = notes[i]
+        if rl::is_key_pressed(key) || clicked && key_rect(i).contains(mouse) {
+            game.sounds[i].play()
+        }
+    }
+
+    let d = game.window.begin_drawing()
+    d.clear_background(.RAYWHITE)
+    d.draw_text("Play with the keys A to K, or click a key", 80, 60, 20, .DARKGRAY)
+    for i in 0..notes.len() {
+        let (_, key, name) = notes[i]
+        let rect = key_rect(i)
+        let down = rl::is_key_down(key) || rl::is_mouse_button_down(.LEFT) && rect.contains(mouse)
+        let playing = i < game.sounds.len() && game.sounds[i].is_playing()
+        d.draw_rectangle_rec(rect, if playing {
+            rl::Color::GOLD.fade(if down {
+                1.0
+            } else {
+                0.5
+            })
+        } else {
+            .WHITE
+        })
+        d.draw_rectangle_lines_ex(rect, 2.0, .DARKGRAY)
+        d.draw_text(name, rect.x as i32 + 30, 320, 20, .DARKGRAY)
+        d.draw_text(key.name(), rect.x as i32 + 30, 150, 20, .GRAY)
+    }
+    if game.sounds.len() == 0 {
+        d.draw_text("No audio device: the notes are silent", 80, 400, 20, .RED)
+    }
+    return .Continue
 }

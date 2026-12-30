@@ -75,12 +75,17 @@ fn draw_world<view D: rl::Draw>(m: &D, picked_col: i32, picked_row: i32) {
     m.draw_grid(16, 1.0)
 }
 
-fn main() {
-    let limit = frames_to_run()
-    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: a 3D camera and picking") or { e ->
-        eprintln!("{}", e.message)
-        return
-    }
+/// What the program keeps from one frame to the next.
+struct Game {
+    pub window:   rl::Window
+    pub camera:   rl::Camera3D
+    pub orbiting: bool = true
+    /// How many frames are left to draw, or below 0 for no end.
+    pub left: i64
+}
+
+on start() !-> Game {
+    let mut window = rl::Window::open(800, 450, "raylib for Dazzle: a 3D camera and picking") or return
     window.set_target_fps(60)
 
     let mut camera = rl::Camera3D{
@@ -90,42 +95,45 @@ fn main() {
         fovy: 45.0,
         projection: .PERSPECTIVE,
     }
-    let mut orbiting = true
+    return Game{ window: window, camera: camera, left: frames_to_run() }
+}
 
-    let mut frame: i64 = 0
-    while !window.should_close() && frame != limit {
-        if rl::is_key_pressed(.SPACE) {
-            orbiting = !orbiting
-        }
-        if orbiting {
-            camera.yaw(0.4 * window.frame_time(), true)
-        }
-        let over = picked(camera)
-        let (picked_col, picked_row) = over or (-1, -1)
-
-        let d = window.begin_drawing()
-        d.clear_background(.RAYWHITE)
-        {
-            // 3D until `m` goes out of scope, at the end of this block.
-            let m = d.begin_mode_3d(camera)
-            draw_world(&m, picked_col, picked_row)
-        }
-
-        // A label over the picked cube, where its top is on the screen.
-        if over != none {
-            let top = cube_at(picked_col, picked_row) + Vec3{ x: 0.0, y: SIDE, z: 0.0 }
-            let at = rl::get_world_to_screen(top, camera)
-            let label = format!("cube {}, {}", picked_col, picked_row)
-            let width = rl::measure_text(label, 20)
-            d.draw_text(label, at.x as i32 - width / 2, at.y as i32 - 20, 20, .MAROON)
-        }
-        let help = if orbiting {
-            "Space stops the camera"
-        } else {
-            "Space sets the camera orbiting again"
-        }
-        d.draw_text(help, 10, 10, 20, .DARKGRAY)
-        d.draw_fps(10, 420)
-        frame += 1
+on tick(game: &mut Game) -> Flow {
+    if game.window.should_close() || game.left == 0 {
+        return .Stop
     }
+    game.left -= 1
+    if rl::is_key_pressed(.SPACE) {
+        game.orbiting = !game.orbiting
+    }
+    if game.orbiting {
+        game.camera.yaw(0.4 * game.window.frame_time(), true)
+    }
+    let over = picked(game.camera)
+    let (picked_col, picked_row) = over or (-1, -1)
+
+    let d = game.window.begin_drawing()
+    d.clear_background(.RAYWHITE)
+    {
+        // 3D until `m` goes out of scope, at the end of this block.
+        let m = d.begin_mode_3d(game.camera)
+        draw_world(&m, picked_col, picked_row)
+    }
+
+    // A label over the picked cube, where its top is on the screen.
+    if over != none {
+        let top = cube_at(picked_col, picked_row) + Vec3{ x: 0.0, y: SIDE, z: 0.0 }
+        let at = rl::get_world_to_screen(top, game.camera)
+        let label = format!("cube {}, {}", picked_col, picked_row)
+        let width = rl::measure_text(label, 20)
+        d.draw_text(label, at.x as i32 - width / 2, at.y as i32 - 20, 20, .MAROON)
+    }
+    let help = if game.orbiting {
+        "Space stops the camera"
+    } else {
+        "Space sets the camera orbiting again"
+    }
+    d.draw_text(help, 10, 10, 20, .DARKGRAY)
+    d.draw_fps(10, 420)
+    return .Continue
 }

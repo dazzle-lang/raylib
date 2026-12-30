@@ -12,17 +12,20 @@ fn lit_shader() !-> rl::Shader {
     }
 }
 
-fn main() {
-    let mut window = rl::Window::open(640, 360, "raylib for Dazzle, on the web") or { e ->
-        eprintln!("{}", e.message)
-        return
-    }
+/// What the program keeps from one frame to the next.
+struct Game {
+    pub window: rl::Window
+    pub shader: rl::Shader
+    pub cube:   rl::Model
+    pub camera: rl::Camera3D
+    pub angle:  f32 = 0.0
+}
+
+on start() !-> Game {
+    let mut window = rl::Window::open(640, 360, "raylib for Dazzle, on the web") or return
     window.set_target_fps(60)
     println!("{}", rl::gl::get_version().name())
-    let shader = lit_shader() or { e ->
-        eprintln!("{}", e.message)
-        return
-    }
+    let shader = lit_shader() or return
     let mut cube = rl::Model::from_mesh(rl::Mesh::gen_cube(2.0, 2.0, 2.0))
     cube.set_material_color(0, .ALBEDO, rl::Color::ORANGE)
     cube.set_shader(&shader)
@@ -32,30 +35,35 @@ fn main() {
         fovy: 45.0,
         projection: .PERSPECTIVE,
     }
-    let mut angle: f32 = 0.0
-    while !window.should_close() {
-        let dt = window.frame_time()
-        angle += dt
-        // raymath turns the cube, and rcamera orbits the camera around it.
-        cube.set_transform(Quat::from_axis_angle(.{ x: 0.0, y: 1.0, z: 0.0 }, angle).to_mat4())
-        camera.yaw(0.2 * dt, true)
-        let d = window.begin_drawing()
-        d.clear_background(.RAYWHITE)
-        {
-            let m = d.begin_mode_3d(camera)
-            m.draw_model(&cube, .{ x: 0.0, y: 0.0, z: 0.0 }, 1.0, .WHITE)
-            m.draw_grid(10, 1.0)
-        }
-        // rlgl draws a triangle in a corner, pushed and moved there, as WebGL has it.
-        rl::gl::push_matrix()
-        rl::gl::translatef(560.0, 280.0, 0.0)
-        rl::gl::begin(.TRIANGLES)
-        rl::gl::color4ub(230, 41, 55, 255)
-        rl::gl::vertex2f(0.0, 0.0)
-        rl::gl::vertex2f(30.0, 60.0)
-        rl::gl::vertex2f(60.0, 0.0)
-        rl::gl::end()
-        rl::gl::pop_matrix()
-        d.draw_fps(10, 10)
+    return Game{ window: window, shader: shader, cube: cube, camera: camera }
+}
+
+on tick(game: &mut Game) -> Flow {
+    if game.window.should_close() {
+        return .Stop
     }
+    let dt = game.window.frame_time()
+    game.angle += dt
+    // raymath turns the cube, and rcamera orbits the camera around it.
+    game.cube.set_transform(Quat::from_axis_angle(.{ x: 0.0, y: 1.0, z: 0.0 }, game.angle).to_mat4())
+    game.camera.yaw(0.2 * dt, true)
+    let d = game.window.begin_drawing()
+    d.clear_background(.RAYWHITE)
+    {
+        let m = d.begin_mode_3d(game.camera)
+        m.draw_model(&game.cube, .{ x: 0.0, y: 0.0, z: 0.0 }, 1.0, .WHITE)
+        m.draw_grid(10, 1.0)
+    }
+    // rlgl draws a triangle in a corner, pushed and moved there, as WebGL has it.
+    rl::gl::push_matrix()
+    rl::gl::translatef(560.0, 280.0, 0.0)
+    rl::gl::begin(.TRIANGLES)
+    rl::gl::color4ub(230, 41, 55, 255)
+    rl::gl::vertex2f(0.0, 0.0)
+    rl::gl::vertex2f(30.0, 60.0)
+    rl::gl::vertex2f(60.0, 0.0)
+    rl::gl::end()
+    rl::gl::pop_matrix()
+    d.draw_fps(10, 10)
+    return .Continue
 }
