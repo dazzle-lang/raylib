@@ -1,7 +1,7 @@
 [module]
 name    = "raylib::core"
-version = "0.5.1"
-dazzle  = "0.6"
+version = "0.6.0"
+dazzle  = "0.7"
 sources = ["src/**/*.dz"]
 
 # The binding of raylib 6.0 (spec §15.2) but for rlgl, which is `gl/`'s: programs never depend

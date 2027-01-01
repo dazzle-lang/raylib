@@ -1,11 +1,11 @@
 [module]
 name    = "raylib"
-version = "0.5.1"
-dazzle  = "0.6"
+version = "0.6.0"
+dazzle  = "0.7"
 sources = ["src/**/*.dz"]
 
 # raylib 6.0 for Dazzle: what programs depend on, `rl = { git =
-# "https://github.com/dazzle-lang/raylib", version = "0.5.1" }`. The binding is two modules
+# "https://github.com/dazzle-lang/raylib", version = "0.6.0" }`. The binding is two modules
 # of this repository: `core/`, raylib and all of the binding but rlgl, whose names this one
 # exports as its own, `rl::Window`, `rl::Texture`; and `gl/`, rlgl, a public dependency,
 # `rl::gl::push_matrix()`. What `core` has that is not in `export` is the binding's own,

@@ -9,12 +9,12 @@ declaration.
 
 ```toml
 [dependencies]
-rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.5.1" }
+rl  = { git = "https://github.com/dazzle-lang/raylib", version = "0.6.0" }
 std = { open = true }
 ```
 
-0.5.1 needs Dazzle 0.6 or later, whose `std` has the math raylib's vectors, matrix and
-quaternion now are. On Dazzle 0.5.0, use 0.4.0.
+0.6.0 needs Dazzle 0.7, which until its release is a `dz` built from Dazzle's `master`. On
+Dazzle 0.6, use `version = "0.5.1"`; on 0.5.0, 0.4.0.
 
 ```dz
 struct Game {
@@ -76,7 +76,7 @@ window, and the frame's time, are its methods: `window.set_target_fps(60)`,
 the rest.
 
 Everything drawn is drawn in a frame, `let d = window.begin_drawing()`, which raylib shows when
-`d` goes out of scope (`EndDrawing`), at the end of the loop's turn. Its modes are begun from
+`d` goes out of scope (`EndDrawing`), at the end of the tick. Its modes are begun from
 it and end with their scopes, in the order they began:
 
 ```dz
@@ -284,11 +284,15 @@ them from files you made, not from a stranger's.
 
 | This module | raylib | Dazzle |
 |---|---|---|
+| 0.6.0 | 6.0 | 0.7 or later |
 | 0.5.1 | 6.0 | 0.6 or later |
 | 0.5.0 | 6.0 | 0.6 or later; changes what a program writes, below |
 | 0.4.0 | 6.0 | 0.5.0 or later; changes what a program writes, below |
 | 0.3.3 | 6.0 | 0.5.0 or later |
 | 0.2.0 | 6.0 | 0.4.1 |
+
+0.6.0 is 0.5.1 for Dazzle 0.7, where a program starts at `on start` and its frames are `on
+tick`: the examples and the program above are written so. The binding itself is unchanged.
 
 0.5.1 changes nothing a program writes. A `Material` or a `Model` kept past its window no
 longer has raylib read the table of shader locations the window freed; `Material::default`

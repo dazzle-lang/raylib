@@ -1,7 +1,7 @@
 [module]
 name    = "raylib::gl"
-version = "0.5.1"
-dazzle  = "0.6"
+version = "0.6.0"
+dazzle  = "0.7"
 sources = ["src/**/*.dz"]
 
 # rlgl, raylib's layer over OpenGL, as programs reach it: `rl::gl::push_matrix()`, through the
